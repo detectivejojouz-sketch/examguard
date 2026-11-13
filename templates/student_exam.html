@@ -1,0 +1,1194 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exam.title }} — Imtihon Topshirish{% endblock %}
+
+{% block head %}
+<style>
+    .no-select {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        user-select: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6 no-select" id="examContainer">
+
+    <!-- Top Floating Status Bar (Optimized, No Overflows, Zero Text Wrapping inside Badges) -->
+    <div class="sticky top-20 z-30 bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap justify-between items-center gap-3">
+        <!-- Left: Title, Subject, and Compact Live Video -->
+        <div class="flex items-center space-x-3 flex-shrink-0">
+            <!-- Proctoring Live Mini Camera Box -->
+            <div id="cameraPreviewBox" class="relative w-20 h-14 rounded-xl overflow-hidden border border-slate-300 shadow bg-black flex-shrink-0">
+                <video id="liveProctorVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <div class="absolute top-1 left-1 flex items-center space-x-1 bg-black/80 px-1.5 py-0.5 rounded text-[8px] text-white font-bold whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                    <span>REC</span>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
+                    <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight leading-tight" data-no-i18n>{{ exam.title }}</h1>
+                </div>
+                <div class="flex items-center space-x-2 mt-0.5 text-xs text-slate-400">
+                    <span data-no-i18n>{{ exam.subject }}</span>
+                    <span>&bull;</span>
+                    <span class="text-emerald-600 font-semibold flex items-center space-x-1 whitespace-nowrap text-[11px]" id="mediaStatusBadge">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                        <span id="mediaStatusText">Nazorat faol</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Badges & Actions (Compact, whitespace-nowrap, zero wrapping) -->
+        <div class="flex items-center flex-wrap gap-2 sm:gap-2.5 justify-end">
+            <!-- Trust Score indicator badge -->
+            <div class="flex items-center space-x-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl font-medium whitespace-nowrap flex-shrink-0" title="Imtihon shaffoflik va ishonchlilik ko‘rsatkichi">
+                <span class="text-slate-500">Ishonchlilik:</span>
+                <span id="trustScoreBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-emerald-600 font-mono text-xs whitespace-nowrap">
+                    {{ session_row.trust_score|default(100.0) }}%
+                </span>
+            </div>
+
+            <!-- Warnings indicator badge -->
+            <div class="flex items-center space-x-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl font-medium whitespace-nowrap flex-shrink-0">
+                <span class="text-slate-500">Ogohlantirish:</span>
+                <span id="warningBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 font-mono text-xs whitespace-nowrap">
+                    {{ session_row.warning_count }}/{{ max_warnings|default(3) }}
+                </span>
+            </div>
+
+            <!-- Fullscreen Toggle Button -->
+            <button type="button" id="btnFullscreen" onclick="toggleFullscreen()" 
+                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/80 transition whitespace-nowrap flex-shrink-0"
+                    title="To‘liq ekran rejimini yoqish">
+                <span>🖥️</span>
+                <span id="fullscreenBtnText">To‘liq ekran</span>
+            </button>
+
+            <!-- Server countdown timer -->
+            <div class="flex items-center space-x-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-xl shadow-inner whitespace-nowrap flex-shrink-0">
+                <span class="text-xs text-slate-400">⏱️</span>
+                <span id="countdownTimer" class="font-mono font-extrabold text-xs sm:text-sm text-amber-400 tracking-wider">
+                    00:00:00
+                </span>
+            </div>
+
+            <!-- Finish Exam button -->
+            <form id="finishExamForm" action="/student/exam/{{ exam.id }}/finish" method="POST" enctype="multipart/form-data" class="flex-shrink-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="button" onclick="handleFinishExamClick()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/80 hover:border-red-200 transition duration-150 whitespace-nowrap">
+                    Yakunlash
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Question Card -->
+    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-9 space-y-6">
+        <!-- Question Header & Auto-save status -->
+        <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-3.5 py-1.5 rounded-xl border border-brand-200/60" id="qNumberBadge">
+                Savol <span id="currentQIndexDisplay">1</span> / {{ questions|length }}
+            </span>
+            
+            <div id="saveStatus" class="text-xs font-semibold text-emerald-600 flex items-center bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200/60">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-2 animate-pulse"></span>
+                <span>Saqlangan</span>
+            </div>
+        </div>
+
+        <!-- Question Body (data-no-i18n prevents system language switcher from translating exam questions or options) -->
+        <div id="questionContainer" class="space-y-6" data-no-i18n>
+            <div id="questionText" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed" data-no-i18n>
+                Savol yuklanmoqda...
+            </div>
+
+            <!-- 4 Options -->
+            <div id="optionsContainer" class="space-y-3" data-no-i18n></div>
+        </div>
+
+        <!-- Navigation Buttons & Question Pills -->
+        <div class="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t border-slate-100">
+            <button id="btnPrev" onclick="prevQuestion()"
+                    class="w-full sm:w-auto px-5 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center space-x-1.5">
+                <span>&larr;</span>
+                <span>Oldingi savol</span>
+            </button>
+
+            <!-- Question Jump Pills -->
+            <div id="questionPills" class="flex flex-wrap gap-2 justify-center"></div>
+
+            <button id="btnNext" onclick="nextQuestion()"
+                    class="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-brand-500/20 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center space-x-1.5">
+                <span>Keyingi savol</span>
+                <span>&rarr;</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Saving & Audio Syncing Overlay -->
+<div id="savingOverlay" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl border border-slate-100 space-y-4">
+        <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+        <div>
+            <h3 id="savingOverlayTitle" class="text-base font-extrabold text-slate-900">Ma'lumotlar saqlanmoqda...</h3>
+            <p id="savingOverlayDesc" class="text-xs text-slate-500 mt-1">Imtihon javoblari va audio nazorat fayli serverga uzatilmoqda. Iltimos, kuting...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Non-Intrusive Suspicious Warning Toast (FSR-08) -->
+<div id="suspiciousToast" class="fixed top-20 right-4 sm:right-6 z-[100] max-w-sm w-full bg-white/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl shadow-2xl p-4 transition-all duration-300 transform -translate-y-28 opacity-0 pointer-events-none">
+    <div class="flex items-start space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0 text-xl font-black">
+            ⚠️
+        </div>
+        <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+                <h4 class="text-xs font-black text-amber-950 uppercase tracking-wider">Qoidabuzarlik Qayd Etildi</h4>
+                <span id="toastWarningBadge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">1 / 3</span>
+            </div>
+            <p id="toastReasonText" class="text-xs font-bold text-slate-800 mt-1"></p>
+            <p class="text-[10px] text-slate-500 mt-0.5">Ushbu holat veb-kamera va tizim auditida saqlanmoqda.</p>
+        </div>
+        <button type="button" onclick="hideSuspiciousToast()" class="text-slate-400 hover:text-slate-600 text-lg font-bold leading-none">&times;</button>
+    </div>
+</div>
+
+
+<!-- In-Page Exam Finish Confirmation Modal (Operates directly inside Fullscreen without native browser pop-ups!) -->
+<div id="finishConfirmModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[120] flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl border border-slate-100 space-y-4">
+        <div class="w-16 h-16 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto text-3xl border border-brand-100">
+            📋
+        </div>
+        <div>
+            <h3 class="text-base font-black text-slate-900">Imtihonni yakunlaysizmi?</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                Barcha belgilangan javoblaringiz hamda nazorat audio va video yozuvlari serverga saqlanadi. Yakunlaganingizdan so‘ng javoblarni o‘zgartirib bo‘lmaydi.
+            </p>
+        </div>
+        <div class="flex items-center space-x-3 pt-2">
+            <button type="button" onclick="closeFinishConfirmModal()" 
+                    class="w-1/2 py-2.5 px-4 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                Davom ettirish
+            </button>
+            <button type="button" onclick="executeExamFinish()" 
+                    class="w-1/2 py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 transition shadow-md shadow-red-500/25">
+                Ha, yakunlash
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modern Anti-Cheating Warning Modal -->
+<div id="cheatingModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border border-red-100">
+        <div class="w-16 h-16 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl border border-red-100">
+            ⚠️
+        </div>
+        <h3 class="text-xl font-extrabold text-slate-900 mb-2">Qoidabuzarlik Qayd Etildi</h3>
+        <p id="modalReasonText" class="text-xs text-slate-600 mb-5 leading-relaxed font-medium">
+            Siz imtihon oynasidan tashqariga chiqdingiz. Bu holat nazoratchi monitoring panelida qayd etildi.
+        </p>
+        <div class="p-4 bg-red-50/80 border border-red-200 rounded-2xl text-xs text-red-900 font-bold mb-6">
+            Jami ogohlantirishlar: <span id="modalWarningCount" class="text-sm font-extrabold text-red-600">1</span> / 3 ta
+            <div class="text-[11px] font-medium text-red-600 mt-1">Belgilangan me'yordan oshganda proktorga to‘g‘ridan-to‘g‘ri signal uzatiladi.</div>
+        </div>
+        <button onclick="dismissCheatingModal()" 
+                class="w-full bg-slate-900 hover:bg-black text-white font-bold py-3 px-4 rounded-xl text-xs transition duration-150 shadow-md">
+            Tushundim, imtihonga qaytish
+        </button>
+    </div>
+</div>
+
+<!-- Automatic Disqualification Modal (3 Warnings Exceeded) -->
+<div id="disqualifiedModal" class="fixed inset-0 bg-slate-900/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-2 border-red-200">
+        <div class="w-20 h-20 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-4xl border border-red-200">
+            🚫
+        </div>
+        <h3 class="text-2xl font-black text-slate-900 mb-2">Imtihondan Chetlatildingiz!</h3>
+        <p class="text-xs text-slate-600 mb-5 leading-relaxed font-medium">
+            Imtihon qoidalari buzilganligi sababli <b>3 ta ogohlantirish</b> qayd etildi. Tizim xavfsizlik siyosatiga asosan imtihon avtomatik ravishda to‘xtatildi va natijangiz bekor qilindi.
+        </p>
+        <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-800 font-bold mb-6">
+            Holat: <span class="text-sm font-extrabold text-red-600">CHETLATILDI (0 BALL)</span>
+            <div class="text-[11px] font-medium text-slate-500 mt-1">Ushbu holat va audio yozuvlar o‘qituvchi hamda proktor profilida saqlanadi.</div>
+        </div>
+        <a id="disqualifiedRedirectBtn" href="/student/exam/{{ exam.id }}/result" 
+           class="inline-block w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 px-4 rounded-xl text-xs transition duration-150 shadow-lg shadow-red-500/30">
+            Natijani ko‘rish &rarr;
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const examId = {{ exam.id }};
+const questionsData = {{ questions_json|safe }};
+let remainingSeconds = {{ remaining_seconds }};
+let warningCount = {{ session_row.warning_count }};
+let maxWarnings = {{ max_warnings|default(3) }};
+let currentIndex = 0;
+let savedAnswers = {{ answers_json|safe }};
+
+const letters = ['A', 'B', 'C', 'D'];
+
+function initExam() {
+    renderQuestion(currentIndex);
+    renderPills();
+    updateWarningBadge();
+    startServerCountdown();
+    setupAntiCheatingListeners();
+    initAudioProctoring();
+    startHeartbeatMonitor();
+}
+
+let heartbeatSeq = 0;
+let heartbeatTimer = null;
+
+async function sendHeartbeat() {
+    if (isExamFinishing || remainingSeconds <= 0) return;
+    heartbeatSeq += 1;
+    try {
+        const csrfToken = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        const res = await fetch(`/api/exam/${examId}/heartbeat`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                seq: heartbeatSeq,
+                fullscreen: Boolean(document.fullscreenElement),
+                visibility: document.visibilityState || 'visible'
+            })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'expired' && data.redirect_url) {
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            if (audioSyncTimer) clearInterval(audioSyncTimer);
+            window.location.href = data.redirect_url;
+            return;
+        }
+        if (data.disqualified) {
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            if (audioSyncTimer) clearInterval(audioSyncTimer);
+            showDisqualifiedModal(data.message || "Imtihondan chetlashtirildingiz!", data.redirect_url);
+            return;
+        }
+        if (typeof data.remaining_seconds === 'number' && data.remaining_seconds >= 0) {
+            remainingSeconds = data.remaining_seconds;
+        }
+        if (data.warning_count !== undefined && data.warning_count !== warningCount) {
+            warningCount = data.warning_count;
+            updateWarningBadge();
+        }
+        if (data.trust_score !== undefined) {
+            updateTrustScoreBadge(data.trust_score);
+        }
+    } catch (err) {
+        console.warn("Heartbeat ping failed:", err);
+    }
+}
+
+function startHeartbeatMonitor() {
+    setTimeout(sendHeartbeat, 1500);
+    heartbeatTimer = setInterval(sendHeartbeat, 10000);
+}
+
+function updateOptionCardsVisual(selectedIndex) {
+    const optContainer = document.getElementById('optionsContainer');
+    const cards = optContainer.querySelectorAll('.option-card');
+    cards.forEach((card, idx) => {
+        const isChecked = (Number(idx) === Number(selectedIndex));
+        const letterPill = card.querySelector('.opt-letter-pill');
+        const bullet = card.querySelector('.opt-bullet');
+        const radio = card.querySelector('input[type="radio"]');
+
+        if (isChecked) {
+            card.className = "option-card flex items-center justify-between p-4 sm:p-5 border-2 border-emerald-500 bg-emerald-50/90 text-emerald-950 font-bold rounded-2xl cursor-pointer text-sm sm:text-base transition-all duration-150 shadow-sm ring-2 ring-emerald-500/20";
+            if (letterPill) {
+                letterPill.className = "opt-letter-pill w-8 h-8 rounded-xl bg-emerald-600 text-white font-black text-xs flex items-center justify-center mr-3.5 flex-shrink-0 shadow-sm";
+            }
+            if (bullet) {
+                bullet.className = "opt-bullet w-6 h-6 rounded-full border-2 border-emerald-600 bg-emerald-600 text-white flex items-center justify-center ml-3 flex-shrink-0 shadow-sm transition";
+                bullet.innerHTML = '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>';
+            }
+            if (radio) radio.checked = true;
+        } else {
+            card.className = "option-card flex items-center justify-between p-4 sm:p-5 border border-slate-200/90 bg-white hover:bg-slate-50/80 text-slate-700 font-medium rounded-2xl cursor-pointer text-sm sm:text-base transition-all duration-150 hover:border-slate-300";
+            if (letterPill) {
+                letterPill.className = "opt-letter-pill w-8 h-8 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center mr-3.5 flex-shrink-0 border border-slate-200";
+            }
+            if (bullet) {
+                bullet.className = "opt-bullet w-6 h-6 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center ml-3 flex-shrink-0 transition";
+                bullet.innerHTML = '';
+            }
+            if (radio) radio.checked = false;
+        }
+    });
+}
+
+function renderQuestion(index) {
+    if (index < 0 || index >= questionsData.length) return;
+    currentIndex = index;
+
+    const q = questionsData[index];
+    document.getElementById('currentQIndexDisplay').innerText = index + 1;
+    document.getElementById('questionText').innerText = q.question_text;
+
+    const optContainer = document.getElementById('optionsContainer');
+    optContainer.innerHTML = '';
+
+    const selectedOption = savedAnswers[q.id];
+
+    q.options.forEach((optText, optIndex) => {
+        const isChecked = (selectedOption !== undefined && selectedOption !== null && Number(selectedOption) === Number(optIndex));
+        const letter = letters[optIndex] || (optIndex + 1);
+        const optDiv = document.createElement('label');
+        optDiv.className = `option-card flex items-center justify-between p-4 sm:p-5 rounded-2xl cursor-pointer text-sm sm:text-base transition-all duration-150 ${
+            isChecked 
+            ? 'border-2 border-emerald-500 bg-emerald-50/90 text-emerald-950 font-bold shadow-sm ring-2 ring-emerald-500/20' 
+            : 'border border-slate-200/90 bg-white hover:bg-slate-50/80 text-slate-700 font-medium hover:border-slate-300'
+        }`;
+        
+        optDiv.innerHTML = `
+            <div class="flex items-center space-x-3.5">
+                <span class="opt-letter-pill w-8 h-8 rounded-xl ${
+                    isChecked ? 'bg-emerald-600 text-white font-black shadow-sm' : 'bg-slate-100 text-slate-500 font-bold border border-slate-200'
+                } text-xs flex items-center justify-center flex-shrink-0">
+                    ${letter}
+                </span>
+                <input type="radio" name="option_${q.id}" value="${optIndex}" ${isChecked ? 'checked' : ''}
+                       onchange="selectOption(${q.id}, ${optIndex})"
+                       class="hidden">
+                <span class="opt-text-span leading-snug" data-no-i18n></span>
+            </div>
+            <div class="opt-bullet w-6 h-6 rounded-full border-2 ${
+                isChecked ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-300 bg-white'
+            } flex items-center justify-center ml-3 flex-shrink-0 transition">
+                ${isChecked ? '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>' : ''}
+            </div>
+        `;
+        const optTextSpan = optDiv.querySelector('.opt-text-span');
+        if (optTextSpan) optTextSpan.textContent = optText;
+        optContainer.appendChild(optDiv);
+    });
+
+    document.getElementById('btnPrev').disabled = (index === 0);
+    document.getElementById('btnNext').disabled = (index === questionsData.length - 1);
+    renderPills();
+}
+
+function prevQuestion() {
+    if (currentIndex > 0) renderQuestion(currentIndex - 1);
+}
+
+function nextQuestion() {
+    if (currentIndex < questionsData.length - 1) renderQuestion(currentIndex + 1);
+}
+
+function renderPills() {
+    const pillsContainer = document.getElementById('questionPills');
+    pillsContainer.innerHTML = '';
+    questionsData.forEach((q, idx) => {
+        const isAnswered = (savedAnswers[q.id] !== undefined && savedAnswers[q.id] !== null);
+        const isCurrent = (idx === currentIndex);
+        const pill = document.createElement('button');
+        pill.onclick = () => renderQuestion(idx);
+        pill.innerText = idx + 1;
+        pill.className = `w-8 h-8 text-xs font-bold rounded-xl flex items-center justify-center transition duration-150 ${
+            isCurrent ? 'bg-slate-900 text-white shadow-sm ring-2 ring-brand-500 ring-offset-2' :
+            isAnswered ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/80 font-extrabold' :
+            'bg-slate-100 text-slate-500 hover:bg-slate-200 border border-slate-200'
+        }`;
+        pillsContainer.appendChild(pill);
+    });
+}
+
+async function selectOption(questionId, optionIndex) {
+    // 1. Instantly update option visuals to green with checkmark
+    updateOptionCardsVisual(optionIndex);
+    
+    // 2. Save in state and update pills
+    savedAnswers[questionId] = optionIndex;
+    renderPills();
+
+    const statusEl = document.getElementById('saveStatus');
+    statusEl.innerHTML = '<span class="text-amber-600 flex items-center"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block mr-2 animate-pulse"></span>Saqlanmoqda...</span>';
+
+    try {
+        const res = await fetch(`/api/exam/${examId}/save-answer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') },
+            body: JSON.stringify({ question_id: questionId, selected_index: optionIndex })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-2"></span>Saqlandi ✓';
+        } else if (data.disqualified) {
+            statusEl.innerHTML = '<span class="text-red-600 font-extrabold">Chetlatildi</span>';
+            showDisqualifiedModal(data.message || "3 ta ogohlantirish sababli imtihondan chetlashtirildingiz.", data.redirect_url || `/student/exam/${examId}/result`);
+        } else {
+            statusEl.innerHTML = '<span class="text-red-500">Xatolik</span>';
+        }
+    } catch (e) {
+        statusEl.innerHTML = '<span class="text-red-500">Tarmoq xatosi</span>';
+    }
+}
+
+// --- Grace Period & Anti-Cheating Immunity during initialization ---
+let isGracePeriod = true;
+let isAudioInitializing = true;
+let audioSyncTimer = null;
+let lastSuspiciousTime = 0;
+let isReportingSuspicious = false;
+let toastTimeout = null;
+
+// Release initial grace period after 8 seconds to prevent false alarms on page load / camera dialogs
+setTimeout(() => {
+    isGracePeriod = false;
+    console.log("Anti-cheating grace period ended. Full protection active.");
+}, 8000);
+
+function startServerCountdown() {
+    const timerEl = document.getElementById('countdownTimer');
+    async function update() {
+        if (remainingSeconds <= 0) {
+            timerEl.innerText = "00:00:00";
+            showSavingOverlay("Imtihon vaqti tugadi", "Audio nazorat yozuvi va natijalar serverga saqlanmoqda...");
+            if (audioSyncTimer) clearInterval(audioSyncTimer);
+            try {
+                await Promise.race([
+                    syncAudioBuffer(true),
+                    new Promise(r => setTimeout(r, 4000))
+                ]);
+            } catch (e) {
+                console.warn("Audio sync timeout:", e);
+            }
+            window.location.href = `/student/exam/${examId}/finish-auto`;
+            return;
+        }
+        const h = Math.floor(remainingSeconds / 3600);
+        const m = Math.floor((remainingSeconds % 3600) / 60);
+        const s = remainingSeconds % 60;
+        timerEl.innerText = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        remainingSeconds--;
+    }
+    update();
+    setInterval(update, 1000);
+}
+
+function setupAntiCheatingListeners() {
+    // 1. Tab switching / Window minimize
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            if (isGracePeriod || isAudioInitializing) return;
+            reportSuspicious('window_hidden', 'Imtihon sahifasidan boshqa vkladkaga o‘tildi yoki oyna yashirildi');
+        }
+    });
+
+    // 2. Window blur (focus lost to another application)
+    window.addEventListener('blur', () => {
+        if (isGracePeriod || isAudioInitializing) return;
+        if (document.hidden) return;
+        setTimeout(() => {
+            if (!document.hasFocus() && !document.hidden) {
+                reportSuspicious('window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi');
+            }
+        }, 300);
+    });
+
+    // 3. Right-click context menu prevention
+    document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        reportSuspicious('right_click', 'Sichqonchaning o‘ng tugmasi (kontekst menyu) bosildi');
+    });
+
+    // 4. Clipboard operations
+    document.addEventListener('copy', (e) => {
+        e.preventDefault();
+        reportSuspicious('copy_attempt', 'Savol matnidan nusxa olishga urinildi (Ctrl+C)');
+    });
+
+    document.addEventListener('paste', (e) => {
+        e.preventDefault();
+        reportSuspicious('paste_attempt', 'Matn joylashtirishga urinildi (Ctrl+V)');
+    });
+
+    document.addEventListener('cut', (e) => {
+        e.preventDefault();
+        reportSuspicious('cut_attempt', 'Matnni kesib olishga urinildi (Ctrl+X)');
+    });
+
+    // 5. Prohibited shortcuts (DevTools, Source, Print, Save, SelectAll)
+    document.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toUpperCase();
+        if (e.key === 'F12' ||
+            (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(key)) ||
+            (e.ctrlKey && ['U', 'P', 'S', 'A'].includes(key))) {
+            e.preventDefault();
+            e.stopPropagation();
+            reportSuspicious('devtools_attempt', `Dasturchilar paneli yoki taqiqlangan klaviatura kombinatsiyasi bosildi (${e.key})`);
+            return false;
+        }
+        if (e.key === 'PrintScreen' || (e.shiftKey && (e.key === 'S' || e.key === 's') && (e.metaKey || e.ctrlKey))) {
+            e.preventDefault();
+            reportSuspicious('screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Snipping Tool)');
+            return false;
+        }
+    });
+
+    // 6. Text selection and Drag-and-Drop prevention
+    document.addEventListener('dragstart', (e) => e.preventDefault());
+    document.addEventListener('drop', (e) => e.preventDefault());
+
+    // 7. Window resize / Split-Screen / Minimize detection (Rule #7)
+    function checkWindowSplitOrResize() {
+        if (isGracePeriod || isAudioInitializing) return;
+        
+        const screenW = screen.availWidth || screen.width;
+        const screenH = screen.availHeight || screen.height;
+        const currentW = window.innerWidth;
+        const currentH = window.innerHeight;
+        
+        // 7a. DevTools docking heuristic (gap between outer and inner)
+        const widthDiff = window.outerWidth - window.innerWidth;
+        const heightDiff = window.outerHeight - window.innerHeight;
+        if (widthDiff > 180 || heightDiff > 180) {
+            reportSuspicious('devtools_opened', 'Dasturchilar paneli (DevTools) ochilgani aniqlandi');
+            return;
+        }
+        
+        // 7b. Split-Screen or Window Shrinking (width < 85% or height < 70% of available screen)
+        if (screenW > 0 && screenH > 0) {
+            const widthRatio = currentW / screenW;
+            const heightRatio = currentH / screenH;
+            if (widthRatio < 0.85 || heightRatio < 0.70) {
+                const percentW = Math.round(widthRatio * 100);
+                reportSuspicious('split_screen_detected', `Brauzer oynasi bo‘lingan yoki sun'iy kichraytirilgan rejimda (${percentW}% ekran o‘lchami)`);
+                return;
+            }
+        }
+    }
+
+    window.addEventListener('resize', checkWindowSplitOrResize);
+    // Periodic check every 3.5 seconds in case window was resized without triggering pure resize event
+    setInterval(checkWindowSplitOrResize, 3500);
+
+    // 8. Active Browser Extensions Scanner & MutationObserver
+    startExtensionProtection();
+
+    // 9. Strict Fullscreen Mode Listener
+    document.addEventListener('fullscreenchange', () => {
+        const btnText = document.getElementById('fullscreenBtnText');
+        if (document.fullscreenElement) {
+            if (btnText) btnText.innerText = "Kichraytirish";
+        } else {
+            if (btnText) btnText.innerText = "To‘liq ekran";
+            if (!isGracePeriod && !isAudioInitializing) {
+                reportSuspicious('fullscreen_exit', 'Talaba to‘liq ekran (Fullscreen) rejimidan chiqdi');
+            }
+        }
+    });
+}
+
+function startExtensionProtection() {
+    const extensionSignatures = [
+        '[id*="chatgpt"]', '[class*="chatgpt"]',
+        '[id*="monica"]', '[class*="monica"]',
+        '[id*="sider"]', '[class*="sider"]',
+        '[class*="grammarly"]', '[id*="grammarly"]',
+        'grammarly-extension', 'grammarly-mirror',
+        '[data-extension-id]',
+        '.skiptranslate', '#immersive-translate-popup',
+        '#goog-gt-tt', '.goog-te-banner-frame',
+        'tampermonkey', 'violentmonkey',
+        '#quillbot-extension-root',
+        'div[id*="ai-assistant"]'
+    ];
+
+    function scanDOMForExtensions() {
+        if (isGracePeriod) return;
+        for (const selector of extensionSignatures) {
+            try {
+                const el = document.querySelector(selector);
+                if (el && !el.closest('#liveProctorVideoContainer')) {
+                    reportSuspicious('extension_detected', `Brauzerda yordamchi kengaytma (extension) aniqlandi: ${selector}`);
+                    return;
+                }
+            } catch (e) {}
+        }
+        // Inspect window globals injected by extensions
+        const globals = ['__grammarly', 'ChatGPT', 'tampermonkey', 'GM_info', '_monica', 'quillbot', 'Sider', 'webGpt'];
+        for (const g of globals) {
+            if (window[g] !== undefined) {
+                reportSuspicious('extension_detected', `Brauzerda begona kengaytma obyektlari aniqlandi (${g})`);
+                return;
+            }
+        }
+    }
+
+    // Run scan every 4 seconds
+    setInterval(scanDOMForExtensions, 4000);
+
+    // Watch for dynamically injected elements
+    try {
+        const observer = new MutationObserver((mutations) => {
+            if (isGracePeriod) return;
+            for (const m of mutations) {
+                for (const node of m.addedNodes) {
+                    if (node.nodeType === 1) { // ELEMENT_NODE
+                        const tag = (node.tagName || '').toLowerCase();
+                        const id = (node.id || '').toLowerCase();
+                        const cls = (typeof node.className === 'string' ? node.className : '').toLowerCase();
+                        if (tag.includes('extension') || tag.includes('chatgpt') || tag.includes('monica') ||
+                            id.includes('goog-gt') || id.includes('skiptranslate') || id.includes('extension') || id.includes('gpt') ||
+                            cls.includes('extension') || cls.includes('skiptranslate') || cls.includes('goog-te') || cls.includes('monica')) {
+                            reportSuspicious('extension_detected', `Sahifaga yordamchi kengaytma elementi kiritildi: <${tag}>`);
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {
+        console.warn("MutationObserver not available:", e);
+    }
+}
+
+// --- Continuous Video & Audio Proctoring Engine with Periodic Sync & Finalization ---
+let mediaRecorder = null;
+let recordedChunks = [];
+let syncedChunkCount = 0;
+let proctorMediaStream = null;
+
+// --- Real-time Camera Occlusion & Stream Monitoring (Rule #5) ---
+let occlusionCanvas = null;
+let occlusionCtx = null;
+let darkFrameCount = 0;
+let faceMissingCount = 0;
+
+function checkCameraOcclusion() {
+    if (isGracePeriod || isAudioInitializing) return;
+    if (!proctorMediaStream) return;
+    
+    // 1. Check video track status
+    const videoTracks = proctorMediaStream.getVideoTracks();
+    if (videoTracks.length === 0 || !videoTracks[0].enabled || videoTracks[0].muted || videoTracks[0].readyState === 'ended') {
+        reportSuspicious('camera_blocked', 'Veb-kamera o‘chirilgan, to‘xtatilgan yoki bloklangan holatda');
+        return;
+    }
+    
+    // 2. Pixel Luminance / Darkness check via lightweight 32x24 offscreen canvas
+    const liveVideo = document.getElementById('liveProctorVideo');
+    if (!liveVideo || liveVideo.videoWidth === 0) return;
+    
+    if (!occlusionCanvas) {
+        occlusionCanvas = document.createElement('canvas');
+        occlusionCanvas.width = 32;
+        occlusionCanvas.height = 24;
+        occlusionCtx = occlusionCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    
+    try {
+        occlusionCtx.drawImage(liveVideo, 0, 0, 32, 24);
+        const imgData = occlusionCtx.getImageData(0, 0, 32, 24).data;
+        let totalLum = 0;
+        const totalPixels = imgData.length / 4;
+        
+        for (let i = 0; i < imgData.length; i += 4) {
+            totalLum += (0.299 * imgData[i] + 0.587 * imgData[i+1] + 0.114 * imgData[i+2]);
+        }
+        const avgLum = totalLum / totalPixels;
+        
+        // Pixel variance / uniformity check (detects solid obstruction like paper/tape/cloth)
+        let diffSum = 0;
+        for (let i = 0; i < imgData.length; i += 4) {
+            const pLum = (0.299 * imgData[i] + 0.587 * imgData[i+1] + 0.114 * imgData[i+2]);
+            diffSum += Math.abs(pLum - avgLum);
+        }
+        const meanDiff = diffSum / totalPixels;
+        
+        // Covered camera condition: pitch dark (avgLum < 22) OR completely flat solid color (meanDiff < 2.5)
+        if (avgLum < 22 || (meanDiff < 2.5 && (avgLum < 35 || avgLum > 215))) {
+            darkFrameCount++;
+            if (darkFrameCount >= 2) { // 2 consecutive checks (approx 4s) to avoid single-frame blinks
+                reportSuspicious('camera_blocked', 'Veb-kamera yuzasi to‘silgan yoki qorong‘i holatda (kamera to‘silishi aniqlandi)');
+            }
+        } else {
+            darkFrameCount = 0;
+
+            // 3. Face Presence / Absence Heuristic (Rule #5 - Student left desk)
+            let skinPixels = 0;
+            let centralPixels = 0;
+            for (let y = 4; y < 20; y++) {
+                for (let x = 6; x < 26; x++) {
+                    const idx = (y * 32 + x) * 4;
+                    const r = imgData[idx];
+                    const g = imgData[idx+1];
+                    const b = imgData[idx+2];
+                    centralPixels++;
+                    const maxVal = Math.max(r, g, b);
+                    const minVal = Math.min(r, g, b);
+                    // Standard Peer et al. human skin classifier
+                    if (r > 75 && g > 35 && b > 20 && (maxVal - minVal) > 12 && Math.abs(r - g) > 12 && r > g && r > b) {
+                        skinPixels++;
+                    }
+                }
+            }
+            const skinRatio = centralPixels > 0 ? (skinPixels / centralPixels) : 0;
+            if (skinRatio < 0.03) {
+                faceMissingCount++;
+                if (faceMissingCount >= 4) { // approx 8 seconds without a human face in frame
+                    reportSuspicious('face_missing', 'Kamerada talabaning yuzi aniqlanmadi (kadrda inson mavjud emas)');
+                    faceMissingCount = 2; // prevent repeat flood
+                }
+            } else {
+                faceMissingCount = 0;
+            }
+        }
+    } catch (e) {
+        console.warn('Camera occlusion check error:', e);
+    }
+}
+
+// --- Real-time Acoustic & Voice Activity Monitoring (Rule #6) ---
+let audioContext = null;
+let audioAnalyser = null;
+let speechRecognizer = null;
+let highVoiceDurationSeconds = 0;
+
+function setupAudioAnalysis(stream) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+            audioContext = new AudioCtx();
+            const source = audioContext.createMediaStreamSource(stream);
+            audioAnalyser = audioContext.createAnalyser();
+            audioAnalyser.fftSize = 256;
+            source.connect(audioAnalyser);
+            
+            const pcmData = new Uint8Array(audioAnalyser.frequencyBinCount);
+            setInterval(() => {
+                if (isGracePeriod || isAudioInitializing) return;
+                if (!audioAnalyser) return;
+                audioAnalyser.getByteFrequencyData(pcmData);
+                
+                // Typical human speech frequency spectrum
+                let voiceEnergySum = 0;
+                let count = 0;
+                for (let i = 2; i < Math.min(pcmData.length, 35); i++) {
+                    voiceEnergySum += pcmData[i];
+                    count++;
+                }
+                const avgVoiceLevel = count > 0 ? (voiceEnergySum / count) : 0;
+                
+                // Active speech/conversation threshold
+                if (avgVoiceLevel > 60) {
+                    highVoiceDurationSeconds++;
+                    if (highVoiceDurationSeconds >= 3) {
+                        reportSuspicious('voice_detected', 'Xonada ovozli suhbat yoki begona nutq aniqlandi');
+                        highVoiceDurationSeconds = 0;
+                    }
+                } else {
+                    if (highVoiceDurationSeconds > 0) highVoiceDurationSeconds--;
+                }
+            }, 1000);
+        }
+    } catch (e) {
+        console.warn('AudioContext setup error:', e);
+    }
+    
+    // Web Speech API for active voice recognition (Chrome/Edge)
+    try {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+            speechRecognizer = new SpeechRec();
+            speechRecognizer.continuous = true;
+            speechRecognizer.interimResults = false;
+            speechRecognizer.lang = 'uz-UZ';
+            speechRecognizer.onresult = (event) => {
+                if (isGracePeriod || isAudioInitializing) return;
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        const transcript = event.results[i][0].transcript.trim();
+                        if (transcript.length > 2) {
+                            reportSuspicious('voice_detected', `Mikrofon orqali suhbat aniqlandi: "${transcript.substring(0, 30)}..."`);
+                        }
+                    }
+                }
+            };
+            speechRecognizer.onerror = () => {};
+            speechRecognizer.onend = () => {
+                if (remainingSeconds > 0 && !isGracePeriod) {
+                    try { speechRecognizer.start(); } catch (err) {}
+                }
+            };
+            try {
+                speechRecognizer.start();
+            } catch (err) {}
+        }
+    } catch (e) {
+        console.warn('Speech recognition setup error:', e);
+    }
+}
+
+async function initAudioProctoring() {
+    isAudioInitializing = true;
+    try {
+        try {
+            proctorMediaStream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                audio: true
+            });
+        } catch (camErr) {
+            console.warn("Camera + audio requested failed, trying audio fallback:", camErr);
+            proctorMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+
+        const hasVideo = proctorMediaStream.getVideoTracks().length > 0;
+        const liveVideo = document.getElementById('liveProctorVideo');
+        if (liveVideo && hasVideo) {
+            liveVideo.srcObject = proctorMediaStream;
+            
+            // Listen for camera hardware disconnect or software mute
+            const videoTrack = proctorMediaStream.getVideoTracks()[0];
+            videoTrack.onmute = () => {
+                if (!isGracePeriod && !isAudioInitializing) {
+                    reportSuspicious('camera_blocked', 'Veb-kamera uzatish oqimi to‘xtatildi yoki o‘chirildi');
+                }
+            };
+            videoTrack.onended = () => {
+                if (!isGracePeriod && !isAudioInitializing) {
+                    reportSuspicious('camera_blocked', 'Veb-kamera qurilmasi o‘chirildi');
+                }
+            };
+            // Start real-time camera occlusion check (every 2 seconds)
+            setInterval(checkCameraOcclusion, 2000);
+        }
+
+        // Start real-time acoustic & speech monitoring
+        if (proctorMediaStream.getAudioTracks().length > 0) {
+            setupAudioAnalysis(proctorMediaStream);
+        }
+
+        let mimeType = '';
+        if (window.MediaRecorder) {
+            if (hasVideo) {
+                const videoTypes = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+                for (const t of videoTypes) {
+                    if (MediaRecorder.isTypeSupported(t)) { mimeType = t; break; }
+                }
+            } else {
+                const audioTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+                for (const t of audioTypes) {
+                    if (MediaRecorder.isTypeSupported(t)) { mimeType = t; break; }
+                }
+            }
+        }
+
+        try {
+            mediaRecorder = new MediaRecorder(proctorMediaStream, mimeType ? { mimeType } : undefined);
+        } catch (e) {
+            mediaRecorder = new MediaRecorder(proctorMediaStream);
+        }
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+                recordedChunks.push(e.data);
+            }
+        };
+
+        // Collect media slices every 3 seconds
+        mediaRecorder.start(3000);
+
+        const mediaTextEl = document.getElementById('mediaStatusText') || document.getElementById('audioProctorText');
+        if (mediaTextEl) {
+            mediaTextEl.innerText = hasVideo ? "Video va Audio yozilmoqda" : "Audio yozilmoqda";
+        }
+        const mediaBadgeEl = document.getElementById('mediaStatusBadge');
+        if (mediaBadgeEl) {
+            mediaBadgeEl.className = "text-emerald-600 font-semibold flex items-center space-x-1 whitespace-nowrap text-[11px]";
+        }
+
+        // Periodic background buffer upload every 30 seconds
+        audioSyncTimer = setInterval(() => {
+            syncAudioBuffer(false);
+        }, 30000);
+
+    } catch (err) {
+        console.warn("Media recording permission or device error:", err);
+        const mediaTextEl = document.getElementById('mediaStatusText') || document.getElementById('audioProctorText');
+        if (mediaTextEl) mediaTextEl.innerText = "⚠️ Kamera/Mikrofon nofaol";
+        const mediaBadgeEl = document.getElementById('mediaStatusBadge');
+        if (mediaBadgeEl) {
+            mediaBadgeEl.className = "text-amber-600 font-bold flex items-center space-x-1 whitespace-nowrap text-[11px]";
+        }
+    } finally {
+        setTimeout(() => {
+            isAudioInitializing = false;
+        }, 2000);
+    }
+}
+
+async function syncAudioBuffer(isFinal = false) {
+    try {
+        if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+        if (mediaRecorder.state === 'recording') {
+            mediaRecorder.requestData();
+        }
+        await new Promise(r => setTimeout(r, 200));
+
+        if (recordedChunks.length === 0) return;
+        const unsentChunks = recordedChunks.slice(syncedChunkCount);
+        if (unsentChunks.length === 0 && !isFinal) return;
+
+        const mime = mediaRecorder.mimeType || 'video/webm';
+        const chunksToSend = unsentChunks.length > 0 ? unsentChunks : recordedChunks.slice(-1);
+        const isAppend = (syncedChunkCount > 0 && unsentChunks.length > 0);
+        const blob = new Blob(chunksToSend, { type: mime });
+        const fd = new FormData();
+        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        fd.append('recording_data', blob, `exam_${examId}_student.${ext}`);
+        fd.append('chunk_mode', isAppend ? 'append' : 'init');
+        fd.append('is_final', isFinal ? '1' : '0');
+
+        const csrfToken = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        const res = await fetch(`/api/exam/${examId}/upload-recording`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken },
+            body: fd
+        });
+        const result = await res.json();
+        if (res.ok && result.status === 'ok') {
+            syncedChunkCount = recordedChunks.length;
+        }
+        console.log("Proctoring recording sync result:", result);
+        return result;
+    } catch (err) {
+        console.error("Proctoring sync failed:", err);
+    }
+}
+
+
+function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+            console.warn("Fullscreen request error:", err);
+        });
+    } else {
+        if (document.exitFullscreen) {
+            document.exitFullscreen();
+        }
+    }
+}
+
+let isExamFinishing = false;
+
+function handleFinishExamClick() {
+    // Open in-page modal directly (works seamlessly in Fullscreen mode!)
+    const modal = document.getElementById('finishConfirmModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeFinishConfirmModal() {
+    const modal = document.getElementById('finishConfirmModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function showSavingOverlay(title, desc) {
+    const el = document.getElementById('savingOverlay');
+    if (title) document.getElementById('savingOverlayTitle').innerText = title;
+    if (desc) document.getElementById('savingOverlayDesc').innerText = desc;
+    if (el) el.classList.remove('hidden');
+}
+
+function hideSavingOverlay() {
+    const el = document.getElementById('savingOverlay');
+    if (el) el.classList.add('hidden');
+}
+
+async function executeExamFinish() {
+    isExamFinishing = true;
+    closeFinishConfirmModal();
+
+    showSavingOverlay("Imtihon yakunlanmoqda", "Video va audio nazorat fayllari serverga xavfsiz saqlanmoqda...");
+
+    // Smoothly exit fullscreen without triggering any cheating alerts
+    if (document.fullscreenElement) {
+        try {
+            await document.exitFullscreen();
+        } catch (e) {
+            console.warn("Fullscreen exit error:", e);
+        }
+    }
+
+    if (audioSyncTimer) clearInterval(audioSyncTimer);
+
+    try {
+        await Promise.race([
+            syncAudioBuffer(true),
+            new Promise(r => setTimeout(r, 4000))
+        ]);
+    } catch (e) {
+        console.warn("Media sync timeout:", e);
+    }
+
+    document.getElementById('finishExamForm').submit();
+}
+
+async function submitExamWithMedia() {
+    executeExamFinish();
+}
+
+const lastEventTimes = {};
+
+async function reportSuspicious(eventType, details) {
+    if (isGracePeriod || isAudioInitializing || isExamFinishing) {
+        console.log("Ignored during initialization grace period:", eventType);
+        return;
+    }
+
+    const now = Date.now();
+    // Micro-debounce: 3.5s for continuous state events (camera/voice/split-screen), 1.2s for action events
+    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit'].includes(eventType)) ? 3500 : 1200;
+    if (lastEventTimes[eventType] && (now - lastEventTimes[eventType] < minCooldown)) {
+        return;
+    }
+    lastEventTimes[eventType] = now;
+
+    // If tab just switched (window_hidden), ignore redundant blur within 1.5 seconds
+    if (eventType === 'window_blur' && lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 1500)) {
+        return;
+    }
+
+    try {
+        const csrfToken = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        const res = await fetch(`/api/exam/${examId}/log-cheating`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ event_type: eventType, details: details })
+        });
+        const data = await res.json();
+
+        // Check if student was automatically disqualified on 3rd warning!
+        if (data.disqualified) {
+            showSavingOverlay("Imtihondan chetlatildi", "Video va audio yozuv serverga saqlanmoqda...");
+            if (audioSyncTimer) clearInterval(audioSyncTimer);
+            try {
+                await Promise.race([
+                    syncAudioBuffer(true),
+                    new Promise(r => setTimeout(r, 2500))
+                ]);
+            } catch (e) {}
+            hideSavingOverlay();
+            showDisqualifiedModal(data.message, data.redirect_url);
+            return;
+        }
+
+        if (data.warning_count !== undefined) {
+            warningCount = data.warning_count;
+            updateWarningBadge();
+            showSuspiciousToast(details, warningCount);
+        }
+        if (data.trust_score !== undefined) {
+            updateTrustScoreBadge(data.trust_score);
+        }
+    } catch (e) {
+        console.error("Anti-cheating log failed", e);
+    }
+}
+
+function showDisqualifiedModal(msg, redirectUrl) {
+    hideSuspiciousToast();
+    const modal = document.getElementById('disqualifiedModal');
+    if (redirectUrl) {
+        document.getElementById('disqualifiedRedirectBtn').href = redirectUrl;
+    }
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+        window.location.href = redirectUrl || `/student/exam/${examId}/result`;
+    }, 3000);
+}
+
+
+function updateTrustScoreBadge(score) {
+    const el = document.getElementById('trustScoreBadge');
+    if (!el) return;
+    el.innerText = `${score}%`;
+    if (score >= 80) {
+        el.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-emerald-600 font-mono';
+    } else if (score >= 50) {
+        el.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-amber-500 font-mono';
+    } else {
+        el.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-red-600 font-mono animate-pulse';
+    }
+}
+
+function updateWarningBadge() {
+    const b = document.getElementById('warningBadge');
+    if (!b) return;
+    b.innerText = `${warningCount}/${maxWarnings}`;
+    if (warningCount >= maxWarnings) {
+        b.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-red-600 animate-pulse font-mono text-xs whitespace-nowrap';
+    } else if (warningCount > 0) {
+        b.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-amber-500 font-mono text-xs whitespace-nowrap';
+    } else {
+        b.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 font-mono text-xs whitespace-nowrap';
+    }
+}
+
+function showSuspiciousToast(reason, count) {
+    const toast = document.getElementById('suspiciousToast');
+    const reasonEl = document.getElementById('toastReasonText');
+    const badgeEl = document.getElementById('toastWarningBadge');
+
+    if (reasonEl) reasonEl.innerText = reason;
+    if (badgeEl) badgeEl.innerText = `${count} / ${maxWarnings}`;
+
+    if (toast) {
+        toast.classList.remove('-translate-y-28', 'opacity-0', 'pointer-events-none');
+        toast.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            hideSuspiciousToast();
+        }, 5000);
+    }
+}
+
+function hideSuspiciousToast() {
+    const toast = document.getElementById('suspiciousToast');
+    if (toast) {
+        toast.classList.add('-translate-y-28', 'opacity-0', 'pointer-events-none');
+        toast.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+    }
+}
+
+function showCheatingModal(reason, count) {
+    showSuspiciousToast(reason, count);
+}
+
+function dismissCheatingModal() {
+    hideSuspiciousToast();
+}
+
+window.onload = initExam;
+</script>
+{% endblock %}

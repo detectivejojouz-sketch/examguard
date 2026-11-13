@@ -1,0 +1,16 @@
+.netlify/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.db-journal
+*.key
+.env
+.DS_Store
+backups/
+recordings/
+uploads/
+scratch/
+ExamGuard_Netlify_Ready.zip

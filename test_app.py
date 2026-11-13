@@ -1,0 +1,1370 @@
+# -*- coding: utf-8 -*-
+"""
+Automated Integration and Security Test Suite:
+Verifies all 12 FSRs and core NFSRs implemented in the web application.
+"""
+
+import unittest
+import json
+
+import os
+
+from datetime import datetime, timedelta
+from app import app
+from database import get_db, init_db
+from seed_data import seed
+from security import (
+    validate_password_complexity, verify_password, hash_password,
+    encrypt_text, decrypt_text
+)
+
+class SecuritySystemTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        seed() # ensure seeded database
+
+    def setUp(self):
+        app.config['TESTING'] = True
+        app.config['WTF_CSRF_ENABLED'] = False
+        self.client = app.test_client()
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM cheating_logs;")
+            conn.execute("DELETE FROM student_answers;")
+            conn.execute("DELETE FROM student_exams;")
+            conn.execute("""
+            UPDATE users
+            SET failed_attempts = 0, blocked_until = NULL, current_session_token = NULL,
+                pending_2fa_token = NULL, session_device_fp = NULL, session_expires_at = NULL,
+                otp_code = NULL, otp_expires_at = NULL;
+            """)
+            conn.execute("UPDATE system_settings SET value = '3' WHERE key = 'max_cheating_warnings';")
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_01_password_complexity_and_hashing(self):
+        """FSR-02 & NFSR-01: Password complexity and bcrypt hashing"""
+        # Weak passwords must fail
+        ok, msg = validate_password_complexity("short1A")
+        self.assertFalse(ok)
+        ok, msg = validate_password_complexity("alllowercase1")
+        self.assertFalse(ok)
+        ok, msg = validate_password_complexity("ALLUPPERCASE1")
+        self.assertFalse(ok)
+        ok, msg = validate_password_complexity("NoDigitsHere!")
+        self.assertFalse(ok)
+        ok, msg = validate_password_complexity("password123") # In blacklist
+        self.assertFalse(ok)
+
+        # Strong password must pass
+        ok, msg = validate_password_complexity("StrongPass2026!")
+        self.assertTrue(ok)
+
+        # Bcrypt hash test
+        hashed = hash_password("StrongPass2026!")
+        self.assertTrue(hashed.startswith("$2b$12$") or hashed.startswith("$2a$12$") or "$12$" in hashed)
+        self.assertTrue(verify_password("StrongPass2026!", hashed))
+        self.assertFalse(verify_password("WrongPass2026!", hashed))
+
+    def test_02_five_failed_attempts_lockout(self):
+        """FSR-05: 5 failed attempts -> 15 min lockout"""
+        # Attempt 5 wrong logins for user 'talaba2'
+        for i in range(5):
+            res = self.client.post('/login', data={'username': 'talaba2', 'password': 'WrongPassword1!'}, follow_redirects=True)
+            self.assertEqual(res.status_code, 200)
+
+        # 6th attempt: should inform user about lockout
+        res = self.client.post('/login', data={'username': 'talaba2', 'password': 'Talaba2026!'}, follow_redirects=True)
+        self.assertIn("bloklangan", res.get_data(as_text=True))
+
+        # Check DB that blocked_until is populated
+        conn = get_db()
+        user = conn.execute("SELECT blocked_until FROM users WHERE username = 'talaba2';").fetchone()
+        self.assertIsNotNone(user['blocked_until'])
+        conn.close()
+
+    def test_03_login_and_2fa_otp(self):
+        """FSR-01 & FSR-03: Login -> 6-digit OTP verification"""
+        # 1. Login step 1
+        res = self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
+        self.assertEqual(res.status_code, 302)
+        self.assertIn('/verify-otp', res.headers['Location'])
+
+        # Get generated OTP from DB
+        conn = get_db()
+        user = conn.execute("SELECT otp_code, otp_expires_at FROM users WHERE username = 'talaba1';").fetchone()
+        otp = user['otp_code']
+        self.assertEqual(len(otp), 6)
+        conn.close()
+
+        # 2. Verify OTP step 2
+        res2 = self.client.post('/verify-otp', data={'otp': otp}, follow_redirects=True)
+        self.assertEqual(res2.status_code, 200)
+        self.assertIn('Xush kelibsiz', res2.get_data(as_text=True))
+
+    def test_04_single_active_session_enforcement(self):
+        """FSR-06: Second device login invalidates previous session"""
+        # Client 1 logs in
+        c1 = app.test_client()
+        c1.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        otp1 = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        c1.post('/verify-otp', data={'otp': otp1})
+
+        # Client 1 can access teacher dashboard
+        res_c1 = c1.get('/teacher/dashboard')
+        self.assertEqual(res_c1.status_code, 200)
+
+        # Client 2 logs in with same user
+        c2 = app.test_client()
+        c2.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        otp2 = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        c2.post('/verify-otp', data={'otp': otp2})
+
+        # Now Client 1 tries to access dashboard again: must be kicked out!
+        res_c1_again = c1.get('/teacher/dashboard', follow_redirects=True)
+        self.assertIn("Hisobingizga boshqa qurilmadan kirildi", res_c1_again.get_data(as_text=True))
+
+    def test_05_anti_cheating_and_auto_save(self):
+        """FSR-09 & NFSR-09: Suspicious logging and auto-save"""
+        # Log in as talaba1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+
+        # Start exam 1
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # Save an answer via AJAX (NFSR-09)
+        conn = get_db()
+        q_id = conn.execute("SELECT id FROM questions WHERE exam_id = 1 LIMIT 1;").fetchone()['id']
+        conn.close()
+
+        res_save = self.client.post('/api/exam/1/save-answer',
+                                    data=json.dumps({'question_id': q_id, 'selected_index': 1}),
+                                    content_type='application/json')
+        self.assertEqual(res_save.status_code, 200)
+        self.assertEqual(res_save.json['status'], 'ok')
+
+        # Log anti-cheating window blur (FSR-09)
+        res_cheat = self.client.post('/api/exam/1/log-cheating',
+                                     data=json.dumps({'event_type': 'window_blur', 'details': 'Tab almashtirildi'}),
+                                     content_type='application/json')
+        self.assertEqual(res_cheat.status_code, 200)
+        self.assertEqual(res_cheat.json['warning_count'], 1)
+
+    def test_06_teacher_score_edit_mandatory_reason(self):
+        """FSR-10: Reasoned score edit (min 10 chars)"""
+        # Log in as teacher
+        self.client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        # Create a mock completed session if none exists
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM student_exams LIMIT 1;")
+        sess_row = cursor.fetchone()
+        if not sess_row:
+            cursor.execute("INSERT INTO student_exams (exam_id, student_id, started_at, expires_at, status, score, original_score) VALUES (1, 4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'completed', 75, 75);")
+            conn.commit()
+            sess_id = cursor.lastrowid
+        else:
+            sess_id = sess_row['id']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+
+        # Try editing score with short reason (< 10 chars) -> must fail!
+        res_fail = self.client.post('/teacher/score/edit', data={
+            'session_id': sess_id,
+            'new_score': 85,
+            'reason': 'short'
+        }, follow_redirects=True)
+        self.assertIn("kamida 10 ta belgidan iborat asosli sabab", res_fail.get_data(as_text=True))
+
+        # Edit score with valid reason (>= 10 chars) -> must succeed!
+        res_ok = self.client.post('/teacher/score/edit', data={
+            'session_id': sess_id,
+            'new_score': 85,
+            'reason': "Apellyatsiya arizasi ko'rib chiqildi va 10 ball qo'shildi."
+        }, follow_redirects=True)
+        self.assertIn("muvaffaqiyatli", res_ok.get_data(as_text=True))
+
+    def test_07_immutable_audit_logs(self):
+        """FSR-11 & NFSR-05: True Append-Only SQLite triggers & Cryptographic SHA-256 Hash Chain"""
+        import sqlite3
+        from security import verify_audit_chain, log_audit
+
+        log_audit("AUDIT_INTEGRITY_TEST", "Audit zanjiri tekshiruvi yozuvi", "admin", 1, "127.0.0.1")
+
+        conn = get_db()
+        logs = conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 10;").fetchall()
+        self.assertTrue(len(logs) > 0)
+        self.assertIsNotNone(logs[0]['row_hash'])
+        self.assertIsNotNone(logs[0]['prev_hash'])
+
+        # 1. Verify SQLite BEFORE UPDATE trigger blocks tampering
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("UPDATE audit_logs SET details = 'SOXTALASHTIRILDI' WHERE id = ?;", (logs[0]['id'],))
+
+        # 2. Verify SQLite BEFORE DELETE trigger blocks deletion
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM audit_logs WHERE id = ?;", (logs[0]['id'],))
+
+        conn.close()
+
+        # 3. Verify cryptographic SHA-256 hash chain from GENESIS
+        chain_res = verify_audit_chain()
+        self.assertTrue(chain_res['valid'])
+        self.assertGreater(chain_res['checked_records'], 0)
+
+    def test_08_csrf_protection_and_secret_key(self):
+        """NFSR-02 & NFSR-04: CSRF Protection enforcement & Cryptographic Secret Key"""
+        from security import get_or_create_flask_secret_key
+
+        # 1. Verify Secret Key is 256-bit cryptographically strong
+        key = get_or_create_flask_secret_key()
+        self.assertGreaterEqual(len(key), 64)
+        self.assertNotEqual(key, "secure_exam_secret_key_2026_antigravity_safe_token")
+
+        # 2. Verify CSRF rejects unauthorized requests when enabled
+        app.config['WTF_CSRF_ENABLED'] = True
+        csrf_client = app.test_client()
+        try:
+            # 2a. Standard form submission without token -> redirected with 400 and flash error
+            res_form = csrf_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'}, follow_redirects=True)
+            self.assertIn("CSRF", res_form.get_data(as_text=True))
+
+            # 2b. AJAX request without token -> rejected with 400 and JSON error
+            res_ajax = csrf_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'}, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(res_ajax.status_code, 400)
+            self.assertIn("CSRF", res_ajax.get_json()['message'])
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = False
+
+
+    def test_09_auto_disqualification_on_3_warnings(self):
+        """Auto-disqualification after 3 cheating warnings & Teacher dashboard indication"""
+        # 1. Login as talaba1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+
+        # 2. Start exam 1
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 3. Warning 1
+        w1 = self.client.post('/api/exam/1/log-cheating',
+                              data=json.dumps({'event_type': 'window_blur', 'details': '1-chi marta tabdan chiqdi'}),
+                              content_type='application/json')
+        self.assertEqual(w1.json['warning_count'], 1)
+        self.assertFalse(w1.json.get('disqualified', False))
+
+        # 4. Warning 2
+        w2 = self.client.post('/api/exam/1/log-cheating',
+                              data=json.dumps({'event_type': 'copy_attempt', 'details': '2-chi marta nusxalash'}),
+                              content_type='application/json')
+        self.assertEqual(w2.json['warning_count'], 2)
+        self.assertFalse(w2.json.get('disqualified', False))
+
+        # 5. Warning 3 -> Automatic Disqualification!
+        w3 = self.client.post('/api/exam/1/log-cheating',
+                              data=json.dumps({'event_type': 'window_blur', 'details': '3-chi marta tabdan chiqdi'}),
+                              content_type='application/json')
+        self.assertEqual(w3.status_code, 200)
+        self.assertEqual(w3.json['status'], 'disqualified')
+        self.assertTrue(w3.json['disqualified'])
+        self.assertIn('/student/exam/1/result', w3.json['redirect_url'])
+
+        # 6. Verify in Database
+        conn = get_db()
+        sess_row = conn.execute("SELECT * FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        self.assertEqual(sess_row['status'], 'disqualified')
+        self.assertEqual(sess_row['score'], 0.0)
+        self.assertEqual(sess_row['warning_count'], 3)
+        self.assertIn("3 ta ogohlantirish", sess_row['disqualification_reason'])
+        sess_id = sess_row['id']
+        conn.close()
+
+        # 7. Student visiting /take must be redirected to /result
+        res_take = self.client.get('/student/exam/1', follow_redirects=True)
+        self.assertIn("chetlatildi", res_take.get_data(as_text=True).lower())
+        self.assertIn("0.0", res_take.get_data(as_text=True))
+
+        # 8. Teacher dashboard must display disqualification notice
+        teacher_client = app.test_client()
+        teacher_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        teacher_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_teacher = teacher_client.get('/teacher/dashboard')
+        self.assertEqual(res_teacher.status_code, 200)
+        teacher_html = res_teacher.get_data(as_text=True)
+        self.assertIn("CHETLATILDI", teacher_html)
+        self.assertIn("3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi", teacher_html)
+
+    def test_10_audio_recording_upload_and_stream(self):
+        """Audio Proctoring: Microphone recording upload & RBAC secure streaming"""
+        import io
+        # 1. Login as talaba1 and start exam
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 2. Upload audio recording
+        fake_audio = io.BytesIO(b'RIFF....WAVEfmt ....data....AUDIO_TEST_BYTES')
+        res_upload = self.client.post(
+            '/api/exam/1/upload-audio',
+            data={'audio': (fake_audio, 'recording.webm')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_upload.status_code, 200)
+        self.assertTrue(res_upload.json['ok'])
+
+        # 3. Check DB and file system
+        conn = get_db()
+        sess_row = conn.execute("SELECT id, audio_file FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        self.assertIsNotNone(sess_row['audio_file'])
+        sess_id = sess_row['id']
+        audio_filename = sess_row['audio_file']
+        conn.close()
+
+        from app import AUDIO_UPLOAD_DIR
+        file_path = os.path.join(AUDIO_UPLOAD_DIR, audio_filename)
+        self.assertTrue(os.path.exists(file_path))
+
+        # 4. Teacher streaming the audio -> 200 OK
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_stream = t_client.get(f'/audio/{sess_id}')
+        self.assertEqual(res_stream.status_code, 200)
+
+        # 5. Proctor streaming the audio -> 200 OK
+        p_client = app.test_client()
+        p_client.post('/login', data={'username': 'proktor', 'password': 'Proktor2026!'})
+        conn = get_db()
+        p_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'proktor';").fetchone()['otp_code']
+        conn.close()
+        p_client.post('/verify-otp', data={'otp': p_otp})
+
+        res_p_stream = p_client.get(f'/audio/{sess_id}')
+        self.assertEqual(res_p_stream.status_code, 200)
+
+        # 6. Another student (talaba2) trying to access talaba1's audio -> 403 Forbidden!
+        s2_client = app.test_client()
+        s2_client.post('/login', data={'username': 'talaba2', 'password': 'Talaba2026!'})
+        conn = get_db()
+        s2_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba2';").fetchone()['otp_code']
+        conn.close()
+        s2_client.post('/verify-otp', data={'otp': s2_otp})
+
+        res_unauth = s2_client.get(f'/audio/{sess_id}')
+        self.assertEqual(res_unauth.status_code, 403)
+
+        # Explicitly close response streams to release Windows file locks
+        res_stream.close()
+        res_p_stream.close()
+        res_unauth.close()
+
+        # Cleanup test audio file safely
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+
+    def test_11_prepare_exam_and_finish_with_audio(self):
+        """Verify pre-exam audio check screen and audio persistence on exam completion"""
+        import io
+        # 1. Login as talaba1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+
+        # 2. Check /prepare route renders successfully
+        res_prep = self.client.get('/student/exam/1/prepare')
+        self.assertEqual(res_prep.status_code, 200)
+        prep_html = res_prep.get_data(as_text=True)
+        self.assertIn("Kamera va Mikrofon Tekshiruvi", prep_html)
+        self.assertIn("Imtihon oldi tekshiruvi", prep_html)
+
+        # 3. Start exam and save answer
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+        conn = get_db()
+        q_id = conn.execute("SELECT id FROM questions WHERE exam_id = 1 LIMIT 1;").fetchone()['id']
+        conn.close()
+        self.client.post('/api/exam/1/save-answer',
+                         data=json.dumps({'question_id': q_id, 'selected_index': 0}),
+                         content_type='application/json')
+
+        # 4. Upload audio during exam (simulating continuous recording sync)
+        fake_audio = io.BytesIO(b'RIFF....WAVEfmt ....data....AUDIO_TEST_BYTES_FINISH')
+        res_upload = self.client.post(
+            '/api/exam/1/upload-audio',
+            data={'audio_data': (fake_audio, 'exam_recording.webm')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_upload.status_code, 200)
+        self.assertTrue(res_upload.json['ok'])
+
+        # 5. Finish exam
+        res_finish = self.client.post('/student/exam/1/finish', follow_redirects=True)
+        self.assertEqual(res_finish.status_code, 200)
+
+        # 6. Verify in DB
+        conn = get_db()
+        sess_row = conn.execute("SELECT id, status, score, audio_file FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        self.assertEqual(sess_row['status'], 'completed')
+        self.assertIsNotNone(sess_row['audio_file'])
+        audio_name = sess_row['audio_file']
+        conn.close()
+
+        # 7. Verify Teacher Dashboard displays Eshitish button for this student!
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_teacher = t_client.get('/teacher/dashboard')
+        self.assertEqual(res_teacher.status_code, 200)
+        teacher_html = res_teacher.get_data(as_text=True)
+        self.assertIn("Eshitish", teacher_html)
+        self.assertIn(f"/audio/{sess_row['id']}", teacher_html)
+
+        # Cleanup created audio file
+        from app import AUDIO_UPLOAD_DIR
+        file_path = os.path.join(AUDIO_UPLOAD_DIR, audio_name)
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+
+    def test_12_video_recording_upload_and_stream(self):
+        """Webcam Video Proctoring: Video recording upload, permanent storage & RBAC secure streaming"""
+        import io
+        from app import VIDEO_RECORDINGS_DIR
+
+        # 1. Login as talaba1 and start exam 1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 2. Upload video recording via /api/exam/1/upload-recording
+        fake_video = io.BytesIO(b'\x1aE\xdf\xa3....WEBM_VIDEO_PROCTORING_TEST_BYTES')
+        res_upload = self.client.post(
+            '/api/exam/1/upload-recording',
+            data={'video_data': (fake_video, 'camera_stream.webm')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_upload.status_code, 200)
+        self.assertTrue(res_upload.json['ok'])
+        self.assertIsNotNone(res_upload.json.get('video_file'))
+
+        # 3. Verify database and permanent disk storage
+        conn = get_db()
+        sess_row = conn.execute("SELECT id, video_file, audio_file FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        self.assertIsNotNone(sess_row['video_file'])
+        sess_id = sess_row['id']
+        video_filename = sess_row['video_file']
+        conn.close()
+
+        file_path = os.path.join(VIDEO_RECORDINGS_DIR, video_filename)
+        self.assertTrue(os.path.exists(file_path))
+
+        # 4. Teacher streaming the video -> 200 OK
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_stream = t_client.get(f'/video/{sess_id}')
+        self.assertEqual(res_stream.status_code, 200)
+        self.assertEqual(res_stream.mimetype, 'video/webm')
+
+        # 5. Proctor streaming the video -> 200 OK
+        p_client = app.test_client()
+        p_client.post('/login', data={'username': 'proktor', 'password': 'Proktor2026!'})
+        conn = get_db()
+        p_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'proktor';").fetchone()['otp_code']
+        conn.close()
+        p_client.post('/verify-otp', data={'otp': p_otp})
+
+        res_p_stream = p_client.get(f'/video/{sess_id}')
+        self.assertEqual(res_p_stream.status_code, 200)
+
+        # 6. Another student (talaba2) trying to access talaba1's video -> 403 Forbidden!
+        s2_client = app.test_client()
+        s2_client.post('/login', data={'username': 'talaba2', 'password': 'Talaba2026!'})
+        conn = get_db()
+        s2_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba2';").fetchone()['otp_code']
+        conn.close()
+        s2_client.post('/verify-otp', data={'otp': s2_otp})
+
+        res_unauth = s2_client.get(f'/video/{sess_id}')
+        self.assertEqual(res_unauth.status_code, 403)
+
+        # Close streams safely
+        res_stream.close()
+        res_p_stream.close()
+        res_unauth.close()
+
+        # Cleanup video file safely
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+
+
+    def test_13_manual_disqualification_and_cheating_logs(self):
+        """Teacher & Proctor manual disqualification after video review, and cheating log API"""
+        # 1. Start exam 1 as talaba1 and submit an answer
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # Log a cheating event (e.g. extension detected)
+        self.client.post('/api/exam/1/log-cheating',
+                         data=json.dumps({'event_type': 'extension_detected', 'details': 'ChatGPT kengaytmasi aniqlandi'}),
+                         content_type='application/json')
+
+        conn = get_db()
+        sess_id = conn.execute("SELECT id FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()['id']
+        conn.close()
+
+        # 2. Teacher checks cheating logs for this session
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_logs = t_client.get(f'/api/session/{sess_id}/cheating-logs')
+        self.assertEqual(res_logs.status_code, 200)
+        logs_data = res_logs.json
+        self.assertTrue(logs_data['ok'])
+        self.assertTrue(any(log['event_type'] == 'extension_detected' for log in logs_data['logs']))
+
+        # 3. Teacher disqualifies student with reason
+        res_disq = t_client.post('/teacher/student/disqualify', data={
+            'session_id': sess_id,
+            'reason': 'Video tahlili va kengaytma aniqlanganligi sababli bekor qilindi'
+        }, follow_redirects=True)
+        self.assertEqual(res_disq.status_code, 200)
+
+        # Verify DB status
+        conn = get_db()
+        sess_row = conn.execute("SELECT status, score, disqualification_reason FROM student_exams WHERE id = ?;", (sess_id,)).fetchone()
+        self.assertEqual(sess_row['status'], 'disqualified')
+        self.assertEqual(sess_row['score'], 0.0)
+        self.assertIn('Video tahlili', sess_row['disqualification_reason'])
+
+        # Verify Audit log
+        audit_row = conn.execute("SELECT * FROM audit_logs WHERE action = 'STUDENT_DISQUALIFIED_BY_TEACHER';").fetchone()
+        self.assertIsNotNone(audit_row)
+        conn.close()
+
+        # 4. Proctor disqualification endpoint test
+        p_client = app.test_client()
+        p_client.post('/login', data={'username': 'proktor', 'password': 'Proktor2026!'})
+        conn = get_db()
+        p_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'proktor';").fetchone()['otp_code']
+        conn.close()
+        p_client.post('/verify-otp', data={'otp': p_otp})
+
+        res_p_disq = p_client.post('/proctor/student/disqualify', data={
+            'session_id': sess_id,
+            'reason': 'Jonli kuzatuvda begona shaxs bilan suhbat aniqlandi'
+        }, follow_redirects=True)
+        self.assertEqual(res_p_disq.status_code, 200)
+
+        # 5. Unauthorized student accessing cheating logs -> 403 Forbidden
+        res_unauth = self.client.get(f'/api/session/{sess_id}/cheating-logs')
+        self.assertEqual(res_unauth.status_code, 403)
+
+
+    def test_14_bulk_import_questions(self):
+        """Teacher Bulk Question Import with Text and JSON Parsing (NFSR-03, FSR-07)"""
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        bulk_text = """1. Kriptografiyada simmetrik shifrlash nima?
+A) Faqat bitta umumiy maxfiy kalitdan foydalaniladi*
+B) Ikkita kalit (ochiq va yopiq) ishlatiladi
+C) Parolsiz shifrlash
+D) Ma'lumotlarni o'chirish usuli
+
+2. HTTPS protokoli qaysi xavfsizlik qatlamini qo'llaydi?
+A) HTTP
+B) SSL/TLS*
+C) FTP
+D) SMTP
+Javob: B"""
+
+        res = t_client.post('/teacher/questions/bulk-import', data={
+            'exam_id': 1,
+            'questions_content': bulk_text
+        }, follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+
+        # Check DB for imported questions: verify True AES-256 Encryption at Rest (NFSR-03)
+        from security import REDACTED_QUESTION_PLACEHOLDER, decrypt_options
+        conn = get_db()
+        q_rows = conn.execute("SELECT * FROM questions WHERE exam_id = 1;").fetchall()
+        matched = []
+        for r in q_rows:
+            # Plaintext column must NOT leak raw question text
+            self.assertEqual(r['question_text'], REDACTED_QUESTION_PLACEHOLDER)
+            self.assertFalse(r['options_json'].strip().startswith('['))
+            dec_q = decrypt_text(r['encrypted_text'])
+            if 'Kriptografiyada' in dec_q:
+                matched.append((r, dec_q, decrypt_options(r['options_json'])))
+        self.assertGreaterEqual(len(matched), 1)
+        self.assertEqual(len(matched[0][2]), 4)
+        # Clean up bulk-imported test questions so DB stays clean with the 5 canonical seed questions
+        conn.execute("DELETE FROM questions WHERE id > 5;")
+        conn.commit()
+        conn.close()
+
+    def test_15_trust_score_and_integrity_model(self):
+        """AI Trust Score / Integrity Index calculation and automatic penalty verification"""
+        from app import calculate_trust_score
+        
+        # Base trust score with 0 events is 100.0
+        self.assertEqual(calculate_trust_score(0, []), 100.0)
+
+        # Trust score with violations
+        events = [
+            {'event_type': 'split_screen_detected'},
+            {'event_type': 'face_missing'}
+        ]
+        score = calculate_trust_score(2, events)
+        self.assertEqual(score, 60.0)
+
+        # Disqualified is always 0.0
+        self.assertEqual(calculate_trust_score(3, events, is_disqualified=True), 0.0)
+
+        # Test live API endpoint returning trust score
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        res_log = self.client.post('/api/exam/1/log-cheating', json={
+            'event_type': 'split_screen_detected',
+            'details': 'Ekran bo‘lingani aniqlandi'
+        })
+        self.assertEqual(res_log.status_code, 200)
+        self.assertIn('trust_score', res_log.json)
+        self.assertLess(res_log.json['trust_score'], 100.0)
+
+    def test_16_heartbeat_and_media_sha256_integrity(self):
+        """Items 3 & 4: Server-side anti-tamper heartbeat & SHA-256 media evidence verification"""
+        import io
+        from app import VIDEO_RECORDINGS_DIR
+
+        # 1. Login as talaba1 and start exam 1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 2. Send heartbeat #1 and #2
+        hb1 = self.client.post('/api/exam/1/heartbeat', json={'seq': 1, 'fullscreen': True, 'visibility': 'visible'})
+        self.assertEqual(hb1.status_code, 200)
+        self.assertEqual(hb1.json['status'], 'ok')
+        self.assertEqual(hb1.json['seq'], 1)
+
+        hb2 = self.client.post('/api/exam/1/heartbeat', json={'seq': 2, 'fullscreen': True, 'visibility': 'visible'})
+        self.assertEqual(hb2.status_code, 200)
+        self.assertEqual(hb2.json['seq'], 2)
+
+        # 3. Upload video recording and verify SHA-256 digest is computed and stored
+        payload_bytes = b'\x1aE\xdf\xa3....WEBM_SHA256_EVIDENCE_INTEGRITY_TEST'
+        res_up = self.client.post(
+            '/api/exam/1/upload-recording',
+            data={'video_data': (io.BytesIO(payload_bytes), 'evidence.webm')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_up.status_code, 200)
+        self.assertTrue(res_up.json['ok'])
+        uploaded_sha256 = res_up.json.get('sha256')
+        self.assertIsNotNone(uploaded_sha256)
+        self.assertEqual(len(uploaded_sha256), 64)
+
+        conn = get_db()
+        sess_row = conn.execute("SELECT id, video_file, video_hash, heartbeat_seq FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        self.assertEqual(sess_row['heartbeat_seq'], 2)
+        self.assertEqual(sess_row['video_hash'], uploaded_sha256)
+        sess_id = sess_row['id']
+        video_filename = sess_row['video_file']
+        conn.close()
+
+        # 4. Teacher verifies media SHA-256 integrity via /api/session/<id>/verify-media
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_verify = t_client.get(f'/api/session/{sess_id}/verify-media')
+        self.assertEqual(res_verify.status_code, 200)
+        self.assertTrue(res_verify.json['verified'])
+        self.assertEqual(res_verify.json['computed_hash'], uploaded_sha256)
+
+        # 5. Admin verifies cryptographic audit chain via /api/admin/verify-audit-chain
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        res_chain = a_client.get('/api/admin/verify-audit-chain')
+        self.assertEqual(res_chain.status_code, 200)
+        self.assertTrue(res_chain.json['valid'])
+
+        # Cleanup test file
+        file_path = os.path.join(VIDEO_RECORDINGS_DIR, video_filename)
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+    def test_17_expired_exam_auto_grading(self):
+        """Verify that an expired exam session automatically grades saved answers instead of defaulting to 0"""
+        # 1. Login as talaba1 and start exam 1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 2. Save a correct answer for the first question
+        conn = get_db()
+        q_row = conn.execute("SELECT id, correct_index FROM questions WHERE exam_id = 1 LIMIT 1;").fetchone()
+        conn.close()
+        self.client.post('/api/exam/1/save-answer', json={
+            'question_id': q_row['id'],
+            'selected_index': q_row['correct_index']
+        })
+
+        # 3. Expire the session timer on the server
+        past_time = (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        conn = get_db()
+        conn.execute("UPDATE student_exams SET expires_at = ? WHERE exam_id = 1 AND student_id = 4;", (past_time,))
+        conn.commit()
+        conn.close()
+
+        # 4. Accessing /student/exam/1 when time is expired must auto-grade and redirect to result
+        res = self.client.get('/student/exam/1', follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+
+        conn = get_db()
+        sess = conn.execute("SELECT status, score FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        conn.close()
+        self.assertEqual(sess['status'], 'completed')
+        self.assertGreater(sess['score'], 0.0)
+
+    def test_18_language_switcher_theme_and_clean_ui(self):
+        """Verify 4-language switcher (uz, kaa, ru, en), dark/light theme toggle, and removal of technical jargon"""
+        # 1. Check login page has language switcher, theme toggle, and NO technical 'OWASP' / '256-bit' banner
+        res_login = self.client.get('/login')
+        self.assertEqual(res_login.status_code, 200)
+        login_html = res_login.get_data(as_text=True)
+        self.assertIn('id="langSwitcher"', login_html)
+        self.assertIn('id="themeToggleBtn"', login_html)
+        self.assertIn('Qaraqalpaqsha', login_html)
+        self.assertIn('Русский', login_html)
+        self.assertIn('English', login_html)
+        self.assertNotIn('256-bit shifrlangan xavfsiz seans', login_html)
+        self.assertNotIn('OWASP standartlari', login_html)
+
+        # 2. Check /set-language/<lang> endpoint for all 4 languages
+        for lang in ('kaa', 'ru', 'en', 'uz'):
+            res_lang = self.client.post(f'/set-language/{lang}')
+            self.assertEqual(res_lang.status_code, 200)
+            self.assertEqual(res_lang.json['lang'], lang)
+
+        # 3. Check static/i18n.js is served properly
+        res_js = self.client.get('/static/i18n.js')
+        self.assertEqual(res_js.status_code, 200)
+        js_text = res_js.get_data(as_text=True)
+        self.assertIn('ExamGuardI18n', js_text)
+        self.assertIn('toggleTheme', js_text)
+        res_js.close()
+
+        # 4. Check admin dashboard does not show raw setting keys as visible labels
+        self.client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        res_admin = self.client.get('/admin/dashboard')
+        admin_html = res_admin.get_data(as_text=True)
+        self.assertNotIn('>lockout_duration_minutes<', admin_html)
+        self.assertNotIn('>max_cheating_warnings<', admin_html)
+        self.assertNotIn('(Append-Only Audit Logs)', admin_html)
+
+    def test_19_all_audit_bugs_fixed(self):
+        """Verify fixes for B1-B8 and security hardening (append recording, score lock, IDOR, trust score, save_answer validation)"""
+        import io
+        from app import VIDEO_RECORDINGS_DIR
+
+        # 1. Login as talaba1 and start exam 1
+        self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.client.post('/verify-otp', data={'otp': otp})
+        self.client.get('/student/exam/1/start', follow_redirects=True)
+
+        # 2. Test B4: First 'window_hidden' violation deducts 10.0 once -> 90.0 (not 80.0!)
+        res_cheat = self.client.post('/api/exam/1/log-cheating', json={
+            'event_type': 'window_hidden',
+            'details': 'Vkladka almashtirildi'
+        })
+        self.assertEqual(res_cheat.status_code, 200)
+        self.assertEqual(res_cheat.json['trust_score'], 90.0)
+
+        # 3. Test save_answer validation: out-of-range selected_index=99 -> 400
+        res_bad_ans = self.client.post('/api/exam/1/save-answer', json={
+            'question_id': 1,
+            'selected_index': 99
+        })
+        self.assertEqual(res_bad_ans.status_code, 400)
+
+        # 4. Test B1: Incremental chunked upload (init + append) keeps 1 canonical file & avoids audit log flood
+        res_bad_ext = self.client.post(
+            '/api/exam/1/upload-recording',
+            data={'recording_data': (io.BytesIO(b'MZ...'), 'malware.exe')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_bad_ext.status_code, 400)
+
+        chunk1 = b'\x1aE\xdf\xa3CHUNK_ONE_'
+        chunk2 = b'CHUNK_TWO_APPENDED'
+        res_up1 = self.client.post(
+            '/api/exam/1/upload-recording',
+            data={'recording_data': (io.BytesIO(chunk1), 'exam_1.webm'), 'chunk_mode': 'init', 'is_final': '0'},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_up1.status_code, 200)
+        fname1 = res_up1.json['filename']
+
+        res_up2 = self.client.post(
+            '/api/exam/1/upload-recording',
+            data={'recording_data': (io.BytesIO(chunk2), 'exam_1.webm'), 'chunk_mode': 'append', 'is_final': '0'},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(res_up2.status_code, 200)
+        self.assertEqual(res_up2.json['filename'], fname1)
+        self.assertEqual(res_up2.json['size'], len(chunk1) + len(chunk2))
+
+        fpath = os.path.join(VIDEO_RECORDINGS_DIR, fname1)
+        try:
+            if os.path.exists(fpath):
+                os.remove(fpath)
+        except OSError:
+            pass
+
+        # 5. Finish exam, have teacher edit score to 88.5, then test B2 (calling finish-auto again must NOT wipe 88.5)
+        self.client.post('/student/exam/1/finish', follow_redirects=True)
+        conn = get_db()
+        sess_row = conn.execute("SELECT id, score FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+        sess_id = sess_row['id']
+        conn.close()
+
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        # Test B3: Reject NaN score
+        t_client.post('/teacher/score/edit', data={
+            'session_id': sess_id,
+            'new_score': 'NaN',
+            'reason': 'Notugri NaN qiymat yuborish testi'
+        }, follow_redirects=True)
+        conn = get_db()
+        after_nan = conn.execute("SELECT score FROM student_exams WHERE id = ?;", (sess_id,)).fetchone()['score']
+        conn.close()
+        self.assertEqual(after_nan, 0.0)
+
+        # Valid score edit -> 88.5
+        t_client.post('/teacher/score/edit', data={
+            'session_id': sess_id,
+            'new_score': '88.5',
+            'reason': 'Apellyatsiya komissiyasi qarori bilan 88.5 ball berildi'
+        }, follow_redirects=True)
+
+        # Student triggers /finish-auto on already-completed session (B2)
+        self.client.get('/student/exam/1/finish-auto', follow_redirects=True)
+        conn = get_db()
+        after_regrade = conn.execute("SELECT score, original_score FROM student_exams WHERE id = ?;", (sess_id,)).fetchone()
+        conn.close()
+        self.assertEqual(after_regrade['score'], 88.5)
+        self.assertEqual(after_regrade['original_score'], 0.0)
+
+    def test_20_concurrent_student_login_and_2fa_lock(self):
+        """Verify Pending 2FA Lock and Active Student Session Lock block second-device login attempts"""
+        c1 = app.test_client()
+        c2 = app.test_client()
+
+        # 1. Device 1 (c1) logs in as talaba1 -> redirected to /verify-otp
+        res_c1_login = c1.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
+        self.assertEqual(res_c1_login.status_code, 302)
+        self.assertIn('/verify-otp', res_c1_login.headers['Location'])
+
+        conn = get_db()
+        otp_c1 = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        self.assertIsNotNone(otp_c1)
+
+        # 2. While c1 is on /verify-otp, Device 2 (c2) attempts to log in with talaba1's credentials -> BLOCKED!
+        res_c2_during_2fa = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=True)
+        c2_html = res_c2_during_2fa.get_data(as_text=True)
+        self.assertIn(
+            "Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!",
+            c2_html
+        )
+
+        # Verify c1's OTP was NOT overwritten by c2 and CONCURRENT_LOGIN_BLOCKED was logged
+        conn = get_db()
+        otp_after_c2 = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        audit_2fa_block = conn.execute("SELECT * FROM audit_logs WHERE action = 'CONCURRENT_LOGIN_BLOCKED' ORDER BY id DESC LIMIT 1;").fetchone()
+        conn.close()
+        self.assertEqual(otp_c1, otp_after_c2)
+        self.assertIsNotNone(audit_2fa_block)
+
+        # 3. Device 1 (c1) completes /verify-otp with its original 6-digit code -> succeeds!
+        res_c1_verify = c1.post('/verify-otp', data={'otp': otp_c1}, follow_redirects=True)
+        self.assertEqual(res_c1_verify.status_code, 200)
+        self.assertIn('Xush kelibsiz', res_c1_verify.get_data(as_text=True))
+
+        # 4. While c1 has an active student session, Device 2 (c2) attempts to log in -> BLOCKED!
+        res_c2_during_session = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=True)
+        self.assertIn(
+            "Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!",
+            res_c2_during_session.get_data(as_text=True)
+        )
+
+        # Verify c1 is NOT kicked out and can still access /student/dashboard
+        res_c1_dash = c1.get('/student/dashboard')
+        self.assertEqual(res_c1_dash.status_code, 200)
+
+        # 5. Once c1 logs out, c2 can log in normally
+        c1.get('/logout', follow_redirects=True)
+        res_c2_after_logout = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
+        self.assertEqual(res_c2_after_logout.status_code, 302)
+        self.assertIn('/verify-otp', res_c2_after_logout.headers['Location'])
+
+    def test_21_question_language_isolation_schedule_and_subject_teachers(self):
+        """Verify: (1) exam questions never translate on language switch, (2) exam date/time scheduling & enforcement, (3) subject teacher classification & strict isolation"""
+        # --- Part 1: Exam Questions & Options are NEVER translated when switching UI language ---
+        res_i18n = self.client.get('/static/i18n.js')
+        self.assertEqual(res_i18n.status_code, 200)
+        i18n_text = res_i18n.get_data(as_text=True)
+        res_i18n.close()
+        self.assertNotIn("What is the most effective and reliable method to prevent SQL Injection attacks?", i18n_text)
+        self.assertNotIn("Using parameterized queries (Prepared Statements)", i18n_text)
+
+        # --- Part 2: Exam Date & Time Schedule (Teacher configures -> Student sees & is enforced) ---
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        # 2a. Set exam 1 schedule to a future window
+        res_sched_future = t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2028-05-10T09:00',
+            'scheduled_end': '2028-05-10T11:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        self.assertEqual(res_sched_future.status_code, 200)
+        self.assertIn('2028-05-10 09:00', res_sched_future.get_data(as_text=True))
+
+        # Student logs in and views dashboard -> sees scheduled date/time and 'Vaqti kelmagan', cannot start exam
+        s_client = app.test_client()
+        s_client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        s_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        s_client.post('/verify-otp', data={'otp': s_otp})
+
+        res_s_dash = s_client.get('/student/dashboard')
+        s_dash_html = res_s_dash.get_data(as_text=True)
+        self.assertIn('2028-05-10 09:00', s_dash_html)
+        self.assertIn('2028-05-10 11:00', s_dash_html)
+        self.assertIn('Vaqti kelmagan', s_dash_html)
+
+        res_blocked_future = s_client.get('/student/exam/1/start', follow_redirects=True)
+        self.assertIn('Ushbu imtihon hali boshlanmagan!', res_blocked_future.get_data(as_text=True))
+
+        # 2b. Set exam 1 schedule to a past (closed) window
+        t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2020-01-01T08:00',
+            'scheduled_end': '2020-01-01T10:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        res_blocked_past = s_client.get('/student/exam/1/start', follow_redirects=True)
+        self.assertIn('Ushbu imtihonning topshirish muddati yakunlangan!', res_blocked_past.get_data(as_text=True))
+
+        # 2c. Restore exam 1 schedule to open window -> student can now start and #questionContainer has data-no-i18n
+        t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2026-01-01T08:00',
+            'scheduled_end': '2027-12-31T22:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        res_open_exam = s_client.get('/student/exam/1/start', follow_redirects=True)
+        open_exam_html = res_open_exam.get_data(as_text=True)
+        self.assertIn('id="questionContainer"', open_exam_html)
+        self.assertIn('data-no-i18n', open_exam_html)
+        s_client.post('/student/exam/1/finish', follow_redirects=True)
+
+        conn = get_db()
+        sec_sess_id = conn.execute("SELECT id FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()['id']
+        conn.close()
+
+        # --- Part 3: Subject Teacher Classification & Strict Cross-Subject Isolation ---
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        # 3a. Admin creating a teacher WITHOUT assigned_subject must fail (400)
+        res_no_subj = a_client.post('/admin/user/new', data={
+            'username': 'math_teacher_test',
+            'full_name': 'Matematika Oqituvchisi',
+            'role': 'teacher',
+            'password': 'MathTeacher2026!',
+            'assigned_subject': ''
+        }, headers={'X-Requested-With': 'XMLHttpRequest'})
+        self.assertEqual(res_no_subj.status_code, 400)
+        self.assertIn('fan nomini kiriting', res_no_subj.json['message'])
+
+        # 3b. Admin creates Math teacher with assigned_subject = 'Matematika'
+        res_math_ok = a_client.post('/admin/user/new', data={
+            'username': 'math_teacher_test',
+            'full_name': 'Matematika Oqituvchisi',
+            'role': 'teacher',
+            'password': 'MathTeacher2026!',
+            'assigned_subject': 'Matematika'
+        }, headers={'X-Requested-With': 'XMLHttpRequest'})
+        self.assertEqual(res_math_ok.status_code, 200)
+
+        # 3c. Math teacher logs in -> sees 'Biriktirilgan fan: Matematika', does NOT see 'Dasturiy vositalar xavfsizligi' exam
+        m_client = app.test_client()
+        m_client.post('/login', data={'username': 'math_teacher_test', 'password': 'MathTeacher2026!'})
+        conn = get_db()
+        m_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'math_teacher_test';").fetchone()['otp_code']
+        conn.close()
+        m_client.post('/verify-otp', data={'otp': m_otp})
+
+        import html as _html
+        res_m_dash = m_client.get('/teacher/dashboard')
+        m_dash_html = _html.unescape(res_m_dash.get_data(as_text=True))
+        self.assertIn('Biriktirilgan fan: Matematika', m_dash_html)
+        self.assertNotIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", m_dash_html)
+
+        # 3d. Math teacher tries to create a Physics exam -> BLOCKED!
+        res_wrong_subj = m_client.post('/teacher/exam/new', data={
+            'title': 'Fizika Imtihoni',
+            'subject': 'Fizika',
+            'duration_minutes': 60
+        }, follow_redirects=True)
+        self.assertIn('Ruxsat rad etildi', res_wrong_subj.get_data(as_text=True))
+
+        # 3e. Math teacher tries to edit score or add question or view logs for Exam 1 (Software Security) -> BLOCKED!
+        res_edit_other = m_client.post('/teacher/score/edit', data={
+            'session_id': sec_sess_id,
+            'new_score': 99,
+            'reason': 'Matematika oqituvchisi boshqa fan bahosini ozgartirishga urindi'
+        }, follow_redirects=True)
+        self.assertIn('Ruxsat rad etildi', res_edit_other.get_data(as_text=True))
+
+        res_logs_other = m_client.get(f'/api/session/{sec_sess_id}/cheating-logs')
+        self.assertEqual(res_logs_other.status_code, 403)
+
+        # 3f. Math teacher creates a valid 'Matematika' exam -> succeeds and appears on their dashboard!
+        res_math_exam = m_client.post('/teacher/exam/new', data={
+            'title': 'Oliy Matematika — Yakuniy Nazorat',
+            'subject': 'Matematika',
+            'duration_minutes': 60,
+            'scheduled_start': '2026-02-01T09:00',
+            'scheduled_end': '2027-12-31T18:00'
+        }, follow_redirects=True)
+        self.assertIn('Oliy Matematika — Yakuniy Nazorat', res_math_exam.get_data(as_text=True))
+
+        # Clean up test math exam and teacher user
+        conn = get_db()
+        conn.execute("DELETE FROM exams WHERE title = 'Oliy Matematika — Yakuniy Nazorat';")
+        conn.execute("DELETE FROM users WHERE username = 'math_teacher_test';")
+        conn.commit()
+        conn.close()
+
+    def test_22_recent_features_edge_cases_and_i18n(self):
+        """Verify validation edge cases, full cross-subject endpoint isolation, CSRF submits, and i18n integrity"""
+        import re
+
+        # 1. Inspect i18n.js fixes (typo resolved, data-no-i18n attribute guard, complete UI/flash keys)
+        res_js = self.client.get('/static/i18n.js')
+        self.assertEqual(res_js.status_code, 200)
+        js_text = res_js.get_data(as_text=True)
+        res_js.close()
+
+        self.assertIn("Turaqlı ashıq (waqıt sheklenbegen)", js_text)
+        self.assertNotIn('"uraqlı ashıq', js_text)
+        self.assertIn("if (el.closest && el.closest('[data-no-i18n]')) return;", js_text)
+        for key in (
+            "📚 Biriktirilgan Fan Nomi",
+            "Biriktirilgan fanni o‘zgartirish",
+            "📚 Fan biriktirilmagan",
+            "📚 Sizning biriktirilgan faningiz avtomatik belgilangan.",
+            "Sana va vaqt formati noto‘g‘ri kiritildi.",
+            "Faqat o‘qituvchi foydalanuvchilariga fan biriktirish mumkin.",
+            "Noto‘g‘ri foydalanuvchi roli tanlandi.",
+        ):
+            self.assertIn(key, js_text)
+
+        # 2. Schedule edge cases (malformed date, out-of-range duration, end <= start, clearing to always-open)
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        conn = get_db()
+        t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+        conn.close()
+        t_client.post('/verify-otp', data={'otp': t_otp})
+
+        res_bad_dt = t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': 'not-a-valid-date',
+            'scheduled_end': '2027-12-31T22:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        self.assertEqual(res_bad_dt.status_code, 200)
+        self.assertIn('Sana va vaqt formati noto‘g‘ri kiritildi.', res_bad_dt.get_data(as_text=True))
+
+        res_bad_dur = t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2026-01-01T08:00',
+            'scheduled_end': '2027-12-31T22:00',
+            'duration_minutes': 15
+        }, follow_redirects=True)
+        self.assertEqual(res_bad_dur.status_code, 200)
+        self.assertIn('30 daqiqadan 120 daqiqagacha', res_bad_dur.get_data(as_text=True))
+
+        res_bad_order = t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2027-05-01T12:00',
+            'scheduled_end': '2027-05-01T10:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        self.assertIn('yakunlanish vaqti boshlanish vaqtidan keyin', res_bad_order.get_data(as_text=True))
+
+        # Verify previous valid schedule was preserved intact
+        conn = get_db()
+        exam_row = conn.execute("SELECT scheduled_start, scheduled_end, duration_minutes FROM exams WHERE id = 1;").fetchone()
+        conn.close()
+        self.assertEqual(exam_row['scheduled_start'], '2026-01-01 08:00')
+        self.assertEqual(exam_row['scheduled_end'], '2027-12-31 22:00')
+        self.assertEqual(exam_row['duration_minutes'], 45)
+
+        # Clear schedule -> exam shows 'Doimiy ochiq', student can view prepare screen -> then restore
+        res_clear = t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '',
+            'scheduled_end': '',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+        self.assertIn('Doimiy ochiq', res_clear.get_data(as_text=True))
+
+        # Malformed non-integer IDs to teacher endpoints must fail gracefully without 500
+        for endpoint, field in (
+            ('/teacher/questions/bulk-import', 'exam_id'),
+            ('/teacher/question/new', 'exam_id'),
+            ('/teacher/student/disqualify', 'session_id'),
+        ):
+            r_bad_id = t_client.post(endpoint, data={field: 'abc'}, follow_redirects=True)
+            self.assertEqual(r_bad_id.status_code, 200)
+
+        # Restore exam 1 default open schedule
+        t_client.post('/teacher/exam/schedule', data={
+            'exam_id': 1,
+            'scheduled_start': '2026-01-01T08:00',
+            'scheduled_end': '2027-12-31T22:00',
+            'duration_minutes': 45
+        }, follow_redirects=True)
+
+        # 3. Student starts exam 1 with UI language switched to 'en' -> prepare & exam protect questions/title/subject
+        s_client = app.test_client()
+        s_client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        conn = get_db()
+        s_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+        conn.close()
+        s_client.post('/verify-otp', data={'otp': s_otp})
+        s_client.post('/set-language/en')
+
+        prep_html = s_client.get('/student/exam/1/prepare').get_data(as_text=True)
+        self.assertIn('data-no-i18n', prep_html)
+        self.assertIn("Dasturiy vositalar xavfsizligi", prep_html)
+
+        exam_html = s_client.get('/student/exam/1/start', follow_redirects=True).get_data(as_text=True)
+        self.assertIn('id="questionContainer"', exam_html)
+        self.assertIn('id="questionText" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed" data-no-i18n', exam_html)
+        self.assertIn('opt-text-span leading-snug" data-no-i18n', exam_html)
+
+        conn = get_db()
+        sec_sess_id = conn.execute("SELECT id FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()['id']
+        conn.close()
+
+        # 4. Admin validation & cross-subject endpoint isolation + case-insensitive subject update + CSRF check
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        try:
+            # Invalid role rejected with 400
+            res_bad_role = a_client.post('/admin/user/new', data={
+                'username': 'bad_role_user',
+                'full_name': 'Bad Role',
+                'role': 'superuser',
+                'password': 'StrongUser2026!'
+            }, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(res_bad_role.status_code, 400)
+            self.assertIn('Noto‘g‘ri foydalanuvchi roli', res_bad_role.json['message'])
+
+            # Assigning subject to a non-teacher fails cleanly
+            res_subj_student = a_client.post('/admin/user/subject', data={
+                'user_id': 4,
+                'assigned_subject': 'Matematika'
+            }, follow_redirects=True)
+            self.assertIn('Faqat o‘qituvchi foydalanuvchilariga fan biriktirish mumkin.', res_subj_student.get_data(as_text=True))
+
+            # Create Physics teacher
+            res_phys = a_client.post('/admin/user/new', data={
+                'username': 'phys_teacher_test',
+                'full_name': 'Fizika Oqituvchisi',
+                'role': 'teacher',
+                'password': 'PhysTeacher2026!',
+                'assigned_subject': 'Fizika'
+            }, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(res_phys.status_code, 200)
+
+            p_client = app.test_client()
+            p_client.post('/login', data={'username': 'phys_teacher_test', 'password': 'PhysTeacher2026!'})
+            conn = get_db()
+            p_row = conn.execute("SELECT id, otp_code FROM users WHERE username = 'phys_teacher_test';").fetchone()
+            conn.close()
+            phys_id = p_row['id']
+            p_client.post('/verify-otp', data={'otp': p_row['otp_code']})
+
+            # Physics teacher blocked across schedule, bulk-import, single question add, disqualify, verify-media
+            self.assertIn('Ruxsat rad etildi', p_client.post('/teacher/exam/schedule', data={'exam_id': 1, 'duration_minutes': 60}, follow_redirects=True).get_data(as_text=True))
+            self.assertIn('Ruxsat rad etildi', p_client.post('/teacher/questions/bulk-import', data={'exam_id': 1, 'questions_content': 'Q1\nA) 1\nB) 2'}, follow_redirects=True).get_data(as_text=True))
+            self.assertIn('Ruxsat rad etildi', p_client.post('/teacher/question/new', data={'exam_id': 1, 'question_text': 'Q', 'option_0': '1', 'option_1': '2', 'option_2': '3', 'option_3': '4'}, follow_redirects=True).get_data(as_text=True))
+            self.assertIn('Ruxsat rad etildi', p_client.post('/teacher/student/disqualify', data={'session_id': sec_sess_id, 'reason': 'No permission test'}, follow_redirects=True).get_data(as_text=True))
+            self.assertEqual(p_client.get(f'/api/session/{sec_sess_id}/verify-media').status_code, 403)
+
+            # Reassign teacher subject with lowercase using real CSRF protection enabled!
+            app.config['WTF_CSRF_ENABLED'] = True
+            admin_html = a_client.get('/admin/dashboard').get_data(as_text=True)
+            m_csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', admin_html)
+            self.assertIsNotNone(m_csrf)
+            res_reassign = a_client.post('/admin/user/subject', data={
+                'csrf_token': m_csrf.group(1),
+                'user_id': phys_id,
+                'assigned_subject': 'dasturiy vositalar xavfsizligi'
+            }, follow_redirects=True)
+            self.assertEqual(res_reassign.status_code, 200)
+            res_reassign_html = res_reassign.get_data(as_text=True)
+            self.assertIn("dasturiy vositalar xavfsizligi", res_reassign_html)
+            self.assertIn("etib belgilandi", res_reassign_html)
+            app.config['WTF_CSRF_ENABLED'] = False
+
+            # Case-insensitive match now lets the teacher see Exam 1 on their dashboard, and configure schedule with CSRF enabled
+            import html as _html
+            p_dash_raw = p_client.get('/teacher/dashboard').get_data(as_text=True)
+            p_dash_html = _html.unescape(p_dash_raw)
+            self.assertIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", p_dash_html)
+
+            app.config['WTF_CSRF_ENABLED'] = True
+            p_csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', p_dash_raw)
+            self.assertIsNotNone(p_csrf)
+            res_p_sched = p_client.post('/teacher/exam/schedule', data={
+                'csrf_token': p_csrf.group(1),
+                'exam_id': 1,
+                'scheduled_start': '2026-01-01T08:00',
+                'scheduled_end': '2027-12-31T22:00',
+                'duration_minutes': 45
+            }, follow_redirects=True)
+            self.assertEqual(res_p_sched.status_code, 200)
+            self.assertIn('muvaffaqiyatli yangilandi', res_p_sched.get_data(as_text=True))
+            app.config['WTF_CSRF_ENABLED'] = False
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = False
+            conn = get_db()
+            conn.execute("DELETE FROM users WHERE username IN ('phys_teacher_test', 'bad_role_user');")
+            conn.commit()
+            conn.close()
+
+if __name__ == '__main__':
+
+
+
+    unittest.main()

@@ -1,0 +1,872 @@
+{% extends "base.html" %}
+
+{% block title %}O‘qituvchi Paneli — ExamGuard{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-6xl mx-auto">
+    <!-- Header -->
+    <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">O‘qituvchi portali</span>
+                {% if teacher_subject %}
+                <span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80">
+                    📚 Biriktirilgan fan: {{ teacher_subject }}
+                </span>
+                {% endif %}
+            </div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">O‘qituvchi Boshqaruv Paneli</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                {% if teacher_subject %}
+                Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi
+                {% else %}
+                Savollar bankini shakllantirish, imtihonlarni nazorat qilish va baholash
+                {% endif %}
+            </p>
+        </div>
+        
+        <button onclick="document.getElementById('newExamModal').classList.remove('hidden')"
+                class="inline-flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-500/20 transition duration-150">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Yangi Imtihon Yaratish</span>
+        </button>
+    </div>
+
+    <!-- Visual Analytics & KPI Overview (Chart.js - BMI Scientific Model) -->
+    <div class="space-y-4">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white/90 backdrop-blur-xl p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+                <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Topshirgan Talabalar</div>
+                <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-1 font-mono">{{ analytics.total_submissions|default(0) }}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Jami topshirilgan testlar</div>
+            </div>
+
+            <div class="bg-white/90 backdrop-blur-xl p-5 rounded-3xl border border-slate-200/80 shadow-sm">
+                <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider">O‘rtacha Natija</div>
+                <div class="text-2xl sm:text-3xl font-black text-brand-600 mt-1 font-mono">{{ analytics.avg_score|default(0.0) }} <span class="text-sm font-normal text-slate-400">ball</span></div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Talabalar o‘rtacha o‘zlashtirishi</div>
+            </div>
+
+            <div class="bg-white/90 backdrop-blur-xl p-5 rounded-3xl border border-emerald-200/80 bg-emerald-50/20 shadow-sm">
+                <div class="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Ishonchlilik Indeksi</div>
+                <div class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 font-mono">{{ analytics.avg_trust|default(100.0) }}%</div>
+                <div class="text-[11px] text-emerald-600/80 mt-0.5">O‘rtacha shaffoflik koeffitsiyenti</div>
+            </div>
+
+            <div class="bg-white/90 backdrop-blur-xl p-5 rounded-3xl border border-red-200/80 bg-red-50/20 shadow-sm">
+                <div class="text-[10px] font-black text-red-500 uppercase tracking-wider">Chetlatilganlar</div>
+                <div class="text-2xl sm:text-3xl font-black text-red-600 mt-1 font-mono">{{ analytics.disqualified_count|default(0) }}</div>
+                <div class="text-[11px] text-red-600/80 mt-0.5">Qoidabuzarlik tufayli 0 ball</div>
+            </div>
+        </div>
+
+        <!-- 2 Analytic Charts with Chart.js -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Chart 1: Cheating Incidents Breakdown -->
+            <div class="bg-white/90 backdrop-blur-xl p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Qoidabuzarliklar Taqsimoti</h3>
+                        <p class="text-[11px] text-slate-400">Proktorlik sensorlari tomonidan qayd etilgan hodisalar</p>
+                    </div>
+                    <span class="text-xs px-2.5 py-1 bg-amber-50 text-amber-700 font-bold rounded-lg border border-amber-200">Sensor Analitikasi</span>
+                </div>
+                <div class="relative h-56 flex items-center justify-center">
+                    <canvas id="cheatingChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: Score vs Trust Score Distribution -->
+            <div class="bg-white/90 backdrop-blur-xl p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Ball va Ishonchlilik Taqqoslami</h3>
+                        <p class="text-[11px] text-slate-400">Talaba olgan bahosi va ishonchlilik koeffitsiyenti (Top 10)</p>
+                    </div>
+                    <span class="text-xs px-2.5 py-1 bg-brand-50 text-brand-700 font-bold rounded-lg border border-brand-200">Korrelyatsiya</span>
+                </div>
+                <div class="relative h-56 flex items-center justify-center">
+                    <canvas id="scoreTrustChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Exams and Results Section -->
+    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <div>
+                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Imtihonlar va Natijalar</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Yaratilgan imtihonlar va talabalar baholari</p>
+            </div>
+            <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200 shadow-sm">
+                Jami: {{ exams|length }} ta
+            </span>
+        </div>
+
+        <div class="p-6 sm:p-8 space-y-8">
+            {% for exam in exams %}
+            <div class="border border-slate-200/90 rounded-2xl p-6 bg-slate-50/40 space-y-5">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200/80 pb-4 gap-3">
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-bold text-slate-900 text-lg tracking-tight" data-no-i18n>{{ exam.title }}</h3>
+                            <span class="text-xs bg-brand-50 text-brand-700 px-3 py-0.5 rounded-lg font-semibold border border-brand-200/60" data-no-i18n>
+                                {{ exam.subject }}
+                            </span>
+                            {% if exam.schedule_status == 'upcoming' %}
+                            <span class="text-[11px] bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-lg font-bold border border-amber-200">
+                                ⏳ Vaqti kelmagan
+                            </span>
+                            {% elif exam.schedule_status == 'closed' %}
+                            <span class="text-[11px] bg-red-50 text-red-700 px-2.5 py-0.5 rounded-lg font-bold border border-red-200">
+                                ⌛ Muddati tugagan
+                            </span>
+                            {% else %}
+                            <span class="text-[11px] bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-lg font-bold border border-emerald-200">
+                                🟢 Imtihon ochiq
+                            </span>
+                            {% endif %}
+                        </div>
+                        <div class="text-xs text-slate-500 flex flex-wrap items-center gap-4 font-medium">
+                            <span>⏱️ Davomiyligi: <b class="text-slate-700">{{ exam.duration_minutes }} daqiqa</b></span>
+                            <span>❓ Savollar: <b class="text-slate-700">{{ exam.questions|length }} ta</b></span>
+                            <span>👥 Topshirganlar: <b class="text-slate-700">{{ exam.submissions|length }} nafar</b></span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                            {% if exam.scheduled_start_display %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200 font-mono">
+                                📅 Boshlanishi: {{ exam.scheduled_start_display }}
+                            </span>
+                            {% endif %}
+                            {% if exam.scheduled_end_display %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200 font-mono">
+                                🏁 Tugashi: {{ exam.scheduled_end_display }}
+                            </span>
+                            {% endif %}
+                            {% if not exam.scheduled_start_display and not exam.scheduled_end_display %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-white text-slate-500 font-medium border border-slate-200">
+                                Doimiy ochiq (vaqt chegaralanmagan)
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                data-exam-id="{{ exam.id }}"
+                                data-exam-title="{{ exam.title|e }}"
+                                data-start="{{ exam.scheduled_start_input }}"
+                                data-end="{{ exam.scheduled_end_input }}"
+                                data-duration="{{ exam.duration_minutes }}"
+                                onclick="openScheduleExamModal(this.getAttribute('data-exam-id'), this.getAttribute('data-exam-title'), this.getAttribute('data-start'), this.getAttribute('data-end'), this.getAttribute('data-duration'))"
+                                class="inline-flex items-center space-x-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-200 transition duration-150 shadow-sm">
+                            <span>📅 Vaqtni sozlash</span>
+                        </button>
+                        <button type="button"
+                                data-exam-id="{{ exam.id }}"
+                                data-exam-title="{{ exam.title|e }}"
+                                onclick="openAddQuestionModal(this.getAttribute('data-exam-id'), this.getAttribute('data-exam-title'))"
+                                class="inline-flex items-center space-x-1.5 px-3 py-2 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold rounded-xl border border-brand-200 transition duration-150 shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            <span>Yakka savol</span>
+                        </button>
+                        <button type="button"
+                                data-exam-id="{{ exam.id }}"
+                                data-exam-title="{{ exam.title|e }}"
+                                onclick="openBulkImportModal(this.getAttribute('data-exam-id'), this.getAttribute('data-exam-title'))"
+                                class="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition duration-150 shadow-sm shadow-indigo-500/20">
+                            <span>📥</span>
+                            <span>Ommaviy yuklash</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Submissions Table -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Talabalar topshirgan natijalar:</h4>
+                    {% if exam.submissions %}
+                    <div class="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-sm">
+                        <table class="min-w-full divide-y divide-slate-100 text-xs">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-bold text-slate-600">Talaba</th>
+                                    <th class="px-4 py-3 text-center font-bold text-slate-600">Holat</th>
+                                    <th class="px-4 py-3 text-center font-bold text-slate-600">Ball</th>
+                                    <th class="px-4 py-3 text-center font-bold text-slate-600">Ishonchlilik</th>
+                                    <th class="px-4 py-3 text-center font-bold text-slate-600">Qoidabuzarlik</th>
+                                    <th class="px-4 py-3 text-center font-bold text-slate-600">Video / Audio Nazorat</th>
+                                    <th class="px-4 py-3 text-right font-bold text-slate-600">Amal</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for sub in exam.submissions %}
+                                <tr class="{% if sub.status == 'disqualified' %}bg-red-50/40{% else %}hover:bg-slate-50/60{% endif %} transition">
+                                    <td class="px-4 py-3 font-semibold text-slate-900 flex items-center space-x-2">
+                                        <span>👨‍🎓</span>
+                                        <span>{{ sub.student_name }}</span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide
+                                            {% if sub.status == 'disqualified' %}bg-red-600 text-white shadow-sm shadow-red-500/20
+                                            {% elif sub.status == 'completed' or sub.status == 'submitted' %}bg-emerald-100 text-emerald-800
+                                            {% else %}bg-amber-100 text-amber-800{% endif %}">
+                                            {% if sub.status == 'disqualified' %}CHETLATILDI{% else %}{{ sub.status }}{% endif %}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center font-extrabold text-slate-900 text-sm">
+                                        {% if sub.status == 'disqualified' %}
+                                            <span class="text-red-600 font-black text-sm">0.0</span>
+                                            <span class="text-[10px] text-red-600 font-semibold block mt-0.5 leading-tight" title="3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi">
+                                                ⚠️ {{ sub.disqualification_reason or '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi' }}
+                                            </span>
+                                        {% else %}
+                                            {{ sub.score }}
+                                            {% if sub.score_edit_reason %}
+                                                <span class="text-[10px] text-amber-600 block font-normal">(tuzatilgan)</span>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono
+                                            {% if sub.trust_score|default(100) >= 80 %}bg-emerald-50 text-emerald-700 border border-emerald-200
+                                            {% elif sub.trust_score|default(100) >= 50 %}bg-amber-50 text-amber-700 border border-amber-200
+                                            {% else %}bg-red-50 text-red-700 border border-red-200{% endif %}">
+                                            {{ sub.trust_score|default(100.0) }}%
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <button type="button" onclick="viewCheatingLogs('{{ sub.id }}', '{{ sub.student_name|e }}')"
+                                                class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg font-bold text-xs transition border shadow-sm {% if sub.warning_count >= 3 %}bg-red-50 border-red-200 text-red-700 hover:bg-red-100{% elif sub.warning_count > 0 %}bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100{% else %}bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
+                                            <span>{{ sub.warning_count }} ta</span>
+                                            <span class="text-[10px]">📋</span>
+                                        </button>
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        {% if sub.video_file %}
+                                        <button type="button" onclick="playMedia('/video/{{ sub.id }}', '{{ sub.student_name|e }}', 'video')"
+                                                class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm">
+                                            <span>📹</span>
+                                            <span>Video ko‘rish</span>
+                                        </button>
+                                        {% elif sub.audio_file %}
+                                        <button type="button" onclick="playMedia('/audio/{{ sub.id }}', '{{ sub.student_name|e }}', 'audio')"
+                                                class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm">
+                                            <span>🎙️</span>
+                                            <span>Eshitish</span>
+                                        </button>
+                                        {% else %}
+                                        <span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <div class="inline-flex items-center space-x-1.5 justify-end">
+                                            <button type="button"
+                                                    data-session-id="{{ sub.id }}"
+                                                    data-student-name="{{ sub.student_name|e }}"
+                                                    data-score="{{ sub.score }}"
+                                                    onclick="openEditScoreModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'), this.getAttribute('data-score'))"
+                                                    class="px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 font-bold rounded-lg border border-slate-200 transition text-xs shadow-sm">
+                                                Baho ✏️
+                                            </button>
+                                            {% if sub.status != 'disqualified' %}
+                                            <button type="button"
+                                                    data-session-id="{{ sub.id }}"
+                                                    data-student-name="{{ sub.student_name|e }}"
+                                                    onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                                    class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 hover:text-red-900 font-bold rounded-lg border border-red-200 transition text-xs shadow-sm">
+                                                Chetlatish 🚫
+                                            </button>
+                                            {% else %}
+                                            <span class="text-[10px] font-bold text-red-600 px-2 py-1 bg-red-50 rounded-lg border border-red-200">Chetlatilgan</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-xs text-slate-400 italic bg-white p-4 rounded-xl border border-slate-100">Bu imtihon bo‘yicha hozircha talabalar natijasi yo‘q.</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="p-12 text-center text-slate-400 text-sm">Hozircha hech qanday imtihon yaratilmagan.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal: New Exam -->
+<div id="newExamModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+        <h3 class="text-xl font-extrabold text-slate-900 mb-4 tracking-tight">Yangi Imtihon Yaratish</h3>
+        <form method="POST" action="/teacher/exam/new" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Imtihon Nomi</label>
+                <input type="text" name="title" required placeholder="Masalan: Yakuniy Nazorat Testi"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Fan Nomi</label>
+                {% if teacher_subject %}
+                <input type="text" name="subject" value="{{ teacher_subject }}" readonly
+                       class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-slate-700 font-bold text-sm cursor-not-allowed">
+                <p class="text-[11px] text-emerald-600 mt-1 font-semibold">📚 Sizning biriktirilgan faningiz avtomatik belgilangan.</p>
+                {% else %}
+                <input type="text" name="subject" required placeholder="Masalan: Axborot Xavfsizligi"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm">
+                {% endif %}
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Davomiyligi (daqiqada)</label>
+                <input type="number" name="duration_minutes" min="30" max="120" value="60" required
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Boshlanish kuni va soati</label>
+                    <input type="datetime-local" name="scheduled_start"
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yakunlanish kuni va soati</label>
+                    <input type="datetime-local" name="scheduled_end"
+                           class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs font-mono">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-3">
+                <button type="button" onclick="document.getElementById('newExamModal').classList.add('hidden')"
+                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition">Yaratish</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Configure Exam Schedule (Date & Time Window) -->
+<div id="scheduleExamModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+        <div class="flex justify-between items-center mb-2">
+            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">Imtihon Kuni va Vaqtini Sozlash</h3>
+            <button type="button" onclick="closeScheduleExamModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+        </div>
+        <p id="scheduleExamModalTitle" class="text-xs text-brand-600 mb-4 font-semibold"></p>
+        <form method="POST" action="/teacher/exam/schedule" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="exam_id" id="scheduleExamId">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Boshlanish kuni va soati</label>
+                <input type="datetime-local" name="scheduled_start" id="scheduleStartInput"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-mono">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yakunlanish kuni va soati</label>
+                <input type="datetime-local" name="scheduled_end" id="scheduleEndInput"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-mono">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Davomiyligi (daqiqada)</label>
+                <input type="number" name="duration_minutes" id="scheduleDurationInput" min="30" max="120" required
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-mono">
+            </div>
+            <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+                <button type="button" onclick="closeScheduleExamModal()"
+                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">Imtihon vaqtini saqlash</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Add Question -->
+<div id="addQuestionModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+        <h3 class="text-xl font-extrabold text-slate-900 mb-1 tracking-tight">Savol Qo‘shish</h3>
+        <p id="modalExamTitle" class="text-xs text-brand-600 mb-4 font-semibold"></p>
+        
+        <form method="POST" action="/teacher/question/new" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="exam_id" id="addQExamId">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Savol Matni</label>
+                <textarea name="question_text" rows="3" required placeholder="Savol matnini bu yerga yozing..."
+                          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm"></textarea>
+            </div>
+            <div class="space-y-2.5">
+                <label class="block font-bold text-slate-700 uppercase tracking-wider">Javob Variantlari (4 ta):</label>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" name="correct_index" value="0" checked class="w-4 h-4 text-emerald-600">
+                    <input type="text" name="option_0" required placeholder="A varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" name="correct_index" value="1" class="w-4 h-4 text-emerald-600">
+                    <input type="text" name="option_1" required placeholder="B varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" name="correct_index" value="2" class="w-4 h-4 text-emerald-600">
+                    <input type="text" name="option_2" required placeholder="C varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="radio" name="correct_index" value="3" class="w-4 h-4 text-emerald-600">
+                    <input type="text" name="option_3" required placeholder="D varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
+                </div>
+                <p class="text-[11px] text-slate-400 italic">* To‘g‘ri javob variantini radio tugma orqali belgilang.</p>
+            </div>
+            <div class="flex justify-end space-x-2 pt-3 border-t">
+                <button type="button" onclick="document.getElementById('addQuestionModal').classList.add('hidden')"
+                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">Saqlash</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit Score -->
+<div id="editScoreModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+        <h3 class="text-xl font-extrabold text-slate-900 mb-1 tracking-tight">Bahoni Tuzatish</h3>
+        <p id="editStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+        
+        <form method="POST" action="/teacher/score/edit" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="session_id" id="editSessionId">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yangi Ball (0–100)</label>
+                <input type="number" step="0.5" min="0" max="100" name="new_score" id="editNewScore" required
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-sm font-bold">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">O‘zgartirish Sababi (kamida 10 belgi):</label>
+                <textarea name="reason" rows="3" minlength="10" required
+                          placeholder="Masalan: Yozma qismdagi apellyatsiya arizasi ko‘rib chiqildi va ball qo‘shildi."
+                          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-sm"></textarea>
+                <p class="text-[11px] text-slate-400 mt-1">Dastlabki baho va kiritilgan sabab xavfsizlik jurnalida saqlanadi.</p>
+            </div>
+            <div class="flex justify-end space-x-2 pt-3">
+                <button type="button" onclick="document.getElementById('editScoreModal').classList.add('hidden')"
+                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-md transition">Tasdiqlash</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Media Player Modal (Video & Audio) -->
+<div id="mediaModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
+        <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center space-x-2">
+                <span id="mediaIcon" class="text-2xl">📹</span>
+                <h3 id="mediaTitle" class="text-base font-extrabold text-slate-900">Talaba Imtihon Yozuvi</h3>
+            </div>
+            <button type="button" onclick="closeMediaModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+        </div>
+        <p id="mediaStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+        
+        <div class="p-2 sm:p-3 bg-slate-950 rounded-2xl mb-4 border border-slate-800 flex items-center justify-center overflow-hidden">
+            <video id="mediaVideoPlayer" controls playsinline class="w-full max-h-80 rounded-xl bg-black hidden"></video>
+            <audio id="mediaAudioPlayer" controls class="w-full hidden p-2"></audio>
+        </div>
+        
+        <div id="mediaIntegrityBadge" class="mb-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600">
+            SHA-256 raqamli dalil imzosi tekshirilmoqda...
+        </div>
+        <div id="mediaHelpText" class="text-[11px] text-slate-400 text-center mb-4 italic">
+            Imtihon paytida veb-kamera va mikrofon orqali yozib olingan proktoring yozuvi.
+        </div>
+        <button type="button" onclick="closeMediaModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
+            Yopish
+        </button>
+    </div>
+</div>
+
+<!-- Teacher Disqualification Modal -->
+<div id="disqualifyModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-red-100 animate-in fade-in zoom-in duration-150">
+        <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center space-x-2 text-red-600">
+                <span class="text-2xl">🚫</span>
+                <h3 class="text-base font-extrabold text-slate-900">Talabani Imtihondan Chetlatish</h3>
+            </div>
+            <button type="button" onclick="closeDisqualifyModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+        </div>
+        <p id="disqualifyStudentLabel" class="text-xs text-slate-600 mb-4 font-semibold"></p>
+        <p class="text-[11px] text-slate-500 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+            Diqqat: Ushbu amal talabaning imtihon ballini avtomatik <b>0.0</b> ga tushiradi va statusni <b>CHETLATILDI</b> holatiga o‘tkazadi. Audit jurnalida qayd etiladi.
+        </p>
+        <form method="POST" action="/teacher/student/disqualify">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" id="disqualifySessionId" name="session_id" value="">
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Chetlashtirish sababi (Video / Audio tahlil):</label>
+                <textarea name="reason" rows="3" required placeholder="Masalan: Video tahlilida savollarni uchinchi shaxs bilan birga yechgani va pichirlashgani aniqlandi"
+                          class="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button type="button" onclick="closeDisqualifyModal()" class="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">Bekor qilish</button>
+                <button type="submit" class="w-1/2 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20 transition">Tasdiqlash (Ball: 0)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- Bulk Question Import Modal (Bulk Input - Real Educational Centers) -->
+<div id="bulkImportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center space-x-2">
+                    <span>📥</span>
+                    <span>Savollarni Ommaviy Yuklash</span>
+                </h3>
+                <p id="bulkImportExamTitle" class="text-xs text-slate-500 mt-0.5">Imtihonga bir vaqtning o‘zida o‘nlab savollarni yuklash</p>
+            </div>
+            <button onclick="closeBulkImportModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none">&times;</button>
+        </div>
+
+        <form action="/teacher/questions/bulk-import" method="POST" class="space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="exam_id" id="bulkImportExamId" value="">
+
+            <div class="flex items-center justify-between">
+                <label class="block text-xs font-bold text-slate-700">Savollar matni (Matn yoki JSON):</label>
+                <button type="button" onclick="insertBulkTemplate()" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 transition">
+                    📋 Namunaviy shablonni kiritish
+                </button>
+            </div>
+
+            <textarea name="questions_content" id="bulkQuestionsTextarea" rows="12" required
+                      placeholder="1. Savol matni?&#10;A) Birinchi variant&#10;B) To‘g‘ri javob*&#10;C) Uchinchi variant&#10;D) To‘rtinchi variant&#10;&#10;2. Ikkinchi savol?&#10;A) Variant A&#10;B) Variant B&#10;C) Variant C&#10;D) Variant D&#10;Javob: C"
+                      class="w-full text-xs font-mono p-3.5 border border-slate-300 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-slate-50/50 leading-relaxed"></textarea>
+
+            <div class="p-3 bg-amber-50 rounded-xl border border-amber-200/80 text-[11px] text-amber-900 space-y-1">
+                <div class="font-bold flex items-center space-x-1">
+                    <span>💡</span>
+                    <span>Formatlash qoidalari:</span>
+                </div>
+                <div>&bull; Har bir savol orasida <b>bitta bo‘sh qator</b> qoldiring.</div>
+                <div>&bull; To‘g‘ri variantni variant oxiriga <b>*</b> qo‘yish yoki savol ostiga <b>Javob: B</b> deb yozish orqali ko‘rsating.</div>
+                <div>&bull; Har bir savol tizim bazasiga xavfsiz shifrlangan holda saqlanadi.</div>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-2">
+                <button type="button" onclick="closeBulkImportModal()"
+                        class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition">
+                    Bekor qilish
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-500/20">
+                    Barcha savollarni yuklash 📥
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Cheating Logs Modal -->
+<div id="cheatingLogsModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-150">
+        <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">📋</span>
+                <h3 class="text-base font-extrabold text-slate-900">Qoidabuzarliklar va Sensorlar Jurnali</h3>
+            </div>
+            <button type="button" onclick="closeCheatingLogsModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+        </div>
+        <p id="cheatingLogsStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+        
+        <div id="cheatingLogsContainer" class="max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/50 p-3 text-xs mb-4">
+            Yuklanmoqda...
+        </div>
+
+        <button type="button" onclick="closeCheatingLogsModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
+            Yopish
+        </button>
+    </div>
+</div>
+
+<script>
+function openScheduleExamModal(examId, examTitle, startVal, endVal, durationVal) {
+    document.getElementById('scheduleExamId').value = examId;
+    document.getElementById('scheduleExamModalTitle').innerText = `Imtihon: ${examTitle}`;
+    document.getElementById('scheduleStartInput').value = startVal || '';
+    document.getElementById('scheduleEndInput').value = endVal || '';
+    document.getElementById('scheduleDurationInput').value = durationVal || 60;
+    document.getElementById('scheduleExamModal').classList.remove('hidden');
+}
+
+function closeScheduleExamModal() {
+    document.getElementById('scheduleExamModal').classList.add('hidden');
+}
+
+function openAddQuestionModal(id, title) {
+    document.getElementById('addQExamId').value = id;
+    document.getElementById('modalExamTitle').innerText = title;
+    document.getElementById('addQuestionModal').classList.remove('hidden');
+}
+
+function openEditScoreModal(sessionId, studentName, currentScore) {
+    document.getElementById('editSessionId').value = sessionId;
+    document.getElementById('editStudentLabel').innerText = `Talaba: ${studentName} (Dastlabki ball: ${currentScore})`;
+    document.getElementById('editNewScore').value = currentScore;
+    document.getElementById('editScoreModal').classList.remove('hidden');
+}
+
+async function verifyMediaIntegrityUI(mediaUrl) {
+    const badge = document.getElementById('mediaIntegrityBadge');
+    if (!badge) return;
+    badge.className = "mb-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600";
+    badge.innerText = "⏳ SHA-256 raqamli dalil nazorat summasi tekshirilmoqda...";
+    const match = (mediaUrl || '').match(/\/(?:video|audio)\/(\d+)/);
+    if (!match) return;
+    const sessionId = match[1];
+    try {
+        const res = await fetch(`/api/session/${sessionId}/verify-media`);
+        const data = await res.json();
+        if (data.ok && data.verified) {
+            badge.className = "mb-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900";
+            badge.innerHTML = `<div class="font-bold text-emerald-700 mb-0.5">🛡️ SHA-256 Raqamli Dalil Tasdiqlandi (O‘zgartirilmagan asl nusxa)</div><div class="font-mono text-[10px] text-emerald-800 break-all">SHA-256: ${data.computed_hash}</div>`;
+        } else {
+            badge.className = "mb-3 p-3 rounded-2xl bg-red-50 border border-red-200 text-[11px] text-red-800 font-bold";
+            badge.innerText = `⚠️ ${data.message || 'Media fayl imzosi tasdiqlanmadi!'}`;
+        }
+    } catch (e) {
+        badge.innerText = "SHA-256 tekshiruvida tarmoq xatoligi.";
+    }
+}
+
+function playMedia(mediaUrl, studentName, type) {
+    document.getElementById('mediaStudentLabel').innerText = `Talaba: ${studentName}`;
+    verifyMediaIntegrityUI(mediaUrl);
+    const video = document.getElementById('mediaVideoPlayer');
+    const audio = document.getElementById('mediaAudioPlayer');
+    const icon = document.getElementById('mediaIcon');
+    const title = document.getElementById('mediaTitle');
+
+    video.pause();
+    audio.pause();
+    video.src = '';
+    audio.src = '';
+
+    if (type === 'video') {
+        icon.innerText = '📹';
+        title.innerText = 'Talaba Video / Audio Yozuvi';
+        video.src = mediaUrl;
+        video.classList.remove('hidden');
+        audio.classList.add('hidden');
+        video.play().catch(e => console.log('Autoplay blocked', e));
+    } else {
+        icon.innerText = '🎙️';
+        title.innerText = 'Talaba Audio Yozuvi';
+        audio.src = mediaUrl;
+        audio.classList.remove('hidden');
+        video.classList.add('hidden');
+        audio.play().catch(e => console.log('Autoplay blocked', e));
+    }
+    document.getElementById('mediaModal').classList.remove('hidden');
+}
+
+function closeMediaModal() {
+    const video = document.getElementById('mediaVideoPlayer');
+    const audio = document.getElementById('mediaAudioPlayer');
+    video.pause();
+    video.src = '';
+    audio.pause();
+    audio.src = '';
+    document.getElementById('mediaModal').classList.add('hidden');
+}
+
+function playAudio(audioUrl, studentName) {
+    playMedia(audioUrl, studentName, 'audio');
+}
+function closeAudioModal() {
+    closeMediaModal();
+}
+
+function openDisqualifyModal(sessionId, studentName) {
+    document.getElementById('disqualifySessionId').value = sessionId;
+    document.getElementById('disqualifyStudentLabel').innerText = `Talaba: ${studentName}`;
+    document.getElementById('disqualifyModal').classList.remove('hidden');
+}
+
+function closeDisqualifyModal() {
+    document.getElementById('disqualifyModal').classList.add('hidden');
+}
+
+async function viewCheatingLogs(sessionId, studentName) {
+    document.getElementById('cheatingLogsStudentLabel').innerText = `Talaba: ${studentName} (Sessiya #${sessionId})`;
+    const container = document.getElementById('cheatingLogsContainer');
+    container.innerHTML = '<div class="text-center py-6 text-slate-400">Jurnal yuklanmoqda...</div>';
+    document.getElementById('cheatingLogsModal').classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/api/session/${sessionId}/cheating-logs`);
+        const data = await res.json();
+        if (data.ok && data.logs && data.logs.length > 0) {
+            let html = '<table class="w-full text-left text-xs divide-y divide-slate-200"><thead class="text-[10px] text-slate-500 uppercase font-bold"><tr><th class="py-2">Vaqt</th><th class="py-2">Hodisa turi</th><th class="py-2">Tafsilot</th></tr></thead><tbody class="divide-y divide-slate-100">';
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            for (const log of data.logs) {
+                html += `<tr class="hover:bg-white transition"><td class="py-2 font-mono text-slate-500">${esc(log.created_at || '-')}</td><td class="py-2 font-bold text-red-600">${esc(log.event_type)}</td><td class="py-2 text-slate-700">${esc(log.details)}</td></tr>`;
+            }
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        } else {
+            container.innerHTML = '<div class="text-center py-6 text-emerald-600 font-bold">Ushbu sessiya davomida birorta ham qoidabuzarlik qayd etilmagan. Toza o‘tgan! ✓</div>';
+        }
+    } catch (e) {
+        container.innerHTML = '<div class="text-center py-6 text-red-500">Jurnalni yuklashda xatolik yuz berdi.</div>';
+    }
+}
+
+
+function openBulkImportModal(examId, examTitle) {
+    document.getElementById('bulkImportExamId').value = examId;
+    document.getElementById('bulkImportExamTitle').innerText = `Imtihon: ${examTitle}`;
+    document.getElementById('bulkImportModal').classList.remove('hidden');
+}
+function closeBulkImportModal() {
+    document.getElementById('bulkImportModal').classList.add('hidden');
+}
+function insertBulkTemplate() {
+    const template = `1. Dasturiy ta'minot xavfsizligida SQL Injection hujumi qanday xavf tug'diradi?
+A) Tarmoq tezligini pasaytiradi
+B) Ma'lumotlar bazasiga ruxsatsiz kirish va o'g'irlash imkonini beradi*
+C) Faqat monitorni o'chiradi
+D) Kompyuterni qayta yuklaydi
+
+2. Axborot xavfsizligida 2FA (Ikki bosqichli autentifikatsiya) nima uchun xizmat qiladi?
+A) Internet tezligini oshirish
+B) Parol o'g'irlanganda ham hisobni qo'shimcha bir martalik kod bilan himoyalash*
+C) Fayllarni arxivlash
+D) Ma'lumotlar bazasini tozalash
+
+3. Onlayn imtihon tizimlarida proktorlik (proctoring) nima maqsadda qo'llanadi?
+A) Faqat internet provayderni tekshirish
+B) Talabalarning akademik halolligini video, audio va sensorlar orqali nazorat qilish*
+C) Kompyuter haroratini o'lchash
+D) Video darsliklarni tomosha qilish`;
+    document.getElementById('bulkQuestionsTextarea').value = template;
+}
+
+// Chart.js Visual Analytics Initialization
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        const analyticsData = {{ analytics_json|safe }};
+        
+        // 1. Cheating Breakdown Chart (Doughnut)
+        const cheatingCounts = analyticsData.cheating_type_counts || {};
+        const labelsMap = {
+            'window_hidden': 'Vkladkani almashtirish',
+            'window_blur': 'Dasturdan chiqish',
+            'split_screen_detected': 'Ekranni bo‘lish',
+            'camera_blocked': 'Kamerani to‘sish',
+            'face_missing': 'Kamerada yuz yo‘qligi',
+            'voice_detected': 'Ovozli suhbat',
+            'devtools_attempt': 'DevTools kombinatsiyasi',
+            'devtools_opened': 'Dasturchilar paneli',
+            'extension_detected': 'Brauzer kengaytmasi',
+            'screenshot_attempt': 'Skrinshot olish',
+            'fullscreen_exit': 'To‘liq ekrandan chiqish',
+            'copy_attempt': 'Nusxa olish (Ctrl+C)',
+            'paste_attempt': 'Joylashtirish (Ctrl+V)',
+            'cut_attempt': 'Matnni kesish (Ctrl+X)',
+            'right_click': 'Sichqoncha o‘ng tugmasi',
+            'heartbeat_visibility_hidden': 'Yashirin oyna (Heartbeat)',
+            'heartbeat_anomaly': 'Aloqa signali uzilishi (Heartbeat)'
+        };
+        const tr = (window.ExamGuardI18n && window.ExamGuardI18n.t) ? window.ExamGuardI18n.t : (s => s);
+        const chartLabels = Object.keys(cheatingCounts).map(k => tr(labelsMap[k] || k));
+        const chartValues = Object.values(cheatingCounts);
+
+        const ctx1 = document.getElementById('cheatingChart');
+        if (ctx1) {
+            if (chartValues.length > 0 && chartValues.reduce((a,b)=>a+b, 0) > 0) {
+                new Chart(ctx1, {
+                    type: 'doughnut',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{
+                            data: chartValues,
+                            backgroundColor: ['#ef4444', '#f59e0b', '#8b5cf6', '#ec4899', '#3b82f6', '#10b981', '#6366f1', '#64748b'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                        }
+                    }
+                });
+            } else {
+                ctx1.parentElement.innerHTML = '<div class="text-xs text-emerald-600 font-bold flex flex-col items-center justify-center h-full"><span class="text-2xl mb-1">🎉</span>Hozircha birorta ham qoidabuzarlik qayd etilmagan!</div>';
+            }
+        }
+
+        // 2. Score vs Trust Score Chart (Bar)
+        const comp = analyticsData.student_comparison || [];
+        const ctx2 = document.getElementById('scoreTrustChart');
+        if (ctx2) {
+            if (comp.length > 0) {
+                const sNames = comp.map(c => c.student_name.split(' ')[0]);
+                const sScores = comp.map(c => c.score);
+                const sTrusts = comp.map(c => c.trust_score);
+
+                new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: sNames,
+                        datasets: [
+                            {
+                                label: tr('Imtihon Bali'),
+                                data: sScores,
+                                backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: tr('Ishonchlilik (%)'),
+                                data: sTrusts,
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderRadius: 6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, max: 100, ticks: { font: { size: 10 } } },
+                            x: { ticks: { font: { size: 10 } } }
+                        },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                        }
+                    }
+                });
+            } else {
+                ctx2.parentElement.innerHTML = '<div class="text-xs text-slate-400 flex flex-col items-center justify-center h-full"><span class="text-2xl mb-1">📊</span>Hozircha topshirilgan natijalar mavjud emas.</div>';
+            }
+        }
+    } catch (e) {
+        console.warn("Analytics Chart initialization skipped:", e);
+    }
+});
+
+function closeCheatingLogsModal() {
+    document.getElementById('cheatingLogsModal').classList.add('hidden');
+}
+
+</script>
+{% endblock %}
