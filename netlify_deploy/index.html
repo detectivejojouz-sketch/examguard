@@ -369,32 +369,92 @@
         });
     }
 
+    function mergeByKey(baseArr = [], incomingArr = [], keyField = 'id') {
+        const map = new Map();
+        baseArr.forEach(item => {
+            if (item && item[keyField] !== undefined) map.set(String(item[keyField]).toLowerCase(), item);
+        });
+        incomingArr.forEach(item => {
+            if (item && item[keyField] !== undefined) map.set(String(item[keyField]).toLowerCase(), item);
+        });
+        return Array.from(map.values());
+    }
+
+    function ensureRequiredProfiles(db) {
+        if (!db || !Array.isArray(db.users)) return db;
+        REQUIRED_PROFILES.forEach(reqUser => {
+            if (!db.users.some(u => u.username.toLowerCase() === reqUser.username.toLowerCase())) {
+                const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
+                db.users.push(Object.assign({}, reqUser, { id: maxId + 1 }));
+            }
+        });
+        return db;
+    }
+
     function loadDB() {
         try {
             const raw = localStorage.getItem(DB_KEY);
             if (raw) {
-                const db = JSON.parse(raw);
-                let changed = false;
-                REQUIRED_PROFILES.forEach(reqUser => {
-                    if (!db.users.some(u => u.username.toLowerCase() === reqUser.username.toLowerCase())) {
-                        const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
-                        db.users.push(Object.assign({}, reqUser, { id: maxId + 1 }));
-                        changed = true;
-                    }
-                });
-                if (changed) saveDB(db);
+                const db = ensureRequiredProfiles(JSON.parse(raw));
                 return db;
             }
         } catch (e) {}
         const fresh = defaultDatabase();
-        saveDB(fresh);
+        try {
+            localStorage.setItem(DB_KEY, JSON.stringify(fresh));
+        } catch (e) {}
         return fresh;
     }
 
-    function saveDB(db) {
+    function saveDB(db, syncRemote = true) {
         try {
             localStorage.setItem(DB_KEY, JSON.stringify(db));
         } catch (e) {}
+        if (syncRemote) {
+            fetch('/.netlify/functions/state', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ db })
+            }).then(r => r.ok ? r.json() : null).then(res => {
+                if (res && res.ok && res.db) {
+                    try {
+                        localStorage.setItem(DB_KEY, JSON.stringify(ensureRequiredProfiles(res.db)));
+                    } catch (e) {}
+                }
+            }).catch(() => {});
+        }
+    }
+
+    async function syncFromCloudDB() {
+        const local = loadDB();
+        try {
+            const res = await fetch('/.netlify/functions/state', {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store'
+            });
+            if (!res.ok) return local;
+            const data = await res.json();
+            if (data && data.ok && data.db && Array.isArray(data.db.users)) {
+                const remote = data.db;
+                const merged = {
+                    settings: mergeByKey(local.settings || [], remote.settings || [], 'key'),
+                    users: mergeByKey(local.users || [], remote.users || [], 'username'),
+                    exams: mergeByKey(local.exams || [], remote.exams || [], 'id'),
+                    questions: mergeByKey(local.questions || [], remote.questions || [], 'id'),
+                    student_exams: mergeByKey(local.student_exams || [], remote.student_exams || [], 'id'),
+                    cheating_logs: mergeByKey(local.cheating_logs || [], remote.cheating_logs || [], 'id'),
+                    audit_logs: mergeByKey(local.audit_logs || [], remote.audit_logs || [], 'id')
+                };
+                ensureRequiredProfiles(merged);
+                localStorage.setItem(DB_KEY, JSON.stringify(merged));
+                return merged;
+            } else {
+                // First time cloud store is empty: seed it with local DB
+                saveDB(local, true);
+            }
+        } catch (e) {}
+        return local;
     }
 
     function loadSession() {
@@ -601,11 +661,12 @@
         </div>`;
     }
 
-    function handleLoginSubmit(e) {
+    async function handleLoginSubmit(e) {
         e.preventDefault();
         const uname = document.getElementById('loginUsername').value.trim();
         const pwd = document.getElementById('loginPassword').value;
-        const db = loadDB();
+        // Always pull the latest cloud state so users created by Admin on another device work immediately
+        const db = await syncFromCloudDB();
         const user = db.users.find(u => u.username.toLowerCase() === uname.toLowerCase());
 
         if (!user) {
@@ -843,6 +904,8 @@
     }
 
     let activeMediaStream = null;
+    let prepAudioCtx = null;
+    let prepAudioAnimId = null;
     let examCountdownInterval = null;
     let lastAntiCheatTs = 0;
 
@@ -850,6 +913,14 @@
         if (examCountdownInterval) {
             clearInterval(examCountdownInterval);
             examCountdownInterval = null;
+        }
+        if (prepAudioAnimId) {
+            cancelAnimationFrame(prepAudioAnimId);
+            prepAudioAnimId = null;
+        }
+        if (prepAudioCtx && prepAudioCtx.state !== 'closed') {
+            try { prepAudioCtx.close(); } catch (e) {}
+            prepAudioCtx = null;
         }
         if (activeMediaStream) {
             activeMediaStream.getTracks().forEach(t => t.stop());
@@ -920,8 +991,9 @@
                     </div>
                 </div>
 
-                <div class="mt-6 bg-slate-50/80 border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-5">
-                    <div class="flex items-center justify-between">
+                <!-- Video & Audio Proctoring Verification Section -->
+                <div class="mt-6 bg-slate-50/80 border border-slate-200/90 rounded-2xl p-6 sm:p-7">
+                    <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center space-x-2.5">
                             <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-base" data-no-i18n>📹</span>
                             <div>
@@ -929,42 +1001,371 @@
                                 <p class="text-[11px] text-slate-500">Imtihon davomida video va ovoz nazorati doimiy ravishda yozib boriladi</p>
                             </div>
                         </div>
-                        <span id="prepStatusBadge" class="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700">Kutilmoqda</span>
+                        <span id="prepStatusBadge" class="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700 border border-slate-300">Kutilmoqda</span>
                     </div>
 
-                    <div class="bg-white border border-slate-200 rounded-2xl p-5 text-center space-y-4">
-                        <video id="prepVideoPreview" autoplay playsinline muted class="hidden w-full max-w-md mx-auto h-52 object-cover rounded-2xl border-2 border-emerald-500 bg-slate-900"></video>
-                        <div class="flex flex-wrap justify-center gap-3">
-                            <button type="button" onclick="testCameraDevices()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow-md transition cursor-pointer">
-                                📹 Kamera va Mikrofonni tekshirish
+                    <p class="text-xs text-slate-600 leading-relaxed mb-5">
+                        Imtihon jarayonida brauzer xatoliklarga yo‘l qo‘ymasligi va soxta ogohlantirishlar berilmasligi uchun, iltimos, imtihonni boshlashdan oldin kamera va mikrofonga ruxsat bering va ularning ishlayotganligini tekshiring.
+                    </p>
+
+                    <div id="deviceTestBox" class="bg-white border border-slate-200 rounded-2xl p-5 text-center transition-all">
+                        <!-- Initial Prompt State -->
+                        <div id="devicePromptState">
+                            <div class="flex justify-center space-x-3 mb-3" data-no-i18n>
+                                <div class="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-2xl text-indigo-600 animate-pulse">📹</div>
+                                <div class="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-2xl text-emerald-600 animate-pulse">🎙️</div>
+                            </div>
+                            <div class="text-xs font-bold text-slate-800 mb-1">Kamera va Mikrofonni faollashtiring</div>
+                            <div class="text-[11px] text-slate-500 mb-4 max-w-sm mx-auto">
+                                <span>Tugmani bosing va brauzer so'raganda</span> <b data-no-i18n>"Ruxsat berish" (Allow)</b> <span>variantini tanlang.</span>
+                            </div>
+                            <button type="button" id="btnTestDevices" onclick="testCameraDevices()"
+                                    class="inline-flex items-center space-x-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow-md shadow-indigo-500/20 transition duration-150 cursor-pointer">
+                                <span>📹 Kamera va Mikrofonni tekshirish</span>
                             </button>
-                            <button type="button" onclick="startExamNow(${exam.id})" class="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-extrabold rounded-xl shadow-md transition cursor-pointer">
-                                <span>🚀 Imtihonni Boshlash</span> <span data-no-i18n>&rarr;</span>
+                        </div>
+
+                        <!-- Active Live Camera & Audio State -->
+                        <div id="deviceActiveState" class="hidden space-y-4">
+                            <div id="prepVideoBox" class="relative max-w-md mx-auto rounded-2xl overflow-hidden border-2 border-emerald-500 shadow-md bg-slate-900">
+                                <video id="prepVideoPreview" autoplay playsinline muted class="w-full h-56 sm:h-64 object-cover"></video>
+                                <div class="absolute top-3 left-3 flex items-center space-x-1.5 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-full text-[10px] text-white font-bold">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                                    <span>Jonli video</span>
+                                </div>
+                                <div class="absolute bottom-2 right-3 text-[10px] text-white/80 font-mono" data-no-i18n>
+                                    HD 640x480 &bull; 30 FPS
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <span id="camStatusBadge" class="inline-flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <span data-no-i18n>📹</span>
+                                    <span>Kamera: Faol va sozlangan</span>
+                                </span>
+                                <span id="micStatusBadge" class="inline-flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <span data-no-i18n>🎙️</span>
+                                    <span>Mikrofon: Faol va sozlangan</span>
+                                </span>
+                            </div>
+
+                            <!-- Live Audio Meter Visualizer -->
+                            <div class="max-w-md mx-auto bg-slate-900 rounded-xl p-3 shadow-inner">
+                                <div class="text-[10px] text-slate-400 font-mono mb-1.5 flex justify-between">
+                                    <span>Mikrofon ovoz spektri:</span>
+                                    <span id="audioLevelLabel">Ovoz darajasi: 0%</span>
+                                </div>
+                                <div class="flex items-end justify-center space-x-1 h-8 px-2" id="visualizerBars" data-no-i18n>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                    <div class="w-2 bg-emerald-500 rounded-t h-1 transition-all duration-75"></div>
+                                </div>
+                            </div>
+
+                            <p class="text-[11px] text-emerald-700 font-semibold">
+                                ✓ Barcha qurilmalar tayyor! Imtihon davomida video va ovoz maxsus papkaga xavfsiz yozib boriladi.
+                            </p>
+                        </div>
+
+                        <!-- Error State -->
+                        <div id="deviceErrorState" class="hidden space-y-3">
+                            <div class="text-red-600 font-bold text-xs flex items-center justify-center space-x-1">
+                                <span data-no-i18n>⚠️</span>
+                                <span>Kamera yoki mikrofonga ruxsat berilmadi</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">
+                                Brauzer manzil qatoridagi (URL) qulf yoki kamera belgisini bosib, ushbu sayt uchun kamera va mikrofonga ruxsat bering va qayta urinib ko'ring.
+                            </p>
+                            <button type="button" onclick="testCameraDevices()"
+                                    class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-xl transition cursor-pointer">
+                                Qayta urinish 🔄
                             </button>
                         </div>
                     </div>
                 </div>
+
+                <!-- Exam Security & Prohibited Cheating Rules Table -->
+                <div class="mt-6 border-t border-slate-100 pt-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center space-x-1.5">
+                                <span class="text-red-500 text-sm" data-no-i18n>⚠️</span>
+                                <span>Eng ko‘p uchraydigan qoidabuzarliklar va g‘irromliklar jadvali</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Imtihon davomida barcha harakatlar proktorlik sensorlari va avtomatlashtirilgan tizim orqali kuzatiladi. Quyidagi harakatlar qat'iyan taqiqlanadi:</p>
+                        </div>
+                        <span class="hidden sm:inline-block px-3 py-1 bg-red-100 text-red-800 border border-red-200 rounded-full text-[10px] font-extrabold uppercase">8 ta asosiy qoida</span>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm bg-white">
+                        <table class="w-full text-left text-xs text-slate-700 divide-y divide-slate-100">
+                            <thead class="bg-slate-50/90 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="px-3.5 py-3 text-center w-10" data-no-i18n>№</th>
+                                    <th class="px-3.5 py-3">Qoidabuzarlik / G‘irromlik turi</th>
+                                    <th class="px-3.5 py-3">Tavsifi</th>
+                                    <th class="px-3.5 py-3 text-center">Oqibati</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-[11px]">
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>1</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>🔀</span>
+                                        <span>Boshqa vkladka yoki dasturga o‘tish</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">Alt+Tab qilish, yangi brauzer sahifasi ochish yoki messenjerlarga o‘tish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-50 text-red-700 font-extrabold rounded-md text-[10px]">Ogohlantirish</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>2</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>🧩</span>
+                                        <span>Brauzer kengaytmalari va yordamchi dasturlar</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">ChatGPT, Monica, Sider, QuillBot, tarjimon yoki boshqa begona plaginlar</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-50 text-red-700 font-extrabold rounded-md text-[10px]">Ogohlantirish</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>3</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>📋</span>
+                                        <span>Nusxa olish va joylashtirish</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">Ctrl+C, Ctrl+V, sichqonchaning o‘ng tugmasi orqali matn ko‘chirish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-amber-50 text-amber-700 font-extrabold rounded-md text-[10px]">Bloklanadi + Qayd</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>4</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>🛠️</span>
+                                        <span>Dasturchilar panelini ochish (DevTools)</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">F12, Inspect element, Ctrl+Shift+I yoki Ctrl+U orqali sahifa kodini ko‘rish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-50 text-red-700 font-extrabold rounded-md text-[10px]">Ogohlantirish</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>5</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>👤</span>
+                                        <span>Kameradan chetlashish / Yuzni to‘sish</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">Kamerani yopish, kadrda ko‘rinmaslik yoki o‘rniga boshqa shaxs o‘tirishi</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-100 text-red-800 font-black rounded-md text-[10px]">Chetlatish asosi</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>6</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>🎙️</span>
+                                        <span>Ovozli yordam / Begona shaxslar</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">Xonadagi uchinchi shaxslar bilan suhbatlashish yoki pichirlashish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-100 text-red-800 font-black rounded-md text-[10px]">Chetlatish asosi</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>7</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>🖥️</span>
+                                        <span>Ekranni bo‘lish / Tashqi monitor</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">Oynani ekranning bir chetiga siqish yoki ikkinchi displey ulab test yechish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-red-50 text-red-700 font-extrabold rounded-md text-[10px]">Ogohlantirish</span>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="px-3.5 py-2.5 text-center font-bold text-slate-400" data-no-i18n>8</td>
+                                    <td class="px-3.5 py-2.5 font-bold text-slate-900 flex items-center space-x-1.5">
+                                        <span data-no-i18n>📸</span>
+                                        <span>Ekran tasvirini olish (PrtScn)</span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-slate-600">PrintScreen, Snipping Tool yoki skrinshot vositalarini ishlatish</td>
+                                    <td class="px-3.5 py-2.5 text-center">
+                                        <span class="px-2 py-0.5 bg-amber-50 text-amber-700 font-extrabold rounded-md text-[10px]">Qayd etiladi</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-2.5 text-[11px] text-amber-900">
+                        <span class="text-base text-amber-600 flex-shrink-0" data-no-i18n>ℹ️</span>
+                        <span><strong>Eslatma:</strong> <span>Imtihon davomida barcha harakatlar, veb-kamera va mikrofon yozuvlari bilan birga server xavfsizlik auditida doimiy saqlanadi. Agar talabada qoidabuzarlik yoki shubhali harakatlar aniqlansa, fan o‘qituvchisi va proktor istalgan vaqtda yozuvlarni tekshirish va imtihonni bekor qilib talabani chetlashtirish huquqiga ega.</span></span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-slate-100">
+                    <button type="button" id="btnContinueWithoutDevices" onclick="proceedWithoutDevices(${exam.id})"
+                            class="text-xs text-slate-400 hover:text-slate-600 font-semibold underline underline-offset-4 transition cursor-pointer">
+                        Kamerasiz davom etish (Tavsiya etilmaydi)
+                    </button>
+
+                    <button type="button" id="btnStartExam" onclick="handleStartExamBtn(${exam.id})"
+                            class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-slate-300 text-slate-500 cursor-not-allowed text-xs font-black rounded-2xl transition duration-150">
+                        <span>🚀 Imtihonni boshlash</span>
+                        <span data-no-i18n>&rarr;</span>
+                    </button>
+                </div>
             </div>
         </div>`;
+
+        // Auto-check existing permission
+        try {
+            if (navigator.permissions && navigator.permissions.query) {
+                Promise.all([
+                    navigator.permissions.query({ name: 'camera' }).catch(() => null),
+                    navigator.permissions.query({ name: 'microphone' }).catch(() => null)
+                ]).then(([camPerm, micPerm]) => {
+                    if ((camPerm && camPerm.state === 'granted') || (micPerm && micPerm.state === 'granted')) {
+                        testCameraDevices();
+                    }
+                });
+            }
+        } catch (e) {}
     }
 
     async function testCameraDevices() {
+        const promptState = document.getElementById('devicePromptState');
+        const activeState = document.getElementById('deviceActiveState');
+        const errorState = document.getElementById('deviceErrorState');
+        const badge = document.getElementById('prepStatusBadge');
+        const startBtn = document.getElementById('btnStartExam');
+        const vid = document.getElementById('prepVideoPreview');
+        const vidBox = document.getElementById('prepVideoBox');
+
         try {
-            activeMediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            const vid = document.getElementById('prepVideoPreview');
-            const badge = document.getElementById('prepStatusBadge');
-            if (vid) {
-                vid.srcObject = activeMediaStream;
-                vid.classList.remove('hidden');
+            let stream = null;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                    audio: true
+                });
+            } catch (mediaErr) {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             }
+            activeMediaStream = stream;
+
+            if (stream.getVideoTracks().length > 0 && vid) {
+                vid.srcObject = stream;
+                if (vidBox) vidBox.classList.remove('hidden');
+            } else if (vidBox) {
+                vidBox.classList.add('hidden');
+                const camBadge = document.getElementById('camStatusBadge');
+                if (camBadge) {
+                    camBadge.className = 'inline-flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-200';
+                    camBadge.innerHTML = '<span data-no-i18n>📹</span><span>Kamera: Nofaol (Faqat Audio)</span>';
+                }
+            }
+
+            if (promptState) promptState.classList.add('hidden');
+            if (errorState) errorState.classList.add('hidden');
+            if (activeState) activeState.classList.remove('hidden');
+
             if (badge) {
-                badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
-                badge.innerText = 'Tayyor ✓';
-                applyTranslations();
+                badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+                badge.innerText = '✓ Qurilmalar Tayyor';
             }
+            if (startBtn) {
+                startBtn.dataset.ready = '1';
+                startBtn.className = 'w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-600 hover:from-emerald-700 hover:to-brand-700 text-white text-xs font-black rounded-2xl shadow-lg shadow-emerald-500/25 transition duration-150 cursor-pointer animate-pulse';
+            }
+            if (stream.getAudioTracks().length > 0) {
+                startPrepareAudioMeter(stream);
+            }
+            applyTranslations();
         } catch (err) {
-            showFlash('Kamera topilmadi yoki ruxsat berilmadi — sinov rejimida davom etishingiz mumkin.', 'warning');
+            if (promptState) promptState.classList.add('hidden');
+            if (activeState) activeState.classList.add('hidden');
+            if (errorState) errorState.classList.remove('hidden');
+            if (badge) {
+                badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-red-100 text-red-800 border border-red-300';
+                badge.innerText = 'Ruxsat Berilmadi';
+            }
+            applyTranslations();
         }
+    }
+
+    function startPrepareAudioMeter(stream) {
+        try {
+            prepAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const src = prepAudioCtx.createMediaStreamSource(stream);
+            const analyser = prepAudioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            src.connect(analyser);
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            const barsContainer = document.getElementById('visualizerBars');
+            const label = document.getElementById('audioLevelLabel');
+            if (!barsContainer) return;
+            const bars = barsContainer.children;
+
+            function draw() {
+                if (!document.getElementById('visualizerBars')) return;
+                prepAudioAnimId = requestAnimationFrame(draw);
+                analyser.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < bars.length; i++) {
+                    const val = dataArray[i] || 0;
+                    sum += val;
+                    const hPct = Math.max(10, Math.min(100, (val / 255) * 100));
+                    bars[i].style.height = `${hPct}%`;
+                    bars[i].className = val > 100
+                        ? 'w-2 bg-emerald-400 rounded-t transition-all duration-75'
+                        : 'w-2 bg-emerald-600 rounded-t transition-all duration-75';
+                }
+                const avg = Math.round((sum / (bars.length * 255)) * 100);
+                if (label) {
+                    const tr = window.ExamGuardI18n && window.ExamGuardI18n.t ? window.ExamGuardI18n.t : (s => s);
+                    label.textContent = tr(`Ovoz darajasi: ${avg}%`);
+                }
+            }
+            draw();
+        } catch (e) {}
+    }
+
+    function handleStartExamBtn(examId) {
+        const btn = document.getElementById('btnStartExam');
+        if (btn && btn.dataset.ready === '1') {
+            startExamNow(examId);
+        } else {
+            showFlash('Imtihonni boshlashdan oldin "📹 Kamera va Mikrofonni tekshirish" tugmasini bosing yoki pastdagi "Kamerasiz davom etish" havolasini tanlang.', 'warning');
+        }
+    }
+
+    function proceedWithoutDevices(examId) {
+        startExamNow(examId);
+    }
+
+    function toggleExamFullscreen() {
+        try {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        } catch (e) {}
     }
 
     function startExamNow(examId) {
@@ -1030,11 +1431,13 @@
         currentQIdx = 0;
         document.title = `${exam.title} — Imtihon Topshirish`;
 
+        const hasLiveVideo = Boolean(activeMediaStream && activeMediaStream.getVideoTracks && activeMediaStream.getVideoTracks().length > 0);
+
         document.getElementById('appRoot').innerHTML = `
         <div class="max-w-5xl mx-auto space-y-6 no-select" id="examContainer">
             <div class="sticky top-20 z-30 bg-white/95 backdrop-blur-md p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap justify-between items-center gap-3">
                 <div class="flex items-center space-x-3 flex-shrink-0">
-                    <div class="relative w-20 h-14 rounded-xl overflow-hidden border border-slate-300 shadow bg-slate-900 flex items-center justify-center flex-shrink-0">
+                    <div id="liveCameraMiniBox" class="${hasLiveVideo ? '' : 'hidden'} relative w-20 h-14 rounded-xl overflow-hidden border border-slate-300 shadow bg-slate-900 flex items-center justify-center flex-shrink-0">
                         <video id="liveProctorVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
                         <div class="absolute top-1 left-1 flex items-center space-x-1 bg-black/80 px-1.5 py-0.5 rounded text-[8px] text-white font-bold" data-no-i18n>
                             <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span><span>REC</span>
@@ -1062,6 +1465,12 @@
                         <span class="text-slate-500">Ogohlantirish:</span>
                         <span id="warningBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 font-mono text-xs" data-no-i18n>${sub.warning_count}/${maxWarnings}</span>
                     </div>
+                    <button type="button" onclick="toggleExamFullscreen()"
+                            class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200/80 transition whitespace-nowrap flex-shrink-0 cursor-pointer"
+                            title="To‘liq ekran rejimini yoqish">
+                        <span data-no-i18n>🖥️</span>
+                        <span>To‘liq ekran</span>
+                    </button>
                     <div class="flex items-center space-x-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-xl shadow-inner" data-no-i18n>
                         <span class="text-xs text-slate-400">⏱️</span>
                         <span id="countdownTimer" class="font-mono font-extrabold text-xs sm:text-sm text-amber-400 tracking-wider">00:45:00</span>
@@ -2142,6 +2551,9 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         renderApp();
+        syncFromCloudDB().then(() => {
+            renderApp();
+        });
     });
     </script>
 </body>

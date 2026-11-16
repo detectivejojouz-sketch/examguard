@@ -2755,6 +2755,11 @@
             kaa: "Proktor tárepinen janlı baqlaw waqtında shetletildi",
             ru: "Отстранён проктором во время живого мониторинга",
             en: "Disqualified by proctor during live monitoring"
+        },
+        "Imtihonni boshlashdan oldin \"📹 Kamera va Mikrofonni tekshirish\" tugmasini bosing yoki pastdagi \"Kamerasiz davom etish\" havolasini tanlang.": {
+            kaa: "Imtixandı baslawdan aldın \"📹 Kamera hám Mikrofondı tekseriw\" túymesin basıń yamasa tómendegi \"Kamerasız dawam etiw\" siltemesin tańlań.",
+            ru: "Перед началом экзамена нажмите «📹 Проверить камеру и микрофон» или выберите «Продолжить без камеры» ниже.",
+            en: "Before starting the exam, click \"📹 Check Camera & Microphone\" or select \"Continue without camera\" below."
         }
     };
 
@@ -3250,12 +3255,15 @@
         localStorage.setItem(STORAGE_LANG_KEY, lang);
         document.documentElement.setAttribute('lang', lang);
 
+        const selectEl = document.getElementById('langSwitcher');
+        if (selectEl) selectEl.value = lang;
+        if (typeof updateCustomLangSwitcherUI === 'function') {
+            updateCustomLangSwitcherUI(lang);
+        }
+
         if (window.STATIC_NETLIFY_MODE) {
-            if (shouldReload !== false) {
-                window.location.reload();
-            } else {
-                translateDOM(document.body, lang);
-            }
+            applyTheme(getSavedTheme());
+            translateDOM(document.body, lang);
             return;
         }
 
@@ -3269,6 +3277,135 @@
         }).catch(function () {}).finally(function () {
             if (shouldReload !== false) {
                 window.location.reload();
+            }
+        });
+    }
+
+    const LANG_OPTIONS = [
+        {
+            code: 'uz',
+            short: 'UZ',
+            label: 'O‘zbekcha',
+            sub: 'O‘zbek tili',
+            flagSvg: '<svg class="w-4 h-3 rounded-[2px] shadow-sm flex-shrink-0" viewBox="0 0 24 16"><rect width="24" height="5" fill="#0099B5"/><rect y="5" width="24" height="0.6" fill="#CE1126"/><rect y="5.6" width="24" height="4.8" fill="#FFFFFF"/><rect y="10.4" width="24" height="0.6" fill="#CE1126"/><rect y="11" width="24" height="5" fill="#1EB53A"/></svg>'
+        },
+        {
+            code: 'kaa',
+            short: 'QAA',
+            label: 'Qaraqalpaqsha',
+            sub: 'Qaraqalpaq tili',
+            flagSvg: '<svg class="w-4 h-3 rounded-[2px] shadow-sm flex-shrink-0" viewBox="0 0 24 16"><rect width="24" height="5" fill="#0099B5"/><rect y="5" width="24" height="0.5" fill="#CE1126"/><rect y="5.5" width="24" height="5" fill="#FCD116"/><rect y="10.5" width="24" height="0.5" fill="#CE1126"/><rect y="11" width="24" height="5" fill="#1EB53A"/></svg>'
+        },
+        {
+            code: 'ru',
+            short: 'RU',
+            label: 'Русский',
+            sub: 'Русский язык',
+            flagSvg: '<svg class="w-4 h-3 rounded-[2px] shadow-sm flex-shrink-0" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#FFFFFF"/><rect y="5.33" width="24" height="5.33" fill="#0039A6"/><rect y="10.66" width="24" height="5.34" fill="#D52B1E"/></svg>'
+        },
+        {
+            code: 'en',
+            short: 'EN',
+            label: 'English',
+            sub: 'English (UK/US)',
+            flagSvg: '<svg class="w-4 h-3 rounded-[2px] shadow-sm flex-shrink-0" viewBox="0 0 24 16"><rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFFFFF" stroke-width="2.6"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.2"/><path d="M12,0 V16 M0,8 H24" stroke="#FFFFFF" stroke-width="4.2"/><path d="M12,0 V16 M0,8 H24" stroke="#C8102E" stroke-width="2.4"/></svg>'
+        }
+    ];
+
+    function updateCustomLangSwitcherUI(activeLang) {
+        const current = LANG_OPTIONS.find(l => l.code === activeLang) || LANG_OPTIONS[0];
+        const btnFlag = document.getElementById('customLangBtnFlag');
+        const btnShort = document.getElementById('customLangBtnShort');
+        const btnLabel = document.getElementById('customLangBtnLabel');
+        if (btnFlag) btnFlag.innerHTML = current.flagSvg;
+        if (btnShort) btnShort.textContent = current.short;
+        if (btnLabel) btnLabel.textContent = current.label;
+
+        document.querySelectorAll('[data-lang-option]').forEach(el => {
+            const code = el.getAttribute('data-lang-option');
+            const isAct = code === activeLang;
+            el.className = isAct
+                ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 text-white border border-indigo-500/40 transition cursor-pointer'
+                : 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/90 border border-transparent transition cursor-pointer';
+            const check = el.querySelector('.lang-check-icon');
+            if (check) check.style.opacity = isAct ? '1' : '0';
+        });
+    }
+
+    function mountCustomLangSwitcher(selectEl, initialLang) {
+        if (!selectEl || document.getElementById('customLangSwitcherWrap')) return;
+        const parent = selectEl.parentElement;
+        if (!parent) return;
+        parent.setAttribute('data-no-i18n', '');
+
+        // Hide native OS select while keeping it in DOM for programmatic access
+        selectEl.className = 'sr-only';
+
+        const wrap = document.createElement('div');
+        wrap.id = 'customLangSwitcherWrap';
+        wrap.className = 'relative inline-block text-left';
+        wrap.setAttribute('data-no-i18n', '');
+
+        const current = LANG_OPTIONS.find(l => l.code === initialLang) || LANG_OPTIONS[0];
+        const itemsHtml = LANG_OPTIONS.map(item => `
+            <button type="button" data-lang-option="${item.code}"
+                    class="${item.code === initialLang ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 text-white border border-indigo-500/40 transition cursor-pointer' : 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/90 border border-transparent transition cursor-pointer'}">
+                <div class="flex items-center space-x-2.5">
+                    ${item.flagSvg}
+                    <div class="text-left leading-tight">
+                        <div class="text-xs font-bold">${item.label}</div>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${item.short}</span>
+                    <span class="lang-check-icon text-emerald-400 font-extrabold text-xs" style="opacity:${item.code === initialLang ? '1' : '0'}">✓</span>
+                </div>
+            </button>
+        `).join('');
+
+        wrap.innerHTML = `
+            <button type="button" id="customLangTriggerBtn"
+                    class="inline-flex items-center space-x-2 text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-slate-700/80 hover:border-indigo-500/50 shadow-sm transition duration-150 cursor-pointer">
+                <span id="customLangBtnFlag" class="flex items-center">${current.flagSvg}</span>
+                <span id="customLangBtnShort" class="font-mono text-[11px] text-indigo-300 font-extrabold">${current.short}</span>
+                <span id="customLangBtnLabel" class="hidden sm:inline text-slate-200">${current.label}</span>
+                <svg id="customLangChevron" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+            <div id="customLangDropdownMenu"
+                 class="hidden absolute right-0 mt-2 w-52 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 shadow-2xl p-1.5 space-y-1 z-50">
+                ${itemsHtml}
+            </div>
+        `;
+
+        parent.appendChild(wrap);
+
+        const trigger = wrap.querySelector('#customLangTriggerBtn');
+        const menu = wrap.querySelector('#customLangDropdownMenu');
+        const chevron = wrap.querySelector('#customLangChevron');
+
+        trigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const isHidden = menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !isHidden);
+            if (chevron) chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+
+        wrap.querySelectorAll('[data-lang-option]').forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const chosen = btn.getAttribute('data-lang-option');
+                menu.classList.add('hidden');
+                if (chevron) chevron.style.transform = 'rotate(0deg)';
+                setLanguage(chosen, true);
+            });
+        });
+
+        document.addEventListener('click', function () {
+            if (!menu.classList.contains('hidden')) {
+                menu.classList.add('hidden');
+                if (chevron) chevron.style.transform = 'rotate(0deg)';
             }
         });
     }
@@ -3296,6 +3433,7 @@
             selectEl.addEventListener('change', function (e) {
                 setLanguage(e.target.value, true);
             });
+            mountCustomLangSwitcher(selectEl, lang);
         }
 
         const themeBtn = document.getElementById('themeToggleBtn');

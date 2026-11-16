@@ -2,9 +2,4 @@
 
 [build]
   base = "netlify_deploy"
-  publish = "."
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+  publish = "public"
