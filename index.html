@@ -233,17 +233,35 @@
     }
 
     const REQUIRED_PROFILES = [
-        { id: 1, username: 'ksardor', full_name: 'Komilov Sardor', password: 'Komilov_2005', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 1, username: 'ksardor', full_name: 'Komilov Sardor', password: 'Komilov_2005', role: 'student', assigned_subject: 'Dasturiy vositalar xavfsizligi, Operatsion tizimlar bilimlari', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 2, username: 'abror_fan', full_name: 'Abror Bahodirov', password: 'Abror_fan1', role: 'teacher', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 3, username: 'abror_admin', full_name: 'Abror Admin', password: 'Abror_admin1', role: 'admin', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 4, username: 'abror_kuz', full_name: 'Abror Kuzatuvchi', password: 'Abror_kuz1', role: 'proctor', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 5, username: 'admin', full_name: 'Tizim Administratori', password: 'Admin2026!', role: 'admin', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 6, username: 'oqituvchi', full_name: 'Prof. Alisher Vohidov', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 7, username: 'proktor', full_name: 'Sardor Rahimov (Proktor)', password: 'Proktor2026!', role: 'proctor', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
-        { id: 8, username: 'talaba1', full_name: 'Jasur Karimov (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
-        { id: 9, username: 'talaba2', full_name: 'Malika Rustamova (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 8, username: 'talaba1', full_name: 'Jasur Karimov (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 9, username: 'talaba2', full_name: 'Malika Rustamova (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: 'Operatsion tizimlar bilimlari', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
         { id: 10, username: 'abror_oq', full_name: 'Abror O‘qituvchi', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Operatsion tizimlar bilimlari', failed_attempts: 0, blocked_until: null, blocked_until_ms: null }
     ];
+
+    function parseSubjectList(subjStr) {
+        if (!subjStr || !String(subjStr).trim()) return [];
+        return String(subjStr)
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean);
+    }
+
+    function canStudentAccessExam(user, exam) {
+        if (!user || !exam) return false;
+        if (user.role !== 'student') return true;
+        const assignedList = parseSubjectList(user.assigned_subject).map(s => s.toLowerCase());
+        if (assignedList.length === 0) return false;
+        if (assignedList.includes('*') || assignedList.includes('barcha fanlar')) return true;
+        const examSubj = String(exam.subject || '').trim().toLowerCase();
+        return assignedList.includes(examSubj);
+    }
 
     function defaultDatabase() {
         const db = {
@@ -254,6 +272,7 @@
                 { key: 'session_timeout_minutes', value: '15', description: 'Faoliyatsizlik bo‘yicha sessiya taym-auti (daqiqa)' }
             ],
             users: JSON.parse(JSON.stringify(REQUIRED_PROFILES)),
+            deleted_user_ids: [],
             exams: [
                 {
                     id: 1,
@@ -426,17 +445,57 @@
             if (item && item[keyField] !== undefined) map.set(String(item[keyField]).toLowerCase(), item);
         });
         incomingArr.forEach(item => {
-            if (item && item[keyField] !== undefined) map.set(String(item[keyField]).toLowerCase(), item);
+            if (item && item[keyField] !== undefined) {
+                const k = String(item[keyField]).toLowerCase();
+                const prev = map.get(k);
+                if (!prev || (item.updated_at_ms || 0) >= (prev.updated_at_ms || 0)) {
+                    map.set(k, item);
+                }
+            }
+        });
+        return Array.from(map.values());
+    }
+
+    function mergeUsersWithDeletions(localUsers = [], remoteUsers = [], deletedIds = []) {
+        const deletedSet = new Set((deletedIds || []).map(x => Number(x)));
+        const map = new Map();
+        localUsers.forEach(u => {
+            if (!u || u.id === undefined) return;
+            if (u.role !== 'admin' && deletedSet.has(Number(u.id))) return;
+            map.set(String(u.id), u);
+        });
+        remoteUsers.forEach(u => {
+            if (!u || u.id === undefined) return;
+            if (u.role !== 'admin' && deletedSet.has(Number(u.id))) return;
+            const k = String(u.id);
+            const prev = map.get(k);
+            if (!prev || (u.updated_at_ms || 0) >= (prev.updated_at_ms || 0)) {
+                map.set(k, u);
+            }
         });
         return Array.from(map.values());
     }
 
     function ensureRequiredProfiles(db) {
         if (!db || !Array.isArray(db.users)) return db;
+        db.deleted_user_ids = Array.isArray(db.deleted_user_ids)
+            ? Array.from(new Set(db.deleted_user_ids.map(Number).filter(n => !isNaN(n))))
+            : [];
+        const deletedSet = new Set(db.deleted_user_ids);
+        db.users = db.users.filter(u => u && (u.role === 'admin' || !deletedSet.has(Number(u.id))));
+
         REQUIRED_PROFILES.forEach(reqUser => {
-            if (!db.users.some(u => u.username.toLowerCase() === reqUser.username.toLowerCase())) {
+            if (reqUser.role !== 'admin' && deletedSet.has(Number(reqUser.id))) {
+                return;
+            }
+            const existing = db.users.find(
+                u => Number(u.id) === Number(reqUser.id) || (u.username && u.username.toLowerCase() === reqUser.username.toLowerCase())
+            );
+            if (!existing) {
                 const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
-                db.users.push(Object.assign({}, reqUser, { id: maxId + 1 }));
+                db.users.push(Object.assign({}, reqUser, { id: reqUser.id || (maxId + 1) }));
+            } else if (reqUser.role === 'student' && !existing.assigned_subject && !existing.updated_at_ms && reqUser.assigned_subject) {
+                existing.assigned_subject = reqUser.assigned_subject;
             }
         });
         return db;
@@ -490,9 +549,14 @@
             const data = await res.json();
             if (data && data.ok && data.db && Array.isArray(data.db.users)) {
                 const remote = data.db;
+                const mergedDeletedUserIds = Array.from(new Set([
+                    ...(Array.isArray(local.deleted_user_ids) ? local.deleted_user_ids : []),
+                    ...(Array.isArray(remote.deleted_user_ids) ? remote.deleted_user_ids : [])
+                ].map(Number).filter(n => !isNaN(n))));
                 const merged = {
                     settings: mergeByKey(local.settings || [], remote.settings || [], 'key'),
-                    users: mergeByKey(local.users || [], remote.users || [], 'username'),
+                    users: mergeUsersWithDeletions(local.users || [], remote.users || [], mergedDeletedUserIds),
+                    deleted_user_ids: mergedDeletedUserIds,
                     exams: mergeByKey(local.exams || [], remote.exams || [], 'id'),
                     questions: mergeByKey(local.questions || [], remote.questions || [], 'id'),
                     student_exams: mergeByKey(local.student_exams || [], remote.student_exams || [], 'id'),
@@ -866,7 +930,8 @@
     // =========================================================================
     function renderStudentDashboard(user, db) {
         document.title = 'Talaba Paneli — ExamGuard';
-        const activeExams = db.exams.filter(e => e.status === 'active');
+        const studentSubjects = parseSubjectList(user.assigned_subject);
+        const activeExams = db.exams.filter(e => e.status === 'active' && canStudentAccessExam(user, e));
         const examRowsHtml = activeExams.map(exam => {
             const sched = evaluateSchedule(exam);
             const qCount = db.questions.filter(q => q.exam_id === exam.id).length;
@@ -927,12 +992,24 @@
             </div>`;
         }).join('');
 
+        const subjectBadgesHtml = studentSubjects.length
+            ? studentSubjects.map(subj => `<span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80"><span>📚 Fan:</span> <span data-no-i18n>${esc(subj)}</span></span>`).join('')
+            : `<span class="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-0.5 rounded-full border border-amber-200/80">⚠️ Fan biriktirilmagan</span>`;
+
+        const emptyExamsHtml = `
+            <div class="p-8 sm:p-10 text-center space-y-2">
+                <div class="text-3xl" data-no-i18n>📚</div>
+                <div class="text-sm font-bold text-slate-800">Sizga biriktirilgan fanlar bo‘yicha hozircha faol imtihonlar mavjud emas</div>
+                <p class="text-xs text-slate-500 max-w-md mx-auto">Agar sizga yangi fan biriktirilishi kerak bo‘lsa, tizim administratoriga murojaat qiling.</p>
+            </div>`;
+
         document.getElementById('appRoot').innerHTML = `
         <div class="space-y-6 max-w-5xl mx-auto">
             <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <div class="flex items-center space-x-2 mb-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
                         <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">Talaba portali</span>
+                        ${subjectBadgesHtml}
                     </div>
                     <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Xush kelibsiz, ${esc(user.full_name)}!</h1>
                     <p class="text-xs sm:text-sm text-slate-500 mt-1">Sizga biriktirilgan onlayn nazorat imtihonlari ro‘yxati</p>
@@ -951,7 +1028,7 @@
                     </div>
                     <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200 shadow-sm">Jami: ${activeExams.length} ta</span>
                 </div>
-                <div class="divide-y divide-slate-100">${examRowsHtml}</div>
+                <div class="divide-y divide-slate-100">${examRowsHtml || emptyExamsHtml}</div>
             </div>
         </div>`;
     }
@@ -969,6 +1046,11 @@
     let prepAudioAnimId = null;
     let examCountdownInterval = null;
     let lastAntiCheatTs = 0;
+    let lastFocusLossTs = 0;
+    let lastAntiCheatByType = {};
+    let activeExamKeydownHandler = null;
+    let activeExamKeyupHandler = null;
+    let initialDevToolsOpen = false;
 
     function startExamMediaRecorder(stream, sessionId) {
         if (!stream || typeof MediaRecorder === 'undefined') return;
@@ -1126,12 +1208,29 @@
         document.oncopy = null;
         document.oncut = null;
         document.onpaste = null;
+        document.ondragstart = null;
+        document.ondrop = null;
+        document.onfullscreenchange = null;
+        if (activeExamKeydownHandler) {
+            window.removeEventListener('keydown', activeExamKeydownHandler, true);
+            activeExamKeydownHandler = null;
+        }
+        if (activeExamKeyupHandler) {
+            window.removeEventListener('keyup', activeExamKeyupHandler, true);
+            activeExamKeyupHandler = null;
+        }
     }
 
     function openPrepareExam(examId) {
         const db = loadDB();
+        const sess = loadSession();
+        const user = db.users.find(u => u.id === sess.userId);
         const exam = db.exams.find(e => e.id === examId);
         if (!exam) return;
+        if (user && !canStudentAccessExam(user, exam)) {
+            showFlash('Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!', 'error');
+            return;
+        }
         const sched = evaluateSchedule(exam);
         if (sched.schedule_status === 'upcoming') {
             showFlash(`Ushbu imtihon hali boshlanmagan! Boshlanish vaqti: ${sched.scheduled_start_display}`, 'warning');
@@ -1141,7 +1240,6 @@
             showFlash('Ushbu imtihonning topshirish muddati yakunlangan!', 'error');
             return;
         }
-        const sess = loadSession();
         sess.view = 'student_prepare';
         sess.activeExamId = examId;
         saveSession(sess);
@@ -1568,6 +1666,10 @@
         const user = db.users.find(u => u.id === sess.userId);
         const exam = db.exams.find(e => e.id === examId);
         if (!user || !exam) return;
+        if (!canStudentAccessExam(user, exam)) {
+            showFlash('Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!', 'error');
+            return;
+        }
 
         let sub = db.student_exams.find(se => se.exam_id === examId && se.student_id === user.id);
         if (!sub) {
@@ -1715,6 +1817,26 @@
                     <p class="text-[11px] text-slate-500 mt-1">Iltimos, sahifani yopmang — ma'lumotlar shifrlangan holda yuborilmoqda.</p>
                 </div>
             </div>
+        </div>
+
+        <!-- Immediate Anti-Cheating Warning Modal Popup -->
+        <div id="examWarningModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-2 border-amber-400 text-center space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-300 text-amber-600 flex items-center justify-center text-3xl mx-auto animate-bounce" data-no-i18n>
+                    ⚠️
+                </div>
+                <div>
+                    <span id="examWarningCountLabel" class="inline-block px-3 py-1 rounded-full bg-red-100 text-red-700 border border-red-200 text-xs font-black uppercase tracking-wider" data-no-i18n>
+                        Ogohlantirish: 1 / ${maxWarnings}
+                    </span>
+                    <h3 class="text-lg font-extrabold text-slate-900 mt-2">Qoidabuzarlik Qayd Etildi!</h3>
+                    <p id="examWarningReasonText" class="text-xs sm:text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded-2xl p-3.5 mt-3"></p>
+                    <p id="examWarningRemainingText" class="text-[11px] text-slate-500 mt-2.5 font-medium"></p>
+                </div>
+                <button type="button" onclick="dismissExamWarningModal()" class="w-full py-3 bg-slate-900 hover:bg-black text-white text-xs font-extrabold rounded-xl shadow-md transition cursor-pointer">
+                    Tushundim, qoidalarga rioya qilaman
+                </button>
+            </div>
         </div>`;
 
         if (activeMediaStream) {
@@ -1754,26 +1876,108 @@
 
         renderCurrentExamQuestion(exam.id, 0);
 
-        // Attach real browser anti-cheating sensors (tab switch, window blur, copy/paste, context menu)
+        // Clean any old listeners first
+        if (activeExamKeydownHandler) window.removeEventListener('keydown', activeExamKeydownHandler, true);
+        if (activeExamKeyupHandler) window.removeEventListener('keyup', activeExamKeyupHandler, true);
+        lastFocusLossTs = 0;
+        lastAntiCheatByType = {};
+        initialDevToolsOpen = (window.outerWidth - window.innerWidth > 160) || (window.outerHeight - window.innerHeight > 160);
+
+        // Attach real browser anti-cheating sensors (F12/DevTools, shortcuts, tab switch, window blur, copy/paste, context menu, fullscreen)
+        activeExamKeydownHandler = (e) => {
+            const keyUpper = String(e.key || '').toUpperCase();
+            const code = String(e.code || '');
+            const keyCode = e.keyCode || e.which || 0;
+            const ctrlOrMeta = Boolean(e.ctrlKey || e.metaKey);
+
+            // 1. F12 or DevTools shortcuts (Ctrl+Shift+I / J / C / K, Ctrl+U)
+            if (e.key === 'F12' || code === 'F12' || keyCode === 123) {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'devtools_shortcut', 'Dasturchilar paneli (F12 / DevTools) tugmasi bosildi va bloklandi');
+                return false;
+            }
+            if (ctrlOrMeta && e.shiftKey && ['I', 'J', 'C', 'K'].includes(keyUpper)) {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'devtools_shortcut', `Dasturchilar paneli (Ctrl+Shift+${keyUpper}) kombinatsiyasi bosildi va bloklandi`);
+                return false;
+            }
+            if (ctrlOrMeta && keyUpper === 'U') {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'devtools_shortcut', 'Sahifa kodini ko‘rish (Ctrl+U) tugmasi bosildi va bloklandi');
+                return false;
+            }
+
+            // 2. PrintScreen / Screenshot shortcuts
+            if (e.key === 'PrintScreen' || code === 'PrintScreen' || keyCode === 44 || (e.metaKey && e.shiftKey && ['S', '3', '4', '5'].includes(keyUpper))) {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Skrinshot)');
+                return false;
+            }
+
+            // 3. Forbidden browser shortcuts (Ctrl+P Print, Ctrl+S Save, Ctrl+F/G Find)
+            if (ctrlOrMeta && ['P', 'S', 'G', 'F'].includes(keyUpper)) {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'forbidden_shortcut', `Taqiqlangan tugmalar kombinatsiyasi (Ctrl+${keyUpper}) bloklandi`);
+                return false;
+            }
+
+            // 4. Keyboard Copy / Paste / Cut / Select-All
+            if (ctrlOrMeta && ['C', 'V', 'X', 'A'].includes(keyUpper)) {
+                e.preventDefault();
+                e.stopPropagation();
+                recordAntiCheatEvent(exam.id, 'clipboard_or_context', `Klaviaturadan nusxalash/joylashtirish (Ctrl+${keyUpper}) bloklandi`);
+                return false;
+            }
+        };
+
+        activeExamKeyupHandler = (e) => {
+            const code = String(e.code || '');
+            const keyCode = e.keyCode || e.which || 0;
+            if (e.key === 'PrintScreen' || code === 'PrintScreen' || keyCode === 44) {
+                e.preventDefault();
+                recordAntiCheatEvent(exam.id, 'screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Skrinshot)');
+            }
+        };
+
+        window.addEventListener('keydown', activeExamKeydownHandler, true);
+        window.addEventListener('keyup', activeExamKeyupHandler, true);
+
         document.onvisibilitychange = () => {
             if (document.hidden) {
                 recordAntiCheatEvent(exam.id, 'window_hidden', 'Imtihon sahifasidan boshqa vkladkaga o‘tildi (Anti-Cheating)');
             }
         };
         window.onblur = () => {
-            recordAntiCheatEvent(exam.id, 'window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi');
+            recordAntiCheatEvent(exam.id, 'window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi (Alt+Tab / Oyna almashinuvi)');
         };
         document.oncontextmenu = (ev) => {
             ev.preventDefault();
-            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Nusxalash / qo‘yish (Copy/Paste) yoki sichqoncha o‘ng tugmasi bloklandi');
+            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Sichqoncha o‘ng tugmasi (Kontekst menyu) bosildi va bloklandi');
         };
         const blockClip = (ev) => {
             ev.preventDefault();
-            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Nusxalash / qo‘yish (Copy/Paste) yoki sichqoncha o‘ng tugmasi bloklandi');
+            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Nusxalash / qo‘yish (Copy/Paste) harakati bloklandi');
         };
         document.oncopy = blockClip;
         document.oncut = blockClip;
         document.onpaste = blockClip;
+        document.ondragstart = (ev) => {
+            ev.preventDefault();
+        };
+        document.ondrop = (ev) => {
+            ev.preventDefault();
+            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Matnni sudrab tashlash (Drag & Drop) bloklandi');
+        };
+        document.onfullscreenchange = () => {
+            if (!document.fullscreenElement) {
+                recordAntiCheatEvent(exam.id, 'fullscreen_exit', 'Talaba to‘liq ekran (Fullscreen) rejimidan chiqdi');
+            }
+        };
 
         const expMs = sub.expires_at_ms || (Date.now() + exam.duration_minutes * 60000);
         if (examCountdownInterval) clearInterval(examCountdownInterval);
@@ -1785,6 +1989,16 @@
             const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
             const s = String(rem % 60).padStart(2, '0');
             el.textContent = `${h}:${m}:${s}`;
+
+            // Detect DevTools panel opened via browser menu
+            const devToolsNow = (window.outerWidth - window.innerWidth > 160) || (window.outerHeight - window.innerHeight > 160);
+            if (devToolsNow && !initialDevToolsOpen) {
+                initialDevToolsOpen = true;
+                recordAntiCheatEvent(exam.id, 'devtools_open', 'Brauzer menyusi orqali Dasturchilar paneli (DevTools) ochildi');
+            } else if (!devToolsNow) {
+                initialDevToolsOpen = false;
+            }
+
             if (rem <= 0) finishStudentExam(exam.id, true);
         };
         tick();
@@ -1866,10 +2080,43 @@
         applyTranslations();
     }
 
+    function playWarningBeep() {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            const ctx = new Ctx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(580, ctx.currentTime);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.22);
+            setTimeout(() => { try { ctx.close(); } catch (e) {} }, 350);
+        } catch (e) {}
+    }
+
+    function dismissExamWarningModal() {
+        const m = document.getElementById('examWarningModal');
+        if (m) m.classList.add('hidden');
+    }
+
     async function recordAntiCheatEvent(examId, eventType, detailsText) {
         if (isSubmittingExam) return;
         const now = Date.now();
-        if (now - lastAntiCheatTs < 2500) return; // debounce rapid blur + visibilitychange pair
+
+        // Deduplicate simultaneous visibilitychange + window.blur from a single Alt+Tab / tab switch
+        if (eventType === 'window_hidden' || eventType === 'window_blur') {
+            if (now - lastFocusLossTs < 1400) return;
+            lastFocusLossTs = now;
+        } else {
+            // Per-event-type short key-repeat debounce so distinct actions (e.g. F12, Copy, Right-Click) are never swallowed
+            const prevTs = lastAntiCheatByType[eventType] || 0;
+            if (now - prevTs < 550) return;
+            lastAntiCheatByType[eventType] = now;
+        }
         lastAntiCheatTs = now;
 
         const db = loadDB();
@@ -1882,8 +2129,9 @@
         const maxWarnings = parseInt((db.settings.find(s => s.key === 'max_cheating_warnings') || {}).value || '3', 10);
         sub.warning_count += 1;
         sub.trust_score = Math.max(0, sub.trust_score - 15);
+        sub.updated_at_ms = now;
         db.cheating_logs.push({
-            id: db.cheating_logs.length + 1,
+            id: Date.now() + Math.floor(Math.random() * 1000),
             student_exam_id: sub.id,
             student_id: user.id,
             student_name: user.full_name,
@@ -1892,15 +2140,18 @@
             timestamp: nowStr()
         });
 
+        playWarningBeep();
+
         if (sub.warning_count >= maxWarnings) {
             isSubmittingExam = true;
+            dismissExamWarningModal();
             const ov = document.getElementById('savingOverlay');
             if (ov) ov.classList.remove('hidden');
             sub.status = 'disqualified';
             sub.score = 0.0;
             sub.trust_score = 0.0;
-            sub.disqualification_reason = '3 ta ogohlantirish olgani uchun imtihondan avtomatik chetlashtirildi';
-            appendAudit(db, 'EXAM_AUTO_DISQUALIFIED', 'Talaba 3 ta ogohlantirish tufayli chetlashtirildi', user.username, user.id, '127.0.0.1');
+            sub.disqualification_reason = `3 ta ogohlantirish olgani uchun imtihondan avtomatik chetlashtirildi (So‘nggi qoidabuzarlik: ${detailsText})`;
+            appendAudit(db, 'EXAM_AUTO_DISQUALIFIED', `Talaba 3 ta ogohlantirish tufayli chetlashtirildi (${detailsText})`, user.username, user.id, '127.0.0.1');
             await stopAndUploadExamRecording(sub);
             await saveDB(db, true);
             stopExamIntervalsAndCamera();
@@ -1908,12 +2159,30 @@
             showFlash('Ogohlantirishlar soni chegaradan oshdi (3/3). Siz imtihondan avtomatik chetlatildingiz!', 'error');
             return;
         }
-        saveDB(db);
+        saveDB(db, true);
         const wb = document.getElementById('warningBadge');
         const tb = document.getElementById('trustScoreBadge');
-        if (wb) wb.textContent = `${sub.warning_count}/${maxWarnings}`;
+        if (wb) {
+            wb.textContent = `${sub.warning_count}/${maxWarnings}`;
+            wb.className = 'font-bold px-2 py-0.5 rounded-md text-white bg-red-600 font-mono text-xs animate-pulse';
+        }
         if (tb) tb.textContent = `${sub.trust_score}%`;
-        showFlash(`Qoidabuzarlik qayd etildi! Ogohlantirish: ${sub.warning_count}/${maxWarnings}`, 'warning');
+
+        const warnModal = document.getElementById('examWarningModal');
+        const warnCountLbl = document.getElementById('examWarningCountLabel');
+        const warnReasonEl = document.getElementById('examWarningReasonText');
+        const warnRemEl = document.getElementById('examWarningRemainingText');
+        if (warnModal && warnReasonEl) {
+            if (warnCountLbl) warnCountLbl.textContent = `Ogohlantirish: ${sub.warning_count} / ${maxWarnings}`;
+            warnReasonEl.textContent = detailsText;
+            const remCount = Math.max(0, maxWarnings - sub.warning_count);
+            if (warnRemEl) {
+                warnRemEl.textContent = `Diqqat: Yana ${remCount} ta qoidabuzarlik qayd etilsa, imtihondan avtomatik chetlatilasiz va natijangiz 0 ball deb baholanadi!`;
+            }
+            warnModal.classList.remove('hidden');
+            applyTranslations();
+        }
+        showFlash(`Qoidabuzarlik qayd etildi: ${detailsText} (${sub.warning_count}/${maxWarnings})`, 'warning');
     }
 
     async function finishStudentExam(examId, autoExpired = false) {
@@ -2586,34 +2855,105 @@
     }
 
     // =========================================================================
-    // 5. ADMIN PORTAL (SUBJECT TEACHER ASSIGNMENT, SETTINGS & SHA-256 AUDIT CHAIN)
+    // 5. ADMIN PORTAL (USER EDIT/DELETE, STUDENT/TEACHER SUBJECT ASSIGNMENT, SETTINGS & SHA-256 AUDIT CHAIN)
     // =========================================================================
+    function getAllKnownSubjects(db) {
+        const set = new Set(['Dasturiy vositalar xavfsizligi', 'Operatsion tizimlar bilimlari']);
+        (db.exams || []).forEach(e => {
+            if (e && e.subject && String(e.subject).trim()) set.add(String(e.subject).trim());
+        });
+        (db.users || []).forEach(u => {
+            parseSubjectList(u && u.assigned_subject).forEach(s => set.add(s));
+        });
+        return Array.from(set);
+    }
+
+    function toggleSubjectChip(inputId, roleSelectId, subjName) {
+        const inp = document.getElementById(inputId);
+        const roleEl = document.getElementById(roleSelectId);
+        if (!inp) return;
+        const role = roleEl ? roleEl.value : 'student';
+        if (role === 'teacher') {
+            inp.value = subjName;
+            return;
+        }
+        const current = parseSubjectList(inp.value);
+        const idx = current.findIndex(s => s.toLowerCase() === subjName.toLowerCase());
+        if (idx >= 0) {
+            current.splice(idx, 1);
+        } else {
+            current.push(subjName);
+        }
+        inp.value = current.join(', ');
+    }
+
+    function handleRoleSelectChange(roleValue, groupElId, hintElId) {
+        const grp = document.getElementById(groupElId);
+        const hint = document.getElementById(hintElId);
+        if (!grp) return;
+        const needsSubj = (roleValue === 'student' || roleValue === 'teacher');
+        grp.classList.toggle('hidden', !needsSubj);
+        if (hint) {
+            hint.textContent = roleValue === 'student'
+                ? 'Talabaga bir yoki bir nechta fanni vergul bilan ajratib biriktiring (talaba faqat shu fanlar imtihonlarini ko‘radi).'
+                : 'Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi.';
+        }
+    }
+
     function renderAdminDashboard(user, db) {
         document.title = 'Administrator Paneli — ExamGuard';
+        const knownSubjects = getAllKnownSubjects(db);
+
+        const renderSubjectChips = (inputId, roleSelectId) => knownSubjects.map(s => `
+            <button type="button" onclick="toggleSubjectChip('${inputId}', '${roleSelectId}', '${esc(s).replace(/'/g, "\\'")}')"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/80 transition cursor-pointer" data-no-i18n>
+                + ${esc(s)}
+            </button>`).join('');
+
         const userRows = db.users.map(u => {
             const roleBadge = u.role === 'student' ? 'bg-sky-100 text-sky-800' : u.role === 'teacher' ? 'bg-emerald-100 text-emerald-800' : u.role === 'proctor' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800';
             const roleLabel = u.role === 'student' ? 'Talaba' : u.role === 'teacher' ? 'O‘qituvchi' : u.role === 'proctor' ? 'Proktor' : 'Administrator';
+            const subjList = parseSubjectList(u.assigned_subject);
+            const showSubj = (u.role === 'teacher' || u.role === 'student');
+            const subjHtml = showSubj ? `
+                <div class="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                    ${subjList.length
+                        ? subjList.map(s => `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80"><span data-no-i18n>📚</span>&nbsp;<span data-no-i18n>${esc(s)}</span></span>`).join('')
+                        : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80">📚 Fan biriktirilmagan</span>`
+                    }
+                    <button type="button" onclick="openAdminEditSubjectModal(${u.id})" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer" title="Biriktirilgan fanni o‘zgartirish" data-no-i18n>✏️</button>
+                </div>` : '';
+
+            const actionsHtml = u.role === 'admin'
+                ? `<div class="inline-flex items-center justify-end gap-1.5">
+                    ${u.blocked_until ? `<button onclick="unblockUserByAdmin(${u.id})" class="px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg font-bold text-xs cursor-pointer">Blokdan chiqarish</button>` : ''}
+                    <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-bold" title="Administrator hisoblarini tahrirlash yoki o‘chirish taqiqlangan">
+                        <span data-no-i18n>🛡️</span><span>Himoyalangan</span>
+                    </span>
+                   </div>`
+                : `<div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    ${u.blocked_until ? `<button onclick="unblockUserByAdmin(${u.id})" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs cursor-pointer">Blokdan chiqarish</button>` : ''}
+                    <button type="button" onclick="openAdminEditUserModal(${u.id})" class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-xs transition cursor-pointer">
+                        <span data-no-i18n>✏️</span><span>Tahrirlash</span>
+                    </button>
+                    <button type="button" onclick="openAdminDeleteUserModal(${u.id})" class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-xs transition cursor-pointer">
+                        <span data-no-i18n>🗑️</span><span>O‘chirish</span>
+                    </button>
+                   </div>`;
+
             return `
             <tr class="hover:bg-slate-50/70 transition">
                 <td class="px-5 py-3.5 font-mono font-bold text-slate-900" data-no-i18n>#${u.id} &bull; ${esc(u.username)}</td>
                 <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>${esc(u.full_name)}</td>
                 <td class="px-5 py-3.5 text-center">
                     <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${roleBadge}">${roleLabel}</span>
-                    ${u.role === 'teacher' ? `
-                    <div class="mt-1 flex items-center justify-center space-x-1">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
-                            ${u.assigned_subject ? `<span data-no-i18n>📚</span>&nbsp;<span data-no-i18n>${esc(u.assigned_subject)}</span>` : '📚 Fan biriktirilmagan'}
-                        </span>
-                        <button type="button" onclick="openAdminEditSubjectModal(${u.id})" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer" title="Biriktirilgan fanni o‘zgartirish" data-no-i18n>✏️</button>
-                    </div>` : ''}
+                    ${subjHtml}
                 </td>
                 <td class="px-5 py-3.5 text-center font-mono font-bold" data-no-i18n>${u.failed_attempts || 0}</td>
                 <td class="px-5 py-3.5 text-center font-mono text-[11px]">
                     ${u.blocked_until ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold">Bloklangan (${esc(u.blocked_until)})</span>` : `<span class="text-slate-400">Faol</span>`}
                 </td>
-                <td class="px-5 py-3.5 text-right">
-                    ${u.blocked_until ? `<button onclick="unblockUserByAdmin(${u.id})" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg font-bold text-xs cursor-pointer">Blokdan chiqarish</button>` : ''}
-                </td>
+                <td class="px-5 py-3.5 text-right">${actionsHtml}</td>
             </tr>`;
         }).join('');
 
@@ -2660,7 +3000,7 @@
                 <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                     <div>
                         <h2 class="font-extrabold text-slate-900 text-base">Foydalanuvchilar Ro‘yxati</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Barcha ro‘yxatga olingan hisoblar</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Barcha ro‘yxatga olingan hisoblar (Administratorlardan tashqari barcha foydalanuvchilarni tahrirlash va o‘chirish mumkin)</p>
                     </div>
                     <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200">Jami: ${db.users.length} ta hisob</span>
                 </div>
@@ -2670,7 +3010,7 @@
                             <tr>
                                 <th class="px-5 py-3 text-left">Foydalanuvchi / Login</th>
                                 <th class="px-5 py-3 text-left">To‘liq F.I.Sh.</th>
-                                <th class="px-5 py-3 text-center">Roli</th>
+                                <th class="px-5 py-3 text-center">Roli va Biriktirilgan Fanlar</th>
                                 <th class="px-5 py-3 text-center">Xato urinishlar</th>
                                 <th class="px-5 py-3 text-center">Blok holati</th>
                                 <th class="px-5 py-3 text-right">Amal</th>
@@ -2722,7 +3062,7 @@
             <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-xl font-extrabold text-slate-900">Yangi Foydalanuvchi Qo‘shish</h3>
-                    <button type="button" onclick="document.getElementById('newUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold" data-no-i18n>&times;</button>
+                    <button type="button" onclick="document.getElementById('newUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer" data-no-i18n>&times;</button>
                 </div>
                 <form onsubmit="handleAdminCreateUser(event)" class="space-y-4 text-xs">
                     <div>
@@ -2730,22 +3070,23 @@
                         <input type="text" id="admNewUsername" required placeholder="Masalan: talaba3" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
                     </div>
                     <div>
-                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">To‘liq F.I.Sh.</label>
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">To‘liq F.I.Sh. (Ism va familiya)</label>
                         <input type="text" id="admNewFullName" required placeholder="Masalan: Otabek Hasanov" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
                     </div>
                     <div>
                         <label class="block font-bold mb-1.5 text-slate-700 uppercase">Foydalanuvchi Roli</label>
-                        <select id="admNewRole" onchange="document.getElementById('admTeacherSubjGroup').classList.toggle('hidden', this.value !== 'teacher')" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                        <select id="admNewRole" onchange="handleRoleSelectChange(this.value, 'admTeacherSubjGroup', 'admNewSubjHint')" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
                             <option value="student">Talaba</option>
                             <option value="teacher">O‘qituvchi</option>
                             <option value="proctor">Proktor</option>
                             <option value="admin">Administrator</option>
                         </select>
                     </div>
-                    <div id="admTeacherSubjGroup" class="hidden">
-                        <label class="block font-bold mb-1.5 text-emerald-700 uppercase">📚 Biriktirilgan Fan Nomi</label>
-                        <input type="text" id="admNewSubject" placeholder="Masalan: Matematika, Fizika yoki Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
-                        <p class="text-[11px] text-slate-500 mt-1">Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi</p>
+                    <div id="admTeacherSubjGroup">
+                        <label class="block font-bold mb-1.5 text-emerald-700 uppercase">📚 Biriktirilgan Fan(lar) Nomi</label>
+                        <input type="text" id="admNewSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                        <div class="flex flex-wrap gap-1.5 mt-2">${renderSubjectChips('admNewSubject', 'admNewRole')}</div>
+                        <p id="admNewSubjHint" class="text-[11px] text-slate-500 mt-1.5">Talabaga bir yoki bir nechta fanni vergul bilan ajratib biriktiring (talaba faqat shu fanlar imtihonlarini ko‘radi).</p>
                     </div>
                     <div>
                         <label class="block font-bold mb-1.5 text-slate-700 uppercase">Boshlang‘ich Parol</label>
@@ -2759,16 +3100,80 @@
             </div>
         </div>
 
-        <!-- Admin Edit Teacher Subject Modal -->
+        <!-- Admin Full Edit User Modal (Non-Admin Users) -->
+        <div id="editUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-extrabold text-slate-900">Foydalanuvchini Tahrirlash</h3>
+                    <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer" data-no-i18n>&times;</button>
+                </div>
+                <form onsubmit="handleAdminEditUserSubmit(event)" class="space-y-4 text-xs">
+                    <input type="hidden" id="admEditUserId">
+                    <div>
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">To‘liq F.I.Sh. (Ism va familiya)</label>
+                        <input type="text" id="admEditFullName" required placeholder="Ism va familiya" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">Login (Username)</label>
+                        <input type="text" id="admEditUsername" required placeholder="Login" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">Foydalanuvchi Roli</label>
+                        <select id="admEditRole" onchange="handleRoleSelectChange(this.value, 'admEditUserSubjGroup', 'admEditUserSubjHint')" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                            <option value="student">Talaba</option>
+                            <option value="teacher">O‘qituvchi</option>
+                            <option value="proctor">Proktor</option>
+                        </select>
+                    </div>
+                    <div id="admEditUserSubjGroup">
+                        <label class="block font-bold mb-1.5 text-emerald-700 uppercase">📚 Biriktirilgan Fan(lar) Nomi</label>
+                        <input type="text" id="admEditUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                        <div class="flex flex-wrap gap-1.5 mt-2">${renderSubjectChips('admEditUserSubject', 'admEditRole')}</div>
+                        <p id="admEditUserSubjHint" class="text-[11px] text-slate-500 mt-1.5">Bir nechta fan biriktirish uchun vergul (,) bilan ajrating yoki yuqoridagi fan tugmalarini bosing.</p>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">Yangi Parol (ixtiyoriy)</label>
+                        <input type="password" id="admEditPassword" placeholder="O‘zgartirmaslik uchun bo‘sh qoldiring" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
+                    </div>
+                    <div class="flex justify-end space-x-2 pt-3 border-t">
+                        <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold cursor-pointer">Bekor qilish</button>
+                        <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md cursor-pointer">O‘zgarishlarni saqlash</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Admin Delete User Confirmation Modal (Non-Admin Users) -->
+        <div id="deleteUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-200 text-center space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-2xl mx-auto" data-no-i18n>
+                    🗑️
+                </div>
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Foydalanuvchini O‘chirishni Tasdiqlang</h3>
+                    <p class="text-xs text-slate-500 mt-1">Haqiqatan ham ushbu foydalanuvchini tizimdan butunlay o‘chirib tashlamoqchimisiz?</p>
+                    <div id="admDeleteUserInfoBox" class="mt-3 p-3.5 rounded-2xl bg-red-50/80 border border-red-200 text-xs font-bold text-red-900" data-no-i18n></div>
+                </div>
+                <input type="hidden" id="admDeleteUserId">
+                <div class="flex justify-center space-x-2.5 pt-2">
+                    <button type="button" onclick="document.getElementById('deleteUserModal').classList.add('hidden')" class="px-5 py-2.5 border border-slate-300 rounded-xl text-slate-700 font-bold text-xs cursor-pointer">Bekor qilish</button>
+                    <button type="button" onclick="confirmAdminDeleteUser()" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md text-xs cursor-pointer">Ha, o‘chirilsin</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Quick Edit Subject Modal -->
         <div id="editTeacherSubjectModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
             <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
-                <h3 class="text-lg font-extrabold text-slate-900 mb-2">O‘qituvchi Fani va Klassifikatsiyasini O‘zgartirish</h3>
+                <h3 class="text-lg font-extrabold text-slate-900 mb-2">Biriktirilgan Fan(lar)ni O‘zgartirish</h3>
                 <p id="admEditSubjTeacherName" class="text-xs text-brand-600 mb-4 font-semibold"></p>
                 <form onsubmit="handleAdminSaveSubject(event)" class="space-y-4 text-xs">
                     <input type="hidden" id="admEditSubjUserId">
+                    <input type="hidden" id="admEditSubjRole">
                     <div>
-                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">Biriktirilgan Fan Nomi</label>
-                        <input type="text" id="admEditSubjInput" required placeholder="Masalan: Matematika yoki Fizika" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                        <label class="block font-bold mb-1.5 text-slate-700 uppercase">Biriktirilgan Fan(lar) Nomi</label>
+                        <input type="text" id="admEditSubjInput" required placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                        <div class="flex flex-wrap gap-1.5 mt-2">${renderSubjectChips('admEditSubjInput', 'admEditSubjRole')}</div>
                     </div>
                     <div class="flex justify-end space-x-2 pt-3 border-t">
                         <button type="button" onclick="document.getElementById('editTeacherSubjectModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold cursor-pointer">Bekor qilish</button>
@@ -2803,20 +3208,29 @@
     }
 
     function openAdminNewUserModal() {
-        document.getElementById('newUserModal').classList.remove('hidden');
+        const modal = document.getElementById('newUserModal');
+        if (!modal) return;
+        const roleEl = document.getElementById('admNewRole');
+        if (roleEl) {
+            roleEl.value = 'student';
+            handleRoleSelectChange('student', 'admTeacherSubjGroup', 'admNewSubjHint');
+        }
+        modal.classList.remove('hidden');
     }
 
     function handleAdminCreateUser(e) {
         e.preventDefault();
         const db = loadDB();
+        const sess = loadSession();
+        const adminUser = db.users.find(u => u.id === sess.userId);
         const username = document.getElementById('admNewUsername').value.trim();
         const fullName = document.getElementById('admNewFullName').value.trim();
         const role = document.getElementById('admNewRole').value;
         const subject = document.getElementById('admNewSubject').value.trim();
         const pwd = document.getElementById('admNewPassword').value;
 
-        if (role === 'teacher' && !subject) {
-            showFlash('O‘qituvchi uchun biriktiriladigan fan nomini kiriting.', 'error');
+        if ((role === 'teacher' || role === 'student') && !subject) {
+            showFlash(role === 'teacher' ? 'O‘qituvchi uchun biriktiriladigan fan nomini kiriting.' : 'Talaba uchun biriktiriladigan fan(lar) nomini kiriting.', 'error');
             return;
         }
         if (pwd.length < 8 || !/[A-Z]/.test(pwd) || !/[a-z]/.test(pwd) || !/[0-9]/.test(pwd)) {
@@ -2828,16 +3242,153 @@
             return;
         }
         const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
+        const newId = maxId + 1;
+        // Ensure newId is not in deleted_user_ids
+        if (Array.isArray(db.deleted_user_ids)) {
+            db.deleted_user_ids = db.deleted_user_ids.filter(id => Number(id) !== newId);
+        }
         db.users.push({
-            id: maxId + 1,
-            username, full_name: fullName, password: pwd, role,
-            assigned_subject: role === 'teacher' ? subject : null,
-            failed_attempts: 0, blocked_until: null, blocked_until_ms: null
+            id: newId,
+            username,
+            full_name: fullName,
+            password: pwd,
+            role,
+            assigned_subject: (role === 'teacher' || role === 'student') ? subject : null,
+            failed_attempts: 0,
+            blocked_until: null,
+            blocked_until_ms: null,
+            updated_at_ms: Date.now()
         });
-        appendAudit(db, 'USER_CREATED', `Yangi foydalanuvchi yaratildi: '${username}' (Rol: ${role})`, 'admin', 1, '127.0.0.1');
-        saveDB(db);
+        appendAudit(db, 'USER_CREATED', `Yangi foydalanuvchi yaratildi: '${username}' (${fullName}, Rol: ${role}, Fan: ${subject || '-'})`, adminUser ? adminUser.username : 'admin', adminUser ? adminUser.id : 1, '127.0.0.1');
+        saveDB(db, true);
         renderApp();
-        showFlash(`Foydalanuvchi '${username}' muvaffaqiyatli yaratildi.`, 'success');
+        showFlash(`Foydalanuvchi '${fullName}' (${username}) muvaffaqiyatli yaratildi.`, 'success');
+    }
+
+    function openAdminEditUserModal(userId) {
+        const db = loadDB();
+        const u = db.users.find(x => Number(x.id) === Number(userId));
+        if (!u) return;
+        if (u.role === 'admin') {
+            showFlash('Administrator hisobini tahrirlash taqiqlangan!', 'error');
+            return;
+        }
+        document.getElementById('admEditUserId').value = u.id;
+        document.getElementById('admEditFullName').value = u.full_name || '';
+        document.getElementById('admEditUsername').value = u.username || '';
+        const roleEl = document.getElementById('admEditRole');
+        if (roleEl) roleEl.value = u.role;
+        document.getElementById('admEditUserSubject').value = u.assigned_subject || '';
+        document.getElementById('admEditPassword').value = '';
+        handleRoleSelectChange(u.role, 'admEditUserSubjGroup', 'admEditUserSubjHint');
+        document.getElementById('editUserModal').classList.remove('hidden');
+        applyTranslations();
+    }
+
+    function handleAdminEditUserSubmit(e) {
+        e.preventDefault();
+        const db = loadDB();
+        const sess = loadSession();
+        const adminUser = db.users.find(x => x.id === sess.userId);
+        const uid = Number(document.getElementById('admEditUserId').value);
+        const u = db.users.find(x => Number(x.id) === uid);
+        if (!u) return;
+        if (u.role === 'admin') {
+            showFlash('Administrator hisobini tahrirlash taqiqlangan!', 'error');
+            return;
+        }
+
+        const newFullName = document.getElementById('admEditFullName').value.trim();
+        const newUsername = document.getElementById('admEditUsername').value.trim();
+        const newRole = document.getElementById('admEditRole').value;
+        const newSubject = document.getElementById('admEditUserSubject').value.trim();
+        const newPwd = document.getElementById('admEditPassword').value;
+
+        if (!newFullName || !newUsername) {
+            showFlash('Ism-familiya va login bo‘sh bo‘lishi mumkin emas.', 'error');
+            return;
+        }
+        if (newRole === 'admin') {
+            showFlash('Rolni Administratorga o‘zgartirish taqiqlangan.', 'error');
+            return;
+        }
+        if ((newRole === 'teacher' || newRole === 'student') && !newSubject) {
+            showFlash(newRole === 'teacher' ? 'O‘qituvchi uchun biriktiriladigan fan nomini kiriting.' : 'Talaba uchun biriktiriladigan fan(lar) nomini kiriting.', 'error');
+            return;
+        }
+        if (db.users.some(other => Number(other.id) !== uid && other.username.toLowerCase() === newUsername.toLowerCase())) {
+            showFlash('Ushbu login boshqa foydalanuvchi tomonidan band qilingan.', 'error');
+            return;
+        }
+        if (newPwd) {
+            if (newPwd.length < 8 || !/[A-Z]/.test(newPwd) || !/[a-z]/.test(newPwd) || !/[0-9]/.test(newPwd)) {
+                showFlash('Yangi parol kamida 8 ta belgi, katta-kichik harf va raqamdan iborat bo‘lishi shart.', 'error');
+                return;
+            }
+            u.password = newPwd;
+        }
+
+        const oldSummary = `${u.full_name} (${u.username}, ${u.role}, Fan: ${u.assigned_subject || '-'})`;
+        u.full_name = newFullName;
+        u.username = newUsername;
+        u.role = newRole;
+        u.assigned_subject = (newRole === 'teacher' || newRole === 'student') ? newSubject : null;
+        u.updated_at_ms = Date.now();
+
+        // Update student_name in active/past submissions if full_name changed
+        (db.student_exams || []).forEach(se => {
+            if (Number(se.student_id) === uid) {
+                se.student_name = newFullName;
+                se.updated_at_ms = Date.now();
+            }
+        });
+
+        const newSummary = `${u.full_name} (${u.username}, ${u.role}, Fan: ${u.assigned_subject || '-'})`;
+        appendAudit(db, 'USER_UPDATED', `Foydalanuvchi ma'lumotlari tahrirlandi: '${u.username}'`, adminUser ? adminUser.username : 'admin', adminUser ? adminUser.id : 1, '127.0.0.1', oldSummary, newSummary);
+        saveDB(db, true);
+        renderApp();
+        showFlash(`Foydalanuvchi '${u.full_name}' ma'lumotlari muvaffaqiyatli yangilandi.`, 'success');
+    }
+
+    function openAdminDeleteUserModal(userId) {
+        const db = loadDB();
+        const u = db.users.find(x => Number(x.id) === Number(userId));
+        if (!u) return;
+        if (u.role === 'admin') {
+            showFlash('Administrator hisobini o‘chirish qat’iyan taqiqlangan!', 'error');
+            return;
+        }
+        document.getElementById('admDeleteUserId').value = u.id;
+        const infoBox = document.getElementById('admDeleteUserInfoBox');
+        if (infoBox) {
+            infoBox.textContent = `${u.full_name} (@${u.username} • ${u.role.toUpperCase()})`;
+        }
+        document.getElementById('deleteUserModal').classList.remove('hidden');
+        applyTranslations();
+    }
+
+    function confirmAdminDeleteUser() {
+        const db = loadDB();
+        const sess = loadSession();
+        const adminUser = db.users.find(x => x.id === sess.userId);
+        const uid = Number(document.getElementById('admDeleteUserId').value);
+        const u = db.users.find(x => Number(x.id) === uid);
+        if (!u) return;
+        if (u.role === 'admin') {
+            showFlash('Administrator hisobini o‘chirish qat’iyan taqiqlangan!', 'error');
+            return;
+        }
+
+        if (!Array.isArray(db.deleted_user_ids)) db.deleted_user_ids = [];
+        if (!db.deleted_user_ids.includes(uid)) {
+            db.deleted_user_ids.push(uid);
+        }
+        db.users = db.users.filter(x => Number(x.id) !== uid);
+
+        appendAudit(db, 'USER_DELETED', `Foydalanuvchi tizimdan o‘chirildi: '${u.username}' (${u.full_name}, Rol: ${u.role})`, adminUser ? adminUser.username : 'admin', adminUser ? adminUser.id : 1, '127.0.0.1', `${u.full_name} (${u.username})`, 'DELETED');
+        saveDB(db, true);
+        renderApp();
+        showFlash(`Foydalanuvchi '${u.full_name}' (${u.username}) tizimdan o‘chirildi.`, 'success');
     }
 
     function openAdminEditSubjectModal(userId) {
@@ -2845,7 +3396,9 @@
         const u = db.users.find(x => x.id === userId);
         if (!u) return;
         document.getElementById('admEditSubjUserId').value = u.id;
-        document.getElementById('admEditSubjTeacherName').textContent = `O‘qituvchi: ${u.full_name}`;
+        const roleInput = document.getElementById('admEditSubjRole');
+        if (roleInput) roleInput.value = u.role;
+        document.getElementById('admEditSubjTeacherName').textContent = `${u.role === 'student' ? 'Talaba' : 'O‘qituvchi'}: ${u.full_name}`;
         document.getElementById('admEditSubjInput').value = u.assigned_subject || '';
         document.getElementById('editTeacherSubjectModal').classList.remove('hidden');
         applyTranslations();
@@ -2859,10 +3412,11 @@
         const u = db.users.find(x => x.id === uid);
         if (!u || !subj) return;
         u.assigned_subject = subj;
-        appendAudit(db, 'TEACHER_SUBJECT_UPDATED', `O‘qituvchi '${u.username}' uchun biriktirilgan fan '${subj}' etib belgilandi`, 'admin', 1, '127.0.0.1');
-        saveDB(db);
+        u.updated_at_ms = Date.now();
+        appendAudit(db, 'USER_SUBJECT_UPDATED', `Foydalanuvchi '${u.username}' (${u.role}) uchun biriktirilgan fan '${subj}' etib belgilandi`, 'admin', 1, '127.0.0.1');
+        saveDB(db, true);
         renderApp();
-        showFlash(`O‘qituvchi '${u.full_name}' uchun biriktirilgan fan '${subj}' etib belgilandi.`, 'success');
+        showFlash(`'${u.full_name}' uchun biriktirilgan fan(lar) '${subj}' etib belgilandi.`, 'success');
     }
 
     function unblockUserByAdmin(userId) {

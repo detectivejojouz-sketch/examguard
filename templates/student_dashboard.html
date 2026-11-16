@@ -7,8 +7,15 @@
     <!-- Welcome Header Card -->
     <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-            <div class="flex items-center space-x-2 mb-1">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
                 <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">Talaba portali</span>
+                {% if student_subjects %}
+                    {% for subj in student_subjects %}
+                    <span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80">
+                        <span>📚 Fan:</span> <span data-no-i18n>{{ subj }}</span>
+                    </span>
+                    {% endfor %}
+                {% endif %}
             </div>
             <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Xush kelibsiz, {{ current_user.full_name }}!</h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">Sizga biriktirilgan onlayn nazorat imtihonlari ro‘yxati</p>

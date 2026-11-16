@@ -531,6 +531,21 @@ def logout():
 # -------------------------------------------------------------
 # Student Routes (FSR-04, FSR-07, FSR-08, FSR-09, NFSR-09)
 # -------------------------------------------------------------
+def _parse_subject_list(subj_str):
+    if not subj_str or not str(subj_str).strip():
+        return []
+    return [s.strip() for s in str(subj_str).split(",") if s.strip()]
+
+def _can_student_access_exam(student_row, exam_row):
+    if not student_row or not exam_row:
+        return False
+    assigned_raw = student_row["assigned_subject"] if "assigned_subject" in student_row.keys() else None
+    subjects = [s.lower() for s in _parse_subject_list(assigned_raw)]
+    if not subjects or "*" in subjects or "barcha fanlar" in subjects:
+        return True
+    exam_subj = str(exam_row["subject"] or "").strip().lower()
+    return exam_subj in subjects
+
 @app.route("/student/dashboard")
 @login_required(role="student")
 def student_dashboard():
@@ -538,6 +553,10 @@ def student_dashboard():
     conn = get_db()
     sweep_expired_sessions(conn)
     cursor = conn.cursor()
+
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    student_row = cursor.fetchone()
+    student_subjects = _parse_subject_list(student_row["assigned_subject"]) if student_row else []
 
     cursor.execute("""
     SELECT e.*, 
@@ -552,6 +571,8 @@ def student_dashboard():
     exams_raw = cursor.fetchall()
     exams = []
     for row in exams_raw:
+        if student_row and not _can_student_access_exam(student_row, row):
+            continue
         item = dict(row)
         item.update(evaluate_exam_schedule(item))
         if item["session_id"]:
@@ -567,7 +588,7 @@ def student_dashboard():
         exams.append(item)
 
     # conn closed by teardown
-    return render_template("student_dashboard.html", exams=exams)
+    return render_template("student_dashboard.html", exams=exams, student_subjects=student_subjects)
 
 @app.route("/student/exam/<int:exam_id>/prepare")
 @login_required(role="student")
@@ -580,6 +601,13 @@ def prepare_exam(exam_id):
     exam = cursor.fetchone()
     if not exam:
         flash("Imtihon topilmadi yoki nofaol.", "error")
+        return redirect(url_for("student_dashboard"))
+
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    student_row = cursor.fetchone()
+    if student_row and not _can_student_access_exam(student_row, exam):
+        log_audit("EXAM_ACCESS_DENIED_SUBJECT", f"Talaba o‘ziga biriktirilmagan fan imtihoniga kirishga urindi: '{exam['title']}' ({exam['subject']})", session.get("username", "Talaba"), student_id, request.remote_addr)
+        flash("Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!", "error")
         return redirect(url_for("student_dashboard"))
 
     cursor.execute("SELECT COUNT(*) as count FROM questions WHERE exam_id = ?;", (exam_id,))
@@ -617,6 +645,13 @@ def start_exam(exam_id):
     if not exam:
         # conn closed by teardown
         flash("Imtihon topilmadi yoki nofaol.", "error")
+        return redirect(url_for("student_dashboard"))
+
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    student_row = cursor.fetchone()
+    if student_row and not _can_student_access_exam(student_row, exam):
+        log_audit("EXAM_START_DENIED_SUBJECT", f"Talaba o‘ziga biriktirilmagan fan imtihonini boshlashga urindi: '{exam['title']}' ({exam['subject']})", session.get("username", "Talaba"), student_id, request.remote_addr)
+        flash("Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!", "error")
         return redirect(url_for("student_dashboard"))
 
     # Check existing session
@@ -2065,7 +2100,8 @@ def create_user():
     full_name = request.form.get("full_name", "").strip()
     role = request.form.get("role", "student").strip()
     password = request.form.get("password", "")
-    assigned_subject = request.form.get("assigned_subject", "").strip() if role == "teacher" else None
+    raw_subj = request.form.get("assigned_subject", "").strip()
+    assigned_subject = raw_subj if (role in ("teacher", "student") and raw_subj) else None
 
     is_ajax = (request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json)
 
@@ -2124,10 +2160,125 @@ def create_user():
     return redirect(url_for("admin_dashboard"))
 
 
+@app.route("/admin/user/edit", methods=["POST"])
+@login_required(role="admin")
+def edit_user():
+    """Allows Admin to edit non-admin users (full_name, username, role, assigned_subject, optional password)"""
+    try:
+        user_id = int(request.form.get("user_id", 0))
+    except (ValueError, TypeError):
+        flash("Foydalanuvchi topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (user_id,))
+    u_row = cursor.fetchone()
+    if not u_row:
+        flash("Foydalanuvchi topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    if u_row["role"] == "admin":
+        log_audit("ADMIN_EDIT_BLOCKED", f"Administrator hisobini tahrirlashga urinish bloklandi: '{u_row['username']}'", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
+        flash("Xavfsizlik qoidasi: Administrator hisoblarini tahrirlash taqiqlangan!", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    new_username = request.form.get("username", "").strip() or u_row["username"]
+    new_full_name = request.form.get("full_name", "").strip() or u_row["full_name"]
+    new_role = request.form.get("role", u_row["role"]).strip()
+    raw_subj = request.form.get("assigned_subject", "").strip()
+    new_password = request.form.get("password", "")
+
+    if new_role not in ("student", "teacher", "proctor"):
+        flash("Noto‘g‘ri foydalanuvchi roli tanlandi (Administrator roliga o‘tkazish taqiqlangan).", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    if new_role == "teacher" and not raw_subj:
+        flash("O‘qituvchi uchun biriktiriladigan fan nomini kiriting.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    new_subject = raw_subj if (new_role in ("teacher", "student") and raw_subj) else None
+
+    cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?;", (new_username, user_id))
+    if cursor.fetchone():
+        flash("Ushbu login boshqa foydalanuvchi tomonidan band qilingan.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    if new_password:
+        is_valid, msg = validate_password_complexity(new_password)
+        if not is_valid:
+            flash(f"Xatolik: {msg}", "error")
+            return redirect(url_for("admin_dashboard"))
+        p_hash = hash_password(new_password)
+        cursor.execute("""
+        UPDATE users
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, password_hash = ?
+        WHERE id = ?;
+        """, (new_username, new_full_name, new_role, new_subject, p_hash, user_id))
+    else:
+        cursor.execute("""
+        UPDATE users
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?
+        WHERE id = ?;
+        """, (new_username, new_full_name, new_role, new_subject, user_id))
+
+    conn.commit()
+
+    old_val = f"{u_row['full_name']} ({u_row['username']}, {u_row['role']}, Fan: {u_row['assigned_subject'] or '-'})"
+    new_val = f"{new_full_name} ({new_username}, {new_role}, Fan: {new_subject or '-'})"
+    log_audit(
+        "USER_UPDATED",
+        f"Foydalanuvchi ma'lumotlari tahrirlandi: '{new_username}'",
+        session.get("username", "Admin"),
+        session.get("user_id"),
+        request.remote_addr,
+        old_val=old_val,
+        new_val=new_val
+    )
+    flash(f"Foydalanuvchi '{new_full_name}' ({new_username}) ma'lumotlari muvaffaqiyatli yangilandi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/user/<int:user_id>/delete", methods=["POST"])
+@login_required(role="admin")
+def delete_user(user_id):
+    """Allows Admin to delete any non-admin user"""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (user_id,))
+    u_row = cursor.fetchone()
+    if not u_row:
+        flash("Foydalanuvchi topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    if u_row["role"] == "admin":
+        log_audit("ADMIN_DELETE_BLOCKED", f"Administrator hisobini o‘chirishga urinish bloklandi: '{u_row['username']}'", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
+        flash("Xavfsizlik qoidasi: Administrator hisobini o‘chirish qat’iyan taqiqlangan!", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    cursor.execute("DELETE FROM student_answers WHERE student_exam_id IN (SELECT id FROM student_exams WHERE student_id = ?);", (user_id,))
+    cursor.execute("DELETE FROM cheating_logs WHERE student_id = ?;", (user_id,))
+    cursor.execute("DELETE FROM student_exams WHERE student_id = ?;", (user_id,))
+    cursor.execute("DELETE FROM users WHERE id = ?;", (user_id,))
+    conn.commit()
+
+    log_audit(
+        "USER_DELETED",
+        f"Foydalanuvchi tizimdan o‘chirildi: '{u_row['username']}' ({u_row['full_name']}, Rol: {u_row['role']})",
+        session.get("username", "Admin"),
+        session.get("user_id"),
+        request.remote_addr,
+        old_val=f"{u_row['full_name']} ({u_row['username']})",
+        new_val="DELETED"
+    )
+    flash(f"Foydalanuvchi '{u_row['full_name']}' ({u_row['username']}) tizimdan o‘chirildi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/admin/user/subject", methods=["POST"])
 @login_required(role="admin")
 def update_teacher_subject():
-    """Allows Admin to assign or update a teacher's subject classification"""
+    """Allows Admin to assign or update a teacher's or student's subject classification"""
     try:
         user_id = int(request.form.get("user_id", 0))
     except (ValueError, TypeError):
@@ -2136,15 +2287,15 @@ def update_teacher_subject():
 
     assigned_subject = request.form.get("assigned_subject", "").strip()
     if not assigned_subject:
-        flash("O‘qituvchi uchun biriktiriladigan fan nomini kiriting.", "error")
+        flash("Biriktiriladigan fan nomini kiriting.", "error")
         return redirect(url_for("admin_dashboard"))
 
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (user_id,))
     u_row = cursor.fetchone()
-    if not u_row or u_row["role"] != "teacher":
-        flash("Faqat o‘qituvchi foydalanuvchilariga fan biriktirish mumkin.", "error")
+    if not u_row or u_row["role"] not in ("teacher", "student"):
+        flash("Faqat o‘qituvchi va talaba foydalanuvchilariga fan biriktirish mumkin.", "error")
         return redirect(url_for("admin_dashboard"))
 
     old_subj = u_row["assigned_subject"] or "belgilanmagan"

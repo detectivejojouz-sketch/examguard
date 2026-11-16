@@ -2775,6 +2775,186 @@
             kaa: "Bul sessiyada hesh qanday qaǵıydabuzarlıq dizimge alınbaǵan.",
             ru: "В данной сессии не зафиксировано ни одного нарушения.",
             en: "No violations were recorded during this session."
+        },
+        "📚 Fan:": {
+            kaa: "📚 Pán:",
+            ru: "📚 Предмет:",
+            en: "📚 Subject:"
+        },
+        "⚠️ Fan biriktirilmagan": {
+            kaa: "⚠️ Pán biriktirilmegen",
+            ru: "⚠️ Предмет не назначен",
+            en: "⚠️ No subject assigned"
+        },
+        "Sizga biriktirilgan fanlar bo‘yicha hozircha faol imtihonlar mavjud emas": {
+            kaa: "Sizge biriktirilgen pánler boyınsha házirsheaktiv imtixanlar joq",
+            ru: "По закреплённым за вами предметам активных экзаменов пока нет",
+            en: "No active exams are currently available for your assigned subjects"
+        },
+        "Agar sizga yangi fan biriktirilishi kerak bo‘lsa, tizim administratoriga murojaat qiling.": {
+            kaa: "Eger sizge jańa pán biriktiriliwi kerek bolsa, sistema administratorına múrájáát etiń.",
+            ru: "Если вам необходимо назначить предмет, обратитесь к администратору системы.",
+            en: "If you need a subject assigned to your account, please contact the system administrator."
+        },
+        "Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!": {
+            kaa: "Ruxsat berilmedi: Bul imtixan páni sizge biriktirilmegen!",
+            ru: "Доступ запрещён: данный предмет вам не назначен!",
+            en: "Access denied: This exam's subject is not assigned to you!"
+        },
+        "Tahrirlash": {
+            kaa: "Ózgertiw",
+            ru: "Изменить",
+            en: "Edit"
+        },
+        "O‘chirish": {
+            kaa: "Óshiriw",
+            ru: "Удалить",
+            en: "Delete"
+        },
+        "Himoyalangan": {
+            kaa: "Qorǵalǵan",
+            ru: "Защищён",
+            en: "Protected"
+        },
+        "Administrator hisoblarini tahrirlash yoki o‘chirish taqiqlangan": {
+            kaa: "Administrator esapların ózgertiw yamasa óshiriw qadaǵan etilgen",
+            ru: "Редактирование или удаление аккаунтов администраторов запрещено",
+            en: "Editing or deleting administrator accounts is prohibited"
+        },
+        "Barcha ro‘yxatga olingan hisoblar (Administratorlardan tashqari barcha foydalanuvchilarni tahrirlash va o‘chirish mumkin)": {
+            kaa: "Barlıq dizimge alınǵan esaplar (Administratorlardan tısqarı barlıq paydalanıwshılardı ózgertiw hám óshiriw múmkin)",
+            ru: "Все зарегистрированные аккаунты (редактирование и удаление доступно для всех, кроме администраторов)",
+            en: "All registered accounts (all non-admin users can be edited or deleted)"
+        },
+        "Roli va Biriktirilgan Fanlar": {
+            kaa: "Roli hám Biriktirilgen Pánler",
+            ru: "Роль и закреплённые предметы",
+            en: "Role & Assigned Subjects"
+        },
+        "To‘liq F.I.Sh. (Ism va familiya)": {
+            kaa: "Tolıq F.A.Á. (Atı hám familiyası)",
+            ru: "Полное Ф.И.О. (Имя и фамилия)",
+            en: "Full Name (First & Last Name)"
+        },
+        "📚 Biriktirilgan Fan(lar) Nomi": {
+            kaa: "📚 Biriktirilgen Pán(ler) Atı",
+            ru: "📚 Название предмета(ов)",
+            en: "📚 Assigned Subject(s)"
+        },
+        "Biriktirilgan Fan(lar) Nomi": {
+            kaa: "Biriktirilgen Pán(ler) Atı",
+            ru: "Название предмета(ов)",
+            en: "Assigned Subject(s)"
+        },
+        "Biriktirilgan Fan(lar)ni O‘zgartirish": {
+            kaa: "Biriktirilgen Pán(ler)di Ózgertiw",
+            ru: "Изменить закреплённые предметы",
+            en: "Update Assigned Subject(s)"
+        },
+        "Talabaga bir yoki bir nechta fanni vergul bilan ajratib biriktiring (talaba faqat shu fanlar imtihonlarini ko‘radi).": {
+            kaa: "Studentke bir yamasa bir neshe pándi útir menen ajıratıp biriktiriń (student tek sol pánler imtixanların kóredi).",
+            ru: "Укажите один или несколько предметов через запятую (студент видит только экзамены по своим предметам).",
+            en: "Assign one or more comma-separated subjects (the student will only see exams for these subjects)."
+        },
+        "Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi.": {
+            kaa: "Pán oqıtıwshısı tek usı pánge tiyisli imtixanlar, sorawlar hám student bahaların basqaradı.",
+            ru: "Преподаватель управляет только экзаменами, вопросами и оценками по своему предмету.",
+            en: "The subject teacher manages only exams, questions, and grades for this subject."
+        },
+        "Foydalanuvchini Tahrirlash": {
+            kaa: "Paydalanıwshını Ózgertiw",
+            ru: "Редактировать пользователя",
+            en: "Edit User"
+        },
+        "Login (Username)": {
+            kaa: "Login (Username)",
+            ru: "Логин (Username)",
+            en: "Username (Login)"
+        },
+        "Bir nechta fan biriktirish uchun vergul (,) bilan ajrating yoki yuqoridagi fan tugmalarini bosing.": {
+            kaa: "Bir neshe pán biriktiriw ushın útir (,) menen ajıratıń yamasa joqarıdaǵı pán túymelerin basıń.",
+            ru: "Разделяйте предметы запятой (,) или нажимайте на кнопки предметов выше.",
+            en: "Separate multiple subjects with a comma (,) or click the subject chips above."
+        },
+        "Yangi Parol (ixtiyoriy)": {
+            kaa: "Jańa Parol (ıqtıyarlı)",
+            ru: "Новый пароль (необязательно)",
+            en: "New Password (optional)"
+        },
+        "O‘zgartirmaslik uchun bo‘sh qoldiring": {
+            kaa: "Ózgertpew ushın bos qaldırıń",
+            ru: "Оставьте пустым, чтобы не менять",
+            en: "Leave blank to keep current password"
+        },
+        "O‘zgarishlarni saqlash": {
+            kaa: "Ózgerislerdi saqlaw",
+            ru: "Сохранить изменения",
+            en: "Save Changes"
+        },
+        "Foydalanuvchini O‘chirishni Tasdiqlang": {
+            kaa: "Paydalanıwshını Óshiriwdi Tastıyıqlań",
+            ru: "Подтвердите удаление пользователя",
+            en: "Confirm User Deletion"
+        },
+        "Haqiqatan ham ushbu foydalanuvchini tizimdan butunlay o‘chirib tashlamoqchimisiz?": {
+            kaa: "Haqıyqattan da bul paydalanıwshını sistemadan pútkilley óshirip taslamaqshısızba?",
+            ru: "Вы действительно хотите полностью удалить этого пользователя из системы?",
+            en: "Are you sure you want to permanently delete this user from the system?"
+        },
+        "Ha, o‘chirilsin": {
+            kaa: "awa, óshirilsin",
+            ru: "Да, удалить",
+            en: "Yes, Delete User"
+        },
+        "Qoidabuzarlik Qayd Etildi!": {
+            kaa: "Qaǵıydabuzarlıq Dizimge Alındı!",
+            ru: "Зафиксировано нарушение!",
+            en: "Security Violation Recorded!"
+        },
+        "Tushundim, qoidalarga rioya qilaman": {
+            kaa: "Túsindim, qaǵıydalarǵa ámel etemen",
+            ru: "Понятно, обязуюсь соблюдать правила",
+            en: "I understand and will follow the rules"
+        },
+        "Dasturchilar paneli (F12 / DevTools) tugmasi bosildi va bloklandi": {
+            kaa: "Baǵdarlamashılar paneli (F12 / DevTools) túymesi basıldı hám bloklandı",
+            ru: "Нажатие клавиши панели разработчика (F12 / DevTools) заблокировано и зафиксировано",
+            en: "Developer Tools key (F12 / DevTools) was pressed and blocked"
+        },
+        "Sahifa kodini ko‘rish (Ctrl+U) tugmasi bosildi va bloklandi": {
+            kaa: "Bet kodın kóriw (Ctrl+U) túymesi basıldı hám bloklandı",
+            ru: "Попытка просмотра исходного кода (Ctrl+U) заблокирована",
+            en: "View Page Source shortcut (Ctrl+U) was pressed and blocked"
+        },
+        "Ekran tasvirini olishga urinildi (PrintScreen / Skrinshot)": {
+            kaa: "Ekran súwretin alıwǵa urınıldı (PrintScreen / Skrinshot)",
+            ru: "Зафиксирована попытка снимка экрана (PrintScreen / Скриншот)",
+            en: "Screenshot attempt detected (PrintScreen)"
+        },
+        "Imtihon oynasidan boshqa dasturga o‘tildi (Alt+Tab / Oyna almashinuvi)": {
+            kaa: "Imtixan aynasınan basqa baǵdarlamaǵa ótildi (Alt+Tab / Ayna almasıwı)",
+            ru: "Переключение из окна экзамена в другое приложение (Alt+Tab)",
+            en: "Switched away from the exam window (Alt+Tab / Window blur)"
+        },
+        "Sichqoncha o‘ng tugmasi (Kontekst menyu) bosildi va bloklandi": {
+            kaa: "Tıshqansha oń túymesi (Kontekst menyu) basıldı hám bloklandı",
+            ru: "Правая кнопка мыши (контекстное меню) заблокирована",
+            en: "Right-click context menu was pressed and blocked"
+        },
+        "Nusxalash / qo‘yish (Copy/Paste) harakati bloklandi": {
+            kaa: "Kóshiriw / qoyıw (Copy/Paste) háreketi bloklandı",
+            ru: "Действие копирования / вставки (Copy/Paste) заблокировано",
+            en: "Clipboard Copy/Paste action blocked"
+        },
+        "Matnni sudrab tashlash (Drag & Drop) bloklandi": {
+            kaa: "Tekstti súyrep taslaw (Drag & Drop) bloklandı",
+            ru: "Перетаскивание текста (Drag & Drop) заблокировано",
+            en: "Text Drag & Drop action blocked"
+        },
+        "Brauzer menyusi orqali Dasturchilar paneli (DevTools) ochildi": {
+            kaa: "Brauzer menyusı arqalı Baǵdarlamashılar paneli (DevTools) ashıldı",
+            ru: "Открыта панель разработчика (DevTools) через меню браузера",
+            en: "Developer Tools (DevTools) opened via browser menu"
         }
     };
 
@@ -3121,6 +3301,54 @@
             kaa: (m) => `Administrator esaptı bloktan shıǵardı: '${m[1]}'`,
             ru: (m) => `Администратор разблокировал аккаунт: '${m[1]}'`,
             en: (m) => `Administrator unblocked account: '${m[1]}'`
+        },
+        {
+            re: /^Diqqat:\s*Yana\s*(\d+)\s*ta qoidabuzarlik qayd etilsa,\s*imtihondan avtomatik chetlatilasiz va natijangiz 0 ball deb baholanadi!$/,
+            kaa: (m) => `Dıqqat: Jáne ${m[1]} qaǵıydabuzarlıq dizimge alınsa, imtixannan avtomatikalıq shetletilesiz hám nátiyjeńiz 0 ball dep bahalanadı!`,
+            ru: (m) => `Внимание: При фиксации ещё ${m[1]} нарушений вы будете автоматически отстранены с результатом 0 баллов!`,
+            en: (m) => `Warning: If ${m[1]} more violation(s) are recorded, you will be automatically disqualified with a score of 0!`
+        },
+        {
+            re: /^Qoidabuzarlik qayd etildi:\s*(.+)\s*\((\d+)\/(\d+)\)$/,
+            kaa: (m) => `Qaǵıydabuzarlıq dizimge alındı: ${m[1]} (${m[2]}/${m[3]})`,
+            ru: (m) => `Зафиксировано нарушение: ${m[1]} (${m[2]}/${m[3]})`,
+            en: (m) => `Violation recorded: ${m[1]} (${m[2]}/${m[3]})`
+        },
+        {
+            re: /^Dasturchilar paneli\s*\(Ctrl\+Shift\+([A-Z])\)\s*kombinatsiyasi bosildi va bloklandi$/,
+            kaa: (m) => `Baǵdarlamashılar paneli (Ctrl+Shift+${m[1]}) kombinaciyası basıldı hám bloklandı`,
+            ru: (m) => `Комбинация панели разработчика (Ctrl+Shift+${m[1]}) заблокирована`,
+            en: (m) => `Developer Tools shortcut (Ctrl+Shift+${m[1]}) was pressed and blocked`
+        },
+        {
+            re: /^Taqiqlangan tugmalar kombinatsiyasi\s*\(Ctrl\+([A-Z])\)\s*bloklandi$/,
+            kaa: (m) => `Qadaǵan etilgen túymeler kombinaciyası (Ctrl+${m[1]}) bloklandı`,
+            ru: (m) => `Запрещённая комбинация клавиш (Ctrl+${m[1]}) заблокирована`,
+            en: (m) => `Prohibited shortcut (Ctrl+${m[1]}) was pressed and blocked`
+        },
+        {
+            re: /^Klaviaturadan nusxalash\/joylashtirish\s*\(Ctrl\+([A-Z])\)\s*bloklandi$/,
+            kaa: (m) => `Klaviaturadan kóshiriw/jaylastırıw (Ctrl+${m[1]}) bloklandı`,
+            ru: (m) => `Копирование/вставка с клавиатуры (Ctrl+${m[1]}) заблокирована`,
+            en: (m) => `Keyboard clipboard shortcut (Ctrl+${m[1]}) blocked`
+        },
+        {
+            re: /^Foydalanuvchi\s*'(.+)'\s*\((.+)\)\s*muvaffaqiyatli yaratildi\.$/,
+            kaa: (m) => `Paydalanıwshı '${m[1]}' (${m[2]}) tabıslı jaratıldı.`,
+            ru: (m) => `Пользователь '${m[1]}' (${m[2]}) успешно создан.`,
+            en: (m) => `User '${m[1]}' (${m[2]}) created successfully.`
+        },
+        {
+            re: /^Foydalanuvchi\s*'(.+)'\s*ma'lumotlari muvaffaqiyatli yangilandi\.$/,
+            kaa: (m) => `Paydalanıwshı '${m[1]}' maǵlıwmatları tabıslı jańalandı.`,
+            ru: (m) => `Данные пользователя '${m[1]}' успешно обновлены.`,
+            en: (m) => `User '${m[1]}' updated successfully.`
+        },
+        {
+            re: /^Foydalanuvchi\s*'(.+)'\s*\((.+)\)\s*tizimdan o‘chirildi\.$/,
+            kaa: (m) => `Paydalanıwshı '${m[1]}' (${m[2]}) sistemadan óshirildi.`,
+            ru: (m) => `Пользователь '${m[1]}' (${m[2]}) удалён из системы.`,
+            en: (m) => `User '${m[1]}' (${m[2]}) has been deleted from the system.`
         }
     ];
 

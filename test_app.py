@@ -1294,12 +1294,12 @@ Javob: B"""
             self.assertEqual(res_bad_role.status_code, 400)
             self.assertIn('Noto‘g‘ri foydalanuvchi roli', res_bad_role.json['message'])
 
-            # Assigning subject to a non-teacher fails cleanly
-            res_subj_student = a_client.post('/admin/user/subject', data={
-                'user_id': 4,
+            # Assigning subject to a non-teacher/non-student (e.g. proctor id=3) fails cleanly
+            res_subj_proctor = a_client.post('/admin/user/subject', data={
+                'user_id': 3,
                 'assigned_subject': 'Matematika'
             }, follow_redirects=True)
-            self.assertIn('Faqat o‘qituvchi foydalanuvchilariga fan biriktirish mumkin.', res_subj_student.get_data(as_text=True))
+            self.assertIn('Faqat o‘qituvchi va talaba foydalanuvchilariga fan biriktirish mumkin.', res_subj_proctor.get_data(as_text=True))
 
             # Create Physics teacher
             res_phys = a_client.post('/admin/user/new', data={
@@ -1365,6 +1365,93 @@ Javob: B"""
             app.config['WTF_CSRF_ENABLED'] = False
             conn = get_db()
             conn.execute("DELETE FROM users WHERE username IN ('phys_teacher_test', 'bad_role_user');")
+            conn.commit()
+            conn.close()
+
+    def test_23_admin_user_edit_delete_and_student_subject_isolation(self):
+        """Admin edit/delete non-admin users, admin account protection, and student subject isolation"""
+        conn = get_db()
+        conn.execute("DELETE FROM users WHERE username IN ('talaba_fizika', 'talaba_dasturiy');")
+        conn.commit()
+        conn.close()
+
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        try:
+            # 1. Create a student assigned only to 'Fizika'
+            res_create = a_client.post('/admin/user/new', data={
+                'username': 'talaba_fizika',
+                'full_name': 'Aziz Fizikachi',
+                'role': 'student',
+                'password': 'FizikaStudent1!',
+                'assigned_subject': 'Fizika'
+            }, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(res_create.status_code, 200)
+
+            s_client = app.test_client()
+            s_client.post('/login', data={'username': 'talaba_fizika', 'password': 'FizikaStudent1!'})
+            conn = get_db()
+            s_row = conn.execute("SELECT id, otp_code FROM users WHERE username = 'talaba_fizika';").fetchone()
+            conn.close()
+            student_id = s_row['id']
+            s_client.post('/verify-otp', data={'otp': s_row['otp_code']})
+
+            # Student assigned to 'Fizika' must NOT see Exam 1 ('Dasturiy vositalar xavfsizligi') on dashboard
+            dash_html = s_client.get('/student/dashboard').get_data(as_text=True)
+            self.assertNotIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", dash_html)
+
+            # Attempting to prepare or start Exam 1 directly must be blocked
+            prep_html = s_client.get('/student/exam/1/prepare', follow_redirects=True).get_data(as_text=True)
+            self.assertIn('Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!', prep_html)
+            start_html = s_client.get('/student/exam/1/start', follow_redirects=True).get_data(as_text=True)
+            self.assertIn('Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!', start_html)
+
+            # 2. Admin edits the student: changes name, username, and assigns 'Dasturiy vositalar xavfsizligi'
+            res_edit = a_client.post('/admin/user/edit', data={
+                'user_id': student_id,
+                'username': 'talaba_dasturiy',
+                'full_name': 'Aziz Dasturchi',
+                'role': 'student',
+                'assigned_subject': 'Dasturiy vositalar xavfsizligi',
+                'password': ''
+            }, follow_redirects=True)
+            self.assertEqual(res_edit.status_code, 200)
+            self.assertIn('Aziz Dasturchi', res_edit.get_data(as_text=True))
+
+            # Now the student sees Exam 1 on their dashboard!
+            import html as _html
+            dash_after = _html.unescape(s_client.get('/student/dashboard').get_data(as_text=True))
+            self.assertIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", dash_after)
+
+            # 3. Admin accounts (id=1) cannot be edited or deleted
+            res_edit_admin = a_client.post('/admin/user/edit', data={
+                'user_id': 1,
+                'username': 'hacked_admin',
+                'full_name': 'Hacked',
+                'role': 'student'
+            }, follow_redirects=True)
+            self.assertIn('Administrator hisoblarini tahrirlash taqiqlangan!', res_edit_admin.get_data(as_text=True))
+
+            res_del_admin = a_client.post('/admin/user/1/delete', follow_redirects=True)
+            self.assertIn('Administrator hisobini o‘chirish qat’iyan taqiqlangan!', res_del_admin.get_data(as_text=True))
+
+            # 4. Admin deletes the non-admin student account
+            res_del = a_client.post(f'/admin/user/{student_id}/delete', follow_redirects=True)
+            self.assertEqual(res_del.status_code, 200)
+            self.assertIn('tizimdan o‘chirildi', res_del.get_data(as_text=True))
+
+            conn = get_db()
+            gone = conn.execute("SELECT id FROM users WHERE id = ?;", (student_id,)).fetchone()
+            conn.close()
+            self.assertIsNone(gone)
+        finally:
+            conn = get_db()
+            conn.execute("DELETE FROM users WHERE username IN ('talaba_fizika', 'talaba_dasturiy');")
             conn.commit()
             conn.close()
 

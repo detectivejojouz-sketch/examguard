@@ -97,7 +97,7 @@
                                 {% elif u.role == 'admin' %}bg-amber-100 text-amber-800{% endif %}">
                                 {{ u.role }}
                             </span>
-                            {% if u.role == 'teacher' %}
+                            {% if u.role == 'teacher' or u.role == 'student' %}
                             <div class="mt-1 flex items-center justify-center space-x-1">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
                                     {% if u.assigned_subject %}
@@ -126,7 +126,7 @@
                                 <span class="text-slate-400">Faol</span>
                             {% endif %}
                         </td>
-                        <td class="px-5 py-3.5 text-right">
+                        <td class="px-5 py-3.5 text-right space-x-1">
                             {% if u.blocked_until %}
                             <form method="POST" action="/admin/user/{{ u.id }}/unblock" class="inline">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -135,6 +135,29 @@
                                     Blokdan chiqarish
                                 </button>
                             </form>
+                            {% endif %}
+                            {% if u.role != 'admin' %}
+                            <button type="button"
+                                    data-user-id="{{ u.id }}"
+                                    data-username="{{ u.username|e }}"
+                                    data-full-name="{{ u.full_name|e }}"
+                                    data-role="{{ u.role|e }}"
+                                    data-subject="{{ (u.assigned_subject or '')|e }}"
+                                    onclick="openEditUserModal(this)"
+                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-xs transition cursor-pointer">
+                                <span>✏️</span><span>Tahrirlash</span>
+                            </button>
+                            <form method="POST" action="/admin/user/{{ u.id }}/delete" class="inline" onsubmit="return confirm('Haqiqatan ham ushbu foydalanuvchini tizimdan o‘chirmoqchimisiz?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit"
+                                        class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-xs transition cursor-pointer">
+                                    <span>🗑️</span><span>O‘chirish</span>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-bold">
+                                <span>🛡️</span><span>Himoyalangan</span>
+                            </span>
                             {% endif %}
                         </td>
                     </tr>
@@ -318,6 +341,48 @@
     </div>
 </div>
 
+<!-- Modal: Edit User (Non-Admin) -->
+<div id="editUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Foydalanuvchini Tahrirlash</h3>
+            <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+        </div>
+        <form method="POST" action="/admin/user/edit" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="user_id" id="editFullUserId">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">To‘liq F.I.Sh. (Ism va familiya)</label>
+                <input type="text" name="full_name" id="editFullUserName" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Login</label>
+                <input type="text" name="username" id="editFullUsername" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Foydalanuvchi Roli</label>
+                <select name="role" id="editFullUserRole" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                    <option value="student">Talaba</option>
+                    <option value="teacher">O‘qituvchi</option>
+                    <option value="proctor">Proktor</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan(lar) Nomi</label>
+                <input type="text" name="assigned_subject" id="editFullUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yangi Parol (ixtiyoriy)</label>
+                <input type="password" name="password" placeholder="O‘zgartirmaslik uchun bo‘sh qoldiring" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
+            </div>
+            <div class="flex justify-end space-x-2 pt-3 border-t">
+                <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">O‘zgarishlarni saqlash</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal: Edit Teacher Assigned Subject -->
 <div id="editTeacherSubjectModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
@@ -350,14 +415,27 @@ function toggleTeacherSubjectField(roleVal) {
     const group = document.getElementById('teacherSubjectGroup');
     const input = document.getElementById('newTeacherSubjectInput');
     if (!group || !input) return;
-    if (roleVal === 'teacher') {
+    if (roleVal === 'teacher' || roleVal === 'student') {
         group.classList.remove('hidden');
-        input.setAttribute('required', 'required');
+        if (roleVal === 'teacher') {
+            input.setAttribute('required', 'required');
+        } else {
+            input.removeAttribute('required');
+        }
     } else {
         group.classList.add('hidden');
         input.removeAttribute('required');
         input.value = '';
     }
+}
+
+function openEditUserModal(btnEl) {
+    document.getElementById('editFullUserId').value = btnEl.getAttribute('data-user-id') || '';
+    document.getElementById('editFullUsername').value = btnEl.getAttribute('data-username') || '';
+    document.getElementById('editFullUserName').value = btnEl.getAttribute('data-full-name') || '';
+    document.getElementById('editFullUserRole').value = btnEl.getAttribute('data-role') || 'student';
+    document.getElementById('editFullUserSubject').value = btnEl.getAttribute('data-subject') || '';
+    document.getElementById('editUserModal').classList.remove('hidden');
 }
 
 function openEditTeacherSubjectModal(userId, fullName, currentSubject) {

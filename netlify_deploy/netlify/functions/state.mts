@@ -13,9 +13,36 @@ function mergeById(existingArr: any[] = [], incomingArr: any[] = [], uniqueField
   }
   for (const item of incomingArr) {
     if (item && item[uniqueField] !== undefined) {
-      map.set(String(item[uniqueField]).toLowerCase(), item);
+      const key = String(item[uniqueField]).toLowerCase();
+      const prev = map.get(key);
+      if (!prev || (item.updated_at_ms || 0) >= (prev.updated_at_ms || 0)) {
+        map.set(key, item);
+      }
     }
   }
+  return Array.from(map.values());
+}
+
+function mergeUsers(existingUsers: any[] = [], incomingUsers: any[] = [], deletedIds: number[] = []) {
+  const deletedSet = new Set((deletedIds || []).map((x) => Number(x)));
+  const map = new Map<string, any>();
+
+  for (const u of existingUsers) {
+    if (!u || u.id === undefined) continue;
+    if (u.role !== "admin" && deletedSet.has(Number(u.id))) continue;
+    map.set(String(u.id), u);
+  }
+
+  for (const u of incomingUsers) {
+    if (!u || u.id === undefined) continue;
+    if (u.role !== "admin" && deletedSet.has(Number(u.id))) continue;
+    const key = String(u.id);
+    const prev = map.get(key);
+    if (!prev || (u.updated_at_ms || 0) >= (prev.updated_at_ms || 0)) {
+      map.set(key, u);
+    }
+  }
+
   return Array.from(map.values());
 }
 
@@ -48,8 +75,15 @@ export default async (req: Request, _context: Context) => {
 
       const existing: any = (await store.get(STATE_KEY, { type: "json", consistency: "strong" })) || {};
 
-      // Merge collections so concurrent devices never lose newly created users, exams, questions, or submissions
-      const mergedUsers = mergeById(existing.users || [], incoming.users || [], "username");
+      const mergedDeletedUserIds = Array.from(
+        new Set([
+          ...(Array.isArray(existing.deleted_user_ids) ? existing.deleted_user_ids : []),
+          ...(Array.isArray(incoming.deleted_user_ids) ? incoming.deleted_user_ids : [])
+        ].map((id: any) => Number(id)).filter((id: number) => !isNaN(id)))
+      );
+
+      // Merge collections so concurrent devices never lose newly created/edited users, exams, questions, or submissions
+      const mergedUsers = mergeUsers(existing.users || [], incoming.users || [], mergedDeletedUserIds);
       // Re-normalize sequential or unique IDs while preserving existing IDs
       const mergedExams = mergeById(existing.exams || [], incoming.exams || [], "id");
       const mergedQuestions = mergeById(existing.questions || [], incoming.questions || [], "id");
@@ -61,6 +95,7 @@ export default async (req: Request, _context: Context) => {
       const finalDb = {
         settings: mergedSettings,
         users: mergedUsers,
+        deleted_user_ids: mergedDeletedUserIds,
         exams: mergedExams,
         questions: mergedQuestions,
         student_exams: mergedStudentExams,

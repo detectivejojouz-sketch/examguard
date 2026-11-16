@@ -532,23 +532,47 @@ function setupAntiCheatingListeners() {
         reportSuspicious('cut_attempt', 'Matnni kesib olishga urinildi (Ctrl+X)');
     });
 
-    // 5. Prohibited shortcuts (DevTools, Source, Print, Save, SelectAll)
-    document.addEventListener('keydown', (e) => {
+    // 5. Prohibited shortcuts (DevTools F12, Source, Print, Save, SelectAll) - Capture Phase
+    window.addEventListener('keydown', (e) => {
         const key = (e.key || '').toUpperCase();
-        if (e.key === 'F12' ||
-            (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(key)) ||
-            (e.ctrlKey && ['U', 'P', 'S', 'A'].includes(key))) {
+        const code = (e.code || '');
+        const keyCode = e.keyCode || e.which || 0;
+        const ctrlOrMeta = Boolean(e.ctrlKey || e.metaKey);
+
+        if (e.key === 'F12' || code === 'F12' || keyCode === 123) {
             e.preventDefault();
             e.stopPropagation();
-            reportSuspicious('devtools_attempt', `Dasturchilar paneli yoki taqiqlangan klaviatura kombinatsiyasi bosildi (${e.key})`);
+            reportSuspicious('devtools_attempt', 'Dasturchilar paneli (F12 / DevTools) tugmasi bosildi va bloklandi', true);
             return false;
         }
-        if (e.key === 'PrintScreen' || (e.shiftKey && (e.key === 'S' || e.key === 's') && (e.metaKey || e.ctrlKey))) {
+        if (ctrlOrMeta && e.shiftKey && ['I', 'J', 'C', 'K'].includes(key)) {
             e.preventDefault();
-            reportSuspicious('screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Snipping Tool)');
+            e.stopPropagation();
+            reportSuspicious('devtools_attempt', `Dasturchilar paneli (Ctrl+Shift+${key}) kombinatsiyasi bosildi va bloklandi`, true);
             return false;
         }
-    });
+        if (ctrlOrMeta && ['U', 'P', 'S', 'A'].includes(key)) {
+            e.preventDefault();
+            e.stopPropagation();
+            reportSuspicious('devtools_attempt', `Taqiqlangan klaviatura kombinatsiyasi (Ctrl+${key}) bosildi va bloklandi`, true);
+            return false;
+        }
+        if (e.key === 'PrintScreen' || code === 'PrintScreen' || keyCode === 44 || (e.shiftKey && key === 'S' && ctrlOrMeta)) {
+            e.preventDefault();
+            e.stopPropagation();
+            reportSuspicious('screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Snipping Tool)', true);
+            return false;
+        }
+    }, true);
+
+    window.addEventListener('keyup', (e) => {
+        const code = (e.code || '');
+        const keyCode = e.keyCode || e.which || 0;
+        if (e.key === 'PrintScreen' || code === 'PrintScreen' || keyCode === 44) {
+            e.preventDefault();
+            reportSuspicious('screenshot_attempt', 'Ekran tasvirini olishga urinildi (PrintScreen / Snipping Tool)', true);
+        }
+    }, true);
 
     // 6. Text selection and Drag-and-Drop prevention
     document.addEventListener('dragstart', (e) => e.preventDefault());
@@ -1056,15 +1080,16 @@ async function submitExamWithMedia() {
 
 const lastEventTimes = {};
 
-async function reportSuspicious(eventType, details) {
-    if (isGracePeriod || isAudioInitializing || isExamFinishing) {
+async function reportSuspicious(eventType, details, forceRecord = false) {
+    if (isExamFinishing) return;
+    if (!forceRecord && (isGracePeriod || isAudioInitializing)) {
         console.log("Ignored during initialization grace period:", eventType);
         return;
     }
 
     const now = Date.now();
-    // Micro-debounce: 3.5s for continuous state events (camera/voice/split-screen), 1.2s for action events
-    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit'].includes(eventType)) ? 3500 : 1200;
+    // Micro-debounce: 3.5s for continuous state events (camera/voice/split-screen), 600ms for action events
+    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit'].includes(eventType)) ? 3500 : 600;
     if (lastEventTimes[eventType] && (now - lastEventTimes[eventType] < minCooldown)) {
         return;
     }
