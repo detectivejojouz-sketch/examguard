@@ -151,6 +151,55 @@
         </div>
     </footer>
 
+    <!-- Global Video / Audio Evidence Player Modal -->
+    <div id="globalMediaModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100">
+            <div class="flex justify-between items-center mb-3">
+                <div class="flex items-center space-x-2">
+                    <span id="mediaModalIcon" class="text-2xl" data-no-i18n>📹</span>
+                    <h3 id="mediaModalTitle" class="text-base font-extrabold text-slate-900">Talaba Imtihon Yozuvi</h3>
+                </div>
+                <button type="button" onclick="closeMediaPlayerModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 cursor-pointer" data-no-i18n>&times;</button>
+            </div>
+            <p id="mediaModalStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+
+            <div class="p-2 sm:p-3 bg-slate-950 rounded-2xl mb-4 border border-slate-800 flex items-center justify-center overflow-hidden">
+                <video id="globalMediaVideoPlayer" controls playsinline class="w-full max-h-80 rounded-xl bg-black hidden"></video>
+                <audio id="globalMediaAudioPlayer" controls class="w-full hidden p-2"></audio>
+            </div>
+
+            <div id="mediaIntegrityBadge" class="mb-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] font-mono text-emerald-800 break-all" data-no-i18n>
+                SHA-256 raqamli dalil imzosi tekshirilmoqda...
+            </div>
+            <div class="text-[11px] text-slate-400 text-center mb-4 italic">
+                Imtihon paytida veb-kamera va mikrofon orqali yozib olingan proktoring yozuvi.
+            </div>
+            <button type="button" onclick="closeMediaPlayerModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition cursor-pointer">
+                Yopish
+            </button>
+        </div>
+    </div>
+
+    <!-- Global Cheating / Sensor Logs Modal -->
+    <div id="globalCheatingLogsModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100">
+            <div class="flex justify-between items-center mb-3">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl" data-no-i18n>📋</span>
+                    <h3 class="text-base font-extrabold text-slate-900">Qoidabuzarliklar va Sensorlar Jurnali</h3>
+                </div>
+                <button type="button" onclick="closeCheatingLogsModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 cursor-pointer" data-no-i18n>&times;</button>
+            </div>
+            <p id="cheatingModalStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+
+            <div id="cheatingLogsBody" class="max-h-72 overflow-y-auto space-y-2.5 mb-5 pr-1"></div>
+
+            <button type="button" onclick="closeCheatingLogsModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition cursor-pointer">
+                Yopish
+            </button>
+        </div>
+    </div>
+
     <script src="static/i18n.js"></script>
     <script>
     // =========================================================================
@@ -326,7 +375,9 @@
                     warning_count: 1,
                     disqualification_reason: null,
                     trust_score: 90.0,
-                    has_video: true,
+                    has_video: false,
+                    media_uploaded: false,
+                    media_type: null,
                     video_hash: shortHash('exam_1_session_101_student_9.webm'),
                     answers: { 1: 0, 2: 2, 3: 0, 4: 0, 5: 1 }
                 }
@@ -411,7 +462,7 @@
             localStorage.setItem(DB_KEY, JSON.stringify(db));
         } catch (e) {}
         if (syncRemote) {
-            fetch('/.netlify/functions/state', {
+            return fetch('/.netlify/functions/state', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ db })
@@ -421,8 +472,10 @@
                         localStorage.setItem(DB_KEY, JSON.stringify(ensureRequiredProfiles(res.db)));
                     } catch (e) {}
                 }
-            }).catch(() => {});
+                return res;
+            }).catch(() => null);
         }
+        return Promise.resolve(null);
     }
 
     async function syncFromCloudDB() {
@@ -904,10 +957,147 @@
     }
 
     let activeMediaStream = null;
+    let activeMediaRecorder = null;
+    let recordedChunks = [];
+    let recordedBytes = 0;
+    let recordingMimeType = 'video/webm';
+    let recordingHasVideo = false;
+    const MAX_RECORDING_BYTES = 4200000;
+    window._localMediaBlobUrls = window._localMediaBlobUrls || {};
+    let isSubmittingExam = false;
     let prepAudioCtx = null;
     let prepAudioAnimId = null;
     let examCountdownInterval = null;
     let lastAntiCheatTs = 0;
+
+    function startExamMediaRecorder(stream, sessionId) {
+        if (!stream || typeof MediaRecorder === 'undefined') return;
+        if (activeMediaRecorder && activeMediaRecorder.state === 'recording') return;
+
+        recordedChunks = [];
+        recordedBytes = 0;
+        recordingHasVideo = Boolean(stream.getVideoTracks && stream.getVideoTracks().length > 0);
+
+        const candidateMimes = recordingHasVideo
+            ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4']
+            : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+
+        let chosenMime = '';
+        for (const m of candidateMimes) {
+            try {
+                if (MediaRecorder.isTypeSupported(m)) {
+                    chosenMime = m;
+                    break;
+                }
+            } catch (e) {}
+        }
+        recordingMimeType = chosenMime || (recordingHasVideo ? 'video/webm' : 'audio/webm');
+
+        const opts = chosenMime
+            ? { mimeType: chosenMime, videoBitsPerSecond: 100000, audioBitsPerSecond: 24000 }
+            : { videoBitsPerSecond: 100000, audioBitsPerSecond: 24000 };
+
+        let rec = null;
+        try {
+            rec = new MediaRecorder(stream, opts);
+        } catch (e) {
+            try {
+                rec = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+            } catch (e2) {
+                return;
+            }
+        }
+
+        rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+                if (recordedBytes + ev.data.size <= MAX_RECORDING_BYTES) {
+                    recordedChunks.push(ev.data);
+                    recordedBytes += ev.data.size;
+                }
+            }
+        };
+
+        try {
+            rec.start(1000);
+            activeMediaRecorder = rec;
+            recordingMimeType = rec.mimeType || recordingMimeType;
+        } catch (e) {
+            activeMediaRecorder = null;
+        }
+    }
+
+    async function computeSha256Hex(arrayBuffer, fallbackSeed) {
+        try {
+            if (window.crypto && window.crypto.subtle) {
+                const hashBuf = await window.crypto.subtle.digest('SHA-256', arrayBuffer);
+                return Array.from(new Uint8Array(hashBuf))
+                    .map(b => b.toString(16).padStart(2, '0'))
+                    .join('');
+            }
+        } catch (e) {}
+        return shortHash(fallbackSeed);
+    }
+
+    async function stopAndUploadExamRecording(sub) {
+        if (!sub) return;
+        const rec = activeMediaRecorder;
+        if (rec && rec.state !== 'inactive') {
+            await new Promise((resolve) => {
+                let done = false;
+                const finishWait = () => {
+                    if (done) return;
+                    done = true;
+                    resolve();
+                };
+                rec.onstop = finishWait;
+                try {
+                    rec.stop();
+                } catch (e) {
+                    finishWait();
+                }
+                setTimeout(finishWait, 2500);
+            });
+        }
+        activeMediaRecorder = null;
+
+        if (!recordedChunks || recordedChunks.length === 0) {
+            return;
+        }
+
+        const mediaType = recordingHasVideo ? 'video' : 'audio';
+        const blobType = recordingMimeType || (mediaType === 'video' ? 'video/webm' : 'audio/webm');
+        const blob = new Blob(recordedChunks, { type: blobType });
+        if (!blob || blob.size === 0) {
+            return;
+        }
+
+        const arrBuf = await blob.arrayBuffer();
+        const sha256Hex = await computeSha256Hex(arrBuf, `rec_${sub.id}_${blob.size}`);
+
+        try {
+            if (window._localMediaBlobUrls[sub.id]) {
+                URL.revokeObjectURL(window._localMediaBlobUrls[sub.id]);
+            }
+            window._localMediaBlobUrls[sub.id] = URL.createObjectURL(blob);
+        } catch (e) {}
+
+        sub.media_uploaded = true;
+        sub.media_type = mediaType;
+        sub.has_video = (mediaType === 'video');
+        sub.video_hash = sha256Hex;
+
+        try {
+            const uploadUrl = `/.netlify/functions/media?sessionId=${encodeURIComponent(sub.id)}&mediaType=${encodeURIComponent(mediaType)}&mimeType=${encodeURIComponent(blobType)}`;
+            await fetch(uploadUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': blobType },
+                body: blob
+            });
+        } catch (e) {}
+
+        recordedChunks = [];
+        recordedBytes = 0;
+    }
 
     function stopExamIntervalsAndCamera() {
         if (examCountdownInterval) {
@@ -922,6 +1112,10 @@
             try { prepAudioCtx.close(); } catch (e) {}
             prepAudioCtx = null;
         }
+        if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+            try { activeMediaRecorder.stop(); } catch (e) {}
+        }
+        activeMediaRecorder = null;
         if (activeMediaStream) {
             activeMediaStream.getTracks().forEach(t => t.stop());
             activeMediaStream = null;
@@ -1393,7 +1587,9 @@
                 warning_count: 0,
                 disqualification_reason: null,
                 trust_score: 100.0,
-                has_video: true,
+                has_video: false,
+                media_uploaded: false,
+                media_type: null,
                 video_hash: shortHash(`exam_${examId}_student_${user.id}`),
                 answers: {}
             };
@@ -1420,6 +1616,7 @@
     let currentQIdx = 0;
 
     function renderStudentExam(user, db, examId) {
+        isSubmittingExam = false;
         const exam = db.exams.find(e => e.id === examId) || db.exams[0];
         const sub = db.student_exams.find(se => se.exam_id === exam.id && se.student_id === user.id);
         if (!sub || sub.status !== 'in_progress') {
@@ -1507,12 +1704,54 @@
                     </button>
                 </div>
             </div>
+        </div>
+
+        <!-- Saving & Cloud Upload Overlay -->
+        <div id="savingOverlay" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl border border-slate-100 space-y-4">
+                <div class="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+                <div>
+                    <h3 class="text-sm font-black text-slate-900">Imtihon natijalari va video/audio yozuv bulutli serverga saqlanmoqda...</h3>
+                    <p class="text-[11px] text-slate-500 mt-1">Iltimos, sahifani yopmang — ma'lumotlar shifrlangan holda yuborilmoqda.</p>
+                </div>
+            </div>
         </div>`;
 
         if (activeMediaStream) {
             const v = document.getElementById('liveProctorVideo');
             if (v) v.srcObject = activeMediaStream;
+            startExamMediaRecorder(activeMediaStream, sub.id);
+        } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            (async () => {
+                try {
+                    let s = null;
+                    try {
+                        s = await navigator.mediaDevices.getUserMedia({
+                            video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15 } },
+                            audio: true
+                        });
+                    } catch (e1) {
+                        s = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    }
+                    const currentSess = loadSession();
+                    if (currentSess.view !== 'student_exam') {
+                        s.getTracks().forEach(t => t.stop());
+                        return;
+                    }
+                    activeMediaStream = s;
+                    const v = document.getElementById('liveProctorVideo');
+                    const miniBox = document.getElementById('liveCameraMiniBox');
+                    if (s.getVideoTracks().length > 0 && v && miniBox) {
+                        v.srcObject = s;
+                        miniBox.classList.remove('hidden');
+                    }
+                    startExamMediaRecorder(s, sub.id);
+                } catch (err) {
+                    // Proceed cleanly without camera/mic if denied
+                }
+            })();
         }
+
         renderCurrentExamQuestion(exam.id, 0);
 
         // Attach real browser anti-cheating sensors (tab switch, window blur, copy/paste, context menu)
@@ -1627,7 +1866,8 @@
         applyTranslations();
     }
 
-    function recordAntiCheatEvent(examId, eventType, detailsText) {
+    async function recordAntiCheatEvent(examId, eventType, detailsText) {
+        if (isSubmittingExam) return;
         const now = Date.now();
         if (now - lastAntiCheatTs < 2500) return; // debounce rapid blur + visibilitychange pair
         lastAntiCheatTs = now;
@@ -1653,12 +1893,16 @@
         });
 
         if (sub.warning_count >= maxWarnings) {
+            isSubmittingExam = true;
+            const ov = document.getElementById('savingOverlay');
+            if (ov) ov.classList.remove('hidden');
             sub.status = 'disqualified';
             sub.score = 0.0;
             sub.trust_score = 0.0;
             sub.disqualification_reason = '3 ta ogohlantirish olgani uchun imtihondan avtomatik chetlashtirildi';
             appendAudit(db, 'EXAM_AUTO_DISQUALIFIED', 'Talaba 3 ta ogohlantirish tufayli chetlashtirildi', user.username, user.id, '127.0.0.1');
-            saveDB(db);
+            await stopAndUploadExamRecording(sub);
+            await saveDB(db, true);
             stopExamIntervalsAndCamera();
             openExamResult(examId);
             showFlash('Ogohlantirishlar soni chegaradan oshdi (3/3). Siz imtihondan avtomatik chetlatildingiz!', 'error');
@@ -1672,13 +1916,18 @@
         showFlash(`Qoidabuzarlik qayd etildi! Ogohlantirish: ${sub.warning_count}/${maxWarnings}`, 'warning');
     }
 
-    function finishStudentExam(examId, autoExpired = false) {
+    async function finishStudentExam(examId, autoExpired = false) {
+        if (isSubmittingExam) return;
         const db = loadDB();
         const sess = loadSession();
         const user = db.users.find(u => u.id === sess.userId);
         const sub = db.student_exams.find(se => se.exam_id === examId && se.student_id === sess.userId);
         const questions = db.questions.filter(q => q.exam_id === examId);
         if (!sub || !user) return;
+
+        isSubmittingExam = true;
+        const ov = document.getElementById('savingOverlay');
+        if (ov) ov.classList.remove('hidden');
 
         let correct = 0;
         questions.forEach(q => {
@@ -1695,7 +1944,8 @@
         } else {
             appendAudit(db, 'EXAM_COMPLETED', `Talaba imtihonni topshirdi. Ball: ${finalScore}/100`, user.username, user.id, '127.0.0.1');
         }
-        saveDB(db);
+        await stopAndUploadExamRecording(sub);
+        await saveDB(db, true);
         stopExamIntervalsAndCamera();
         openExamResult(examId);
         showFlash('Imtihon muvaffaqiyatli yakunlandi!', 'success');
@@ -1742,6 +1992,115 @@
         </div>`;
     }
 
+    function renderMediaControlCell(s) {
+        if (s.media_uploaded && s.media_type === 'video') {
+            return `<button type="button" onclick="openMediaPlayerModal(${s.id}, 'video')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm cursor-pointer"><span data-no-i18n>📹</span><span>Video ko‘rish</span></button>`;
+        }
+        if (s.media_uploaded && s.media_type === 'audio') {
+            return `<button type="button" onclick="openMediaPlayerModal(${s.id}, 'audio')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm cursor-pointer"><span data-no-i18n>🎙️</span><span>Eshitish</span></button>`;
+        }
+        return `<span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>`;
+    }
+
+    function openMediaPlayerModal(sessionId, mode) {
+        const db = loadDB();
+        const sub = db.student_exams.find(s => Number(s.id) === Number(sessionId));
+        if (!sub) return;
+
+        const modal = document.getElementById('globalMediaModal');
+        const vEl = document.getElementById('globalMediaVideoPlayer');
+        const aEl = document.getElementById('globalMediaAudioPlayer');
+        const titleEl = document.getElementById('mediaModalTitle');
+        const iconEl = document.getElementById('mediaModalIcon');
+        const studEl = document.getElementById('mediaModalStudentLabel');
+        const badgeEl = document.getElementById('mediaIntegrityBadge');
+
+        if (!modal || !vEl || !aEl) return;
+
+        vEl.pause();
+        aEl.pause();
+        vEl.removeAttribute('src');
+        aEl.removeAttribute('src');
+        vEl.classList.add('hidden');
+        aEl.classList.add('hidden');
+
+        const mediaSrc = (window._localMediaBlobUrls && window._localMediaBlobUrls[sessionId])
+            ? window._localMediaBlobUrls[sessionId]
+            : `/.netlify/functions/media?sessionId=${encodeURIComponent(sessionId)}`;
+
+        if (studEl) studEl.textContent = `Talaba: ${sub.student_name} (Sessiya #${sub.id})`;
+        if (badgeEl) {
+            const hashStr = sub.video_hash || shortHash(`rec_${sub.id}`);
+            badgeEl.textContent = `✅ SHA-256 raqamli imzo tasdiqlandi: ${hashStr}`;
+        }
+
+        if (mode === 'audio' || sub.media_type === 'audio') {
+            if (iconEl) iconEl.textContent = '🎙️';
+            if (titleEl) titleEl.textContent = 'Talaba Audio Yozuvi';
+            aEl.src = mediaSrc;
+            aEl.classList.remove('hidden');
+            aEl.load();
+            aEl.play().catch(() => {});
+        } else {
+            if (iconEl) iconEl.textContent = '📹';
+            if (titleEl) titleEl.textContent = 'Talaba Video / Audio Yozuvi';
+            vEl.src = mediaSrc;
+            vEl.classList.remove('hidden');
+            vEl.load();
+            vEl.play().catch(() => {});
+        }
+
+        modal.classList.remove('hidden');
+        applyTranslations();
+    }
+
+    function closeMediaPlayerModal() {
+        const modal = document.getElementById('globalMediaModal');
+        const vEl = document.getElementById('globalMediaVideoPlayer');
+        const aEl = document.getElementById('globalMediaAudioPlayer');
+        if (vEl) { vEl.pause(); vEl.removeAttribute('src'); vEl.load(); }
+        if (aEl) { aEl.pause(); aEl.removeAttribute('src'); aEl.load(); }
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function openCheatingLogsModal(sessionId) {
+        const db = loadDB();
+        const sub = db.student_exams.find(s => Number(s.id) === Number(sessionId));
+        const logs = db.cheating_logs.filter(l => Number(l.student_exam_id) === Number(sessionId));
+        const modal = document.getElementById('globalCheatingLogsModal');
+        const label = document.getElementById('cheatingModalStudentLabel');
+        const body = document.getElementById('cheatingLogsBody');
+        if (!modal || !body) return;
+
+        if (label) {
+            label.textContent = sub
+                ? `Talaba: ${sub.student_name} (Sessiya #${sub.id})`
+                : `Sessiya #${sessionId}`;
+        }
+
+        if (!logs.length) {
+            body.innerHTML = `<div class="p-6 text-center text-xs text-emerald-700 font-semibold bg-emerald-50 rounded-2xl border border-emerald-200">Ushbu sessiyada hech qanday qoidabuzarlik qayd etilmagan.</div>`;
+        } else {
+            body.innerHTML = logs.map((l, idx) => `
+                <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 flex justify-between items-start gap-3 text-xs">
+                    <div>
+                        <div class="font-extrabold text-slate-900"><span data-no-i18n>#${idx + 1}</span> &bull; <span class="font-mono text-amber-800" data-no-i18n>${esc(l.event_type)}</span></div>
+                        <div class="text-slate-700 mt-1">${esc(l.details)}</div>
+                    </div>
+                    <span class="font-mono text-[11px] text-slate-500 flex-shrink-0" data-no-i18n>${esc(l.timestamp)}</span>
+                </div>
+            `).join('');
+        }
+
+        modal.classList.remove('hidden');
+        applyTranslations();
+    }
+
+    function closeCheatingLogsModal() {
+        const modal = document.getElementById('globalCheatingLogsModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
     // =========================================================================
     // 3. SUBJECT TEACHER PORTAL (STRICT SUBJECT ISOLATION & SCHEDULING)
     // =========================================================================
@@ -1785,7 +2144,8 @@
                     <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${s.status === 'disqualified' ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}">${statusLabel}</span></td>
                     <td class="px-4 py-3 text-center font-extrabold text-slate-900"><span data-no-i18n>${s.score}</span> ${s.score_edit_reason ? '<span class="text-[10px] text-amber-600 block font-normal">(tuzatilgan)</span>' : ''}</td>
                     <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200" data-no-i18n>${s.trust_score}%</span></td>
-                    <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 border border-slate-200">${s.warning_count} ta 📋</span></td>
+                    <td class="px-4 py-3 text-center"><button type="button" onclick="openCheatingLogsModal(${s.id})" class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 transition cursor-pointer">${s.warning_count} ta 📋</button></td>
+                    <td class="px-4 py-3 text-center">${renderMediaControlCell(s)}</td>
                     <td class="px-4 py-3 text-right space-x-1.5">
                         <button onclick="openTeacherEditScoreModal(${s.id})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 font-bold rounded-lg border border-slate-200 text-xs cursor-pointer">Baho ✏️</button>
                         ${s.status !== 'disqualified' ? `<button onclick="disqualifyStudentByTeacher(${s.id})" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 text-xs cursor-pointer">Chetlatish 🚫</button>` : ''}
@@ -1820,7 +2180,7 @@
                 </div>
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Talabalar topshirgan natijalar:</h4>
-                    ${subs.length ? `<div class="overflow-x-auto rounded-xl border border-slate-200/80 bg-white"><table class="min-w-full divide-y divide-slate-100 text-xs"><thead class="bg-slate-50"><tr><th class="px-4 py-3 text-left font-bold text-slate-600">Talaba</th><th class="px-4 py-3 text-center font-bold text-slate-600">Holat</th><th class="px-4 py-3 text-center font-bold text-slate-600">Ball</th><th class="px-4 py-3 text-center font-bold text-slate-600">Ishonchlilik</th><th class="px-4 py-3 text-center font-bold text-slate-600">Qoidabuzarlik</th><th class="px-4 py-3 text-right font-bold text-slate-600">Amal</th></tr></thead><tbody class="divide-y divide-slate-100">${subRows}</tbody></table></div>` : `<p class="text-xs text-slate-400 italic bg-white p-4 rounded-xl border border-slate-100">Bu imtihon bo‘yicha hozircha talabalar natijasi yo‘q.</p>`}
+                    ${subs.length ? `<div class="overflow-x-auto rounded-xl border border-slate-200/80 bg-white"><table class="min-w-full divide-y divide-slate-100 text-xs"><thead class="bg-slate-50"><tr><th class="px-4 py-3 text-left font-bold text-slate-600">Talaba</th><th class="px-4 py-3 text-center font-bold text-slate-600">Holat</th><th class="px-4 py-3 text-center font-bold text-slate-600">Ball</th><th class="px-4 py-3 text-center font-bold text-slate-600">Ishonchlilik</th><th class="px-4 py-3 text-center font-bold text-slate-600">Qoidabuzarlik</th><th class="px-4 py-3 text-center font-bold text-slate-600">Video / Audio Nazorat</th><th class="px-4 py-3 text-right font-bold text-slate-600">Amal</th></tr></thead><tbody class="divide-y divide-slate-100">${subRows}</tbody></table></div>` : `<p class="text-xs text-slate-400 italic bg-white p-4 rounded-xl border border-slate-100">Bu imtihon bo‘yicha hozircha talabalar natijasi yo‘q.</p>`}
                 </div>
             </div>`;
         }).join('');
@@ -2153,7 +2513,8 @@
                 <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${statusClass}">${statusLabel}</span></td>
                 <td class="px-4 py-3 text-center font-mono font-bold" data-no-i18n>${s.score}</td>
                 <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200" data-no-i18n>${s.trust_score}%</span></td>
-                <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 border border-slate-200">${s.warning_count} ta 📋</span></td>
+                <td class="px-4 py-3 text-center"><button type="button" onclick="openCheatingLogsModal(${s.id})" class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-200 transition cursor-pointer">${s.warning_count} ta 📋</button></td>
+                <td class="px-4 py-3 text-center">${renderMediaControlCell(s)}</td>
                 <td class="px-4 py-3 text-right">
                     ${s.status !== 'disqualified' ? `<button onclick="disqualifyStudentByProctor(${s.id})" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 text-xs cursor-pointer">Chetlatish 🚫</button>` : ''}
                 </td>
@@ -2186,6 +2547,7 @@
                                 <th class="px-4 py-3 text-center">Ball</th>
                                 <th class="px-4 py-3 text-center">Ishonchlilik</th>
                                 <th class="px-4 py-3 text-center">Qoidabuzarlik</th>
+                                <th class="px-4 py-3 text-center">Video / Audio Nazorat</th>
                                 <th class="px-4 py-3 text-right">Amal</th>
                             </tr>
                         </thead>

@@ -2760,6 +2760,21 @@
             kaa: "Imtixandı baslawdan aldın \"📹 Kamera hám Mikrofondı tekseriw\" túymesin basıń yamasa tómendegi \"Kamerasız dawam etiw\" siltemesin tańlań.",
             ru: "Перед началом экзамена нажмите «📹 Проверить камеру и микрофон» или выберите «Продолжить без камеры» ниже.",
             en: "Before starting the exam, click \"📹 Check Camera & Microphone\" or select \"Continue without camera\" below."
+        },
+        "Imtihon natijalari va video/audio yozuv bulutli serverga saqlanmoqda...": {
+            kaa: "Imtixan nátiyjeleri hám video/audio jazıw bultlı serverge saqlanbaqta...",
+            ru: "Результаты экзамена и видео/аудиозапись сохраняются в облачном хранилище...",
+            en: "Exam results and video/audio recording are being saved to cloud storage..."
+        },
+        "Iltimos, sahifani yopmang — ma'lumotlar shifrlangan holda yuborilmoqda.": {
+            kaa: "Ótinish, betti jappań — maǵlıwmatlar shifrlanǵan halda jiberilmekte.",
+            ru: "Пожалуйста, не закрывайте страницу — данные отправляются в зашифрованном виде.",
+            en: "Please do not close this page — data is being uploaded securely."
+        },
+        "Ushbu sessiyada hech qanday qoidabuzarlik qayd etilmagan.": {
+            kaa: "Bul sessiyada hesh qanday qaǵıydabuzarlıq dizimge alınbaǵan.",
+            ru: "В данной сессии не зафиксировано ни одного нарушения.",
+            en: "No violations were recorded during this session."
         }
     };
 
