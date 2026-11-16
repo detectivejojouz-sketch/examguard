@@ -19,8 +19,12 @@ def seed():
     # Seed users
     users = [
         ("admin", "Tizim Administratori", hash_password("Admin2026!"), "admin", None),
+        ("abror_admin", "Abror Admin", hash_password("Abror_admin1"), "admin", None),
         ("oqituvchi", "Dotsent A. Rahimov", hash_password("Oqituvchi2026!"), "teacher", "Dasturiy vositalar xavfsizligi"),
+        ("abror_fan", "Abror Bahodirov", hash_password("Abror_fan1"), "teacher", "Dasturiy vositalar xavfsizligi"),
         ("proktor", "Kuzatuvchi Proktor B. Aliyev", hash_password("Proktor2026!"), "proctor", None),
+        ("abror_kuz", "Abror Kuzatuvchi", hash_password("Abror_kuz1"), "proctor", None),
+        ("ksardor", "Komilov Sardor", hash_password("Komilov_2005"), "student", None),
         ("talaba1", "Jasur Karimov (Talaba)", hash_password("Talaba2026!"), "student", None),
         ("talaba2", "Malika Saidova (Talaba)", hash_password("Talaba2026!"), "student", None)
     ]

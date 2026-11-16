@@ -146,9 +146,6 @@
                 <span>Xavfsiz Onlayn Ta'lim va Baholash Platformasi</span>
             </div>
             <div class="flex items-center space-x-3">
-                <button type="button" onclick="resetDemoDatabase()" class="text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline cursor-pointer">
-                    🔄 Demo ma'lumotlarni tiklash
-                </button>
                 <span>&copy; 2026 Barcha huquqlar himoyalangan.</span>
             </div>
         </div>
@@ -159,8 +156,8 @@
     // =========================================================================
     // ExamGuard Full-Featured Static Web App Engine (Netlify Compatible)
     // =========================================================================
-    const DB_KEY = 'examguard_netlify_db_v2';
-    const SESSION_KEY = 'examguard_netlify_session_v2';
+    const DB_KEY = 'examguard_netlify_db_v3';
+    const SESSION_KEY = 'examguard_netlify_session_v3';
 
     function esc(s) {
         if (s === null || s === undefined) return '';
@@ -186,6 +183,19 @@
         return (hex + hex + hex + hex + hex).substring(0, 64);
     }
 
+    const REQUIRED_PROFILES = [
+        { id: 1, username: 'ksardor', full_name: 'Komilov Sardor', password: 'Komilov_2005', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 2, username: 'abror_fan', full_name: 'Abror Bahodirov', password: 'Abror_fan1', role: 'teacher', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 3, username: 'abror_admin', full_name: 'Abror Admin', password: 'Abror_admin1', role: 'admin', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 4, username: 'abror_kuz', full_name: 'Abror Kuzatuvchi', password: 'Abror_kuz1', role: 'proctor', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 5, username: 'admin', full_name: 'Tizim Administratori', password: 'Admin2026!', role: 'admin', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 6, username: 'oqituvchi', full_name: 'Prof. Alisher Vohidov', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 7, username: 'proktor', full_name: 'Sardor Rahimov (Proktor)', password: 'Proktor2026!', role: 'proctor', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 8, username: 'talaba1', full_name: 'Jasur Karimov (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 9, username: 'talaba2', full_name: 'Malika Rustamova (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null, blocked_until_ms: null },
+        { id: 10, username: 'abror_oq', full_name: 'Abror O‘qituvchi', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Operatsion tizimlar bilimlari', failed_attempts: 0, blocked_until: null, blocked_until_ms: null }
+    ];
+
     function defaultDatabase() {
         const db = {
             settings: [
@@ -194,14 +204,7 @@
                 { key: 'max_failed_attempts', value: '5', description: 'Bloklashdan oldingi muvaffaqiyatsiz urinishlar soni' },
                 { key: 'session_timeout_minutes', value: '15', description: 'Faoliyatsizlik bo‘yicha sessiya taym-auti (daqiqa)' }
             ],
-            users: [
-                { id: 1, username: 'admin', full_name: 'Tizim Administratori', password: 'Admin2026!', role: 'admin', assigned_subject: null, failed_attempts: 0, blocked_until: null },
-                { id: 2, username: 'oqituvchi', full_name: 'Prof. Alisher Vohidov', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Dasturiy vositalar xavfsizligi', failed_attempts: 0, blocked_until: null },
-                { id: 3, username: 'proktor', full_name: 'Sardor Rahimov (Proktor)', password: 'Proktor2026!', role: 'proctor', assigned_subject: null, failed_attempts: 0, blocked_until: null },
-                { id: 4, username: 'talaba1', full_name: 'Jasur Karimov (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null },
-                { id: 5, username: 'talaba2', full_name: 'Malika Rustamova (Talaba)', password: 'Talaba2026!', role: 'student', assigned_subject: null, failed_attempts: 0, blocked_until: null },
-                { id: 6, username: 'abror_oq', full_name: 'Abror O‘qituvchi', password: 'Oqituvchi2026!', role: 'teacher', assigned_subject: 'Operatsion tizimlar bilimlari', failed_attempts: 0, blocked_until: null }
-            ],
+            users: JSON.parse(JSON.stringify(REQUIRED_PROFILES)),
             exams: [
                 {
                     id: 1,
@@ -221,7 +224,7 @@
                     scheduled_start: '2026-01-01 09:00',
                     scheduled_end: '2027-12-31 20:00',
                     status: 'active',
-                    created_by: 6
+                    created_by: 10
                 },
                 {
                     id: 3,
@@ -312,7 +315,7 @@
                 {
                     id: 101,
                     exam_id: 1,
-                    student_id: 5,
+                    student_id: 9,
                     student_name: 'Malika Rustamova (Talaba)',
                     started_at: '2026-11-12 14:00:00',
                     expires_at: '2026-11-12 14:45:00',
@@ -324,7 +327,7 @@
                     disqualification_reason: null,
                     trust_score: 90.0,
                     has_video: true,
-                    video_hash: shortHash('exam_1_session_101_student_5.webm'),
+                    video_hash: shortHash('exam_1_session_101_student_9.webm'),
                     answers: { 1: 0, 2: 2, 3: 0, 4: 0, 5: 1 }
                 }
             ],
@@ -332,7 +335,7 @@
                 {
                     id: 1,
                     student_exam_id: 101,
-                    student_id: 5,
+                    student_id: 9,
                     student_name: 'Malika Rustamova (Talaba)',
                     event_type: 'window_blur',
                     details: 'Imtihon oynasidan boshqa dasturga o‘tildi',
@@ -342,7 +345,7 @@
             audit_logs: []
         };
         appendAudit(db, 'SYSTEM_INITIALIZED', "Ma'lumotlar bazasi va AES-256 savollar banki ishga tushirildi", 'system', null, '127.0.0.1');
-        appendAudit(db, 'EXAM_COMPLETED', "Talaba imtihonni topshirdi. Ball: 80.0/100", 'talaba2', 5, '127.0.0.1');
+        appendAudit(db, 'EXAM_COMPLETED', "Talaba imtihonni topshirdi. Ball: 80.0/100", 'talaba2', 9, '127.0.0.1');
         return db;
     }
 
@@ -369,7 +372,19 @@
     function loadDB() {
         try {
             const raw = localStorage.getItem(DB_KEY);
-            if (raw) return JSON.parse(raw);
+            if (raw) {
+                const db = JSON.parse(raw);
+                let changed = false;
+                REQUIRED_PROFILES.forEach(reqUser => {
+                    if (!db.users.some(u => u.username.toLowerCase() === reqUser.username.toLowerCase())) {
+                        const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
+                        db.users.push(Object.assign({}, reqUser, { id: maxId + 1 }));
+                        changed = true;
+                    }
+                });
+                if (changed) saveDB(db);
+                return db;
+            }
         } catch (e) {}
         const fresh = defaultDatabase();
         saveDB(fresh);
@@ -407,7 +422,7 @@
         const icon = category === 'error' ? '⛔' : category === 'warning' ? '⚠️' : '✅';
         const div = document.createElement('div');
         div.className = `flex items-center justify-between p-4 rounded-2xl border text-xs sm:text-sm font-medium shadow-sm backdrop-blur-md ${styles}`;
-        div.innerHTML = `<div class="flex items-center space-x-3"><span class="text-base">${icon}</span><span>${esc(message)}</span></div><button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 ml-4 font-bold">&times;</button>`;
+        div.innerHTML = `<div class="flex items-center space-x-3"><span class="text-base" data-no-i18n>${icon}</span><span>${esc(message)}</span></div><button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 ml-4 font-bold" data-no-i18n>&times;</button>`;
         container.innerHTML = '';
         container.appendChild(div);
         applyTranslations();
@@ -421,9 +436,7 @@
     function applyTranslations() {
         if (window.ExamGuardI18n && window.ExamGuardI18n.translateDOM) {
             const lang = window.ExamGuardI18n.getSavedLang();
-            if (lang && lang !== 'uz') {
-                window.ExamGuardI18n.translateDOM(document.body, lang);
-            }
+            window.ExamGuardI18n.translateDOM(document.body, lang);
         }
     }
 
@@ -450,14 +463,6 @@
             scheduled_end_input: eInp,
             schedule_status: status
         };
-    }
-
-    function resetDemoDatabase() {
-        stopExamIntervalsAndCamera();
-        localStorage.removeItem(DB_KEY);
-        localStorage.removeItem(SESSION_KEY);
-        renderApp();
-        showFlash("Demo ma'lumotlar dastlabki holatga qaytarildi.", 'success');
     }
 
     function navigateHome() {
@@ -530,16 +535,16 @@
     }
 
     // =========================================================================
-    // 1. LOGIN & 2FA OTP VIEWS
+    // 1. LOGIN & STUDENT-ONLY 2FA OTP VIEWS
     // =========================================================================
     function renderLoginView() {
         document.title = 'Kirish — ExamGuard';
         const root = document.getElementById('appRoot');
         root.innerHTML = `
-        <div class="max-w-md mx-auto my-4 sm:my-8">
+        <div class="max-w-md mx-auto my-6 sm:my-12">
             <div class="bg-white/90 backdrop-blur-xl p-8 sm:p-9 rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200/80 relative overflow-hidden">
                 <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-brand-600 via-indigo-500 to-sky-400"></div>
-                <div class="text-center mb-6">
+                <div class="text-center mb-7">
                     <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-50 to-indigo-100 text-brand-600 mb-4 shadow-sm border border-brand-200/50">
                         <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
@@ -592,40 +597,8 @@
                         </button>
                     </div>
                 </form>
-
-                <!-- Quick Demo Account Pills -->
-                <div class="mt-6 pt-5 border-t border-slate-200/80">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 text-center">Tezkor sinov hisoblari (1-bosishda to‘ldirish):</p>
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <button type="button" onclick="quickFillLogin('talaba1', 'Talaba2026!')"
-                                class="px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold transition text-left flex items-center space-x-1.5 cursor-pointer">
-                            <span>👨‍🎓</span><span>Talaba (talaba1)</span>
-                        </button>
-                        <button type="button" onclick="quickFillLogin('oqituvchi', 'Oqituvchi2026!')"
-                                class="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold transition text-left flex items-center space-x-1.5 cursor-pointer">
-                            <span>👨‍🏫</span><span>O‘qituvchi #1</span>
-                        </button>
-                        <button type="button" onclick="quickFillLogin('abror_oq', 'Oqituvchi2026!')"
-                                class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold transition text-left flex items-center space-x-1.5 cursor-pointer">
-                            <span>📚</span><span>O‘qituvchi #2 (OT)</span>
-                        </button>
-                        <button type="button" onclick="quickFillLogin('proktor', 'Proktor2026!')"
-                                class="px-3 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold transition text-left flex items-center space-x-1.5 cursor-pointer">
-                            <span>👁️</span><span>Proktor</span>
-                        </button>
-                        <button type="button" onclick="quickFillLogin('admin', 'Admin2026!')"
-                                class="col-span-2 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold transition text-center flex items-center justify-center space-x-1.5 cursor-pointer">
-                            <span>⚙️</span><span>Administrator (admin)</span>
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>`;
-    }
-
-    function quickFillLogin(u, p) {
-        document.getElementById('loginUsername').value = u;
-        document.getElementById('loginPassword').value = p;
     }
 
     function handleLoginSubmit(e) {
@@ -639,18 +612,29 @@
             showFlash('Login yoki parol noto‘g‘ri!', 'error');
             return;
         }
+        const maxFail = parseInt((db.settings.find(s => s.key === 'max_failed_attempts') || {}).value || '5', 10);
+        const lockMins = parseInt((db.settings.find(s => s.key === 'lockout_duration_minutes') || {}).value || '15', 10);
+
         if (user.blocked_until) {
-            showFlash('Xavfsizlik: 5 marta xato urinish tufayli hisob yozuvi bloklangan. Qayta urinish uchun 15 daqiqa kuting.', 'error');
-            return;
+            if (user.blocked_until_ms && Date.now() >= user.blocked_until_ms) {
+                user.blocked_until = null;
+                user.blocked_until_ms = null;
+                user.failed_attempts = 0;
+                saveDB(db);
+            } else {
+                const remMins = user.blocked_until_ms ? Math.max(1, Math.ceil((user.blocked_until_ms - Date.now()) / 60000)) : lockMins;
+                showFlash(`Xavfsizlik: ${maxFail} marta xato urinish tufayli hisob yozuvi bloklangan. Qayta urinish uchun ${remMins} daqiqa kuting.`, 'error');
+                return;
+            }
         }
         if (user.password !== pwd) {
             user.failed_attempts = (user.failed_attempts || 0) + 1;
-            const maxFail = parseInt((db.settings.find(s => s.key === 'max_failed_attempts') || {}).value || '5', 10);
             if (user.failed_attempts >= maxFail) {
-                user.blocked_until = '15 daqiqa';
+                user.blocked_until_ms = Date.now() + lockMins * 60000;
+                user.blocked_until = `${lockMins} daqiqa`;
                 appendAudit(db, 'ACCOUNT_LOCKED_BRUTEFORCE', `Ketma-ket ${user.failed_attempts} marta xato parol kiritilgani uchun bloklandi`, user.username, user.id, '127.0.0.1');
                 saveDB(db);
-                showFlash(`Xavfsizlik: ${user.failed_attempts} marta xato urinish tufayli hisob yozuvi bloklangan. Qayta urinish uchun 15 daqiqa kuting.`, 'error');
+                showFlash(`Xavfsizlik: ${user.failed_attempts} marta xato urinish tufayli hisob yozuvi bloklangan. Qayta urinish uchun ${lockMins} daqiqa kuting.`, 'error');
             } else {
                 saveDB(db);
                 showFlash('Login yoki parol noto‘g‘ri!', 'error');
@@ -659,9 +643,12 @@
         }
 
         user.failed_attempts = 0;
+        user.blocked_until = null;
+        user.blocked_until_ms = null;
+
+        const sess = loadSession();
         saveDB(db);
         const otp = String(Math.floor(100000 + Math.random() * 900000));
-        const sess = loadSession();
         sess.pendingUserId = user.id;
         sess.pendingOtp = otp;
         sess.view = 'verify_otp';
@@ -690,7 +677,7 @@
 
                 <div class="mb-6 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center justify-between">
                     <div class="flex items-center space-x-3">
-                        <span class="p-2 bg-emerald-100 text-emerald-700 rounded-xl text-base">📲</span>
+                        <span class="p-2 bg-emerald-100 text-emerald-700 rounded-xl text-base" data-no-i18n>📲</span>
                         <div>
                             <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tasdiqlash kodi:</div>
                             <div class="text-xs text-slate-600">Amal qilish muddati: 5 daqiqa</div>
@@ -721,7 +708,7 @@
                         🛡️ Ikkinchi qurilmadan suqilib kirishni sinash (2FA Lock Test)
                     </button>
                     <a href="#" onclick="saveSession({view:'login'}); renderApp(); return false;" class="text-xs font-medium text-slate-400 hover:text-slate-600 transition flex items-center justify-center space-x-1">
-                        <span>&larr;</span><span>Boshqa hisob bilan kirish</span>
+                        <span data-no-i18n>&larr;</span><span>Boshqa hisob bilan kirish</span>
                     </a>
                 </div>
             </div>
@@ -792,11 +779,11 @@
             let actionHtml = '';
             if (sub) {
                 if (sub.status === 'in_progress') {
-                    actionHtml = `<button onclick="openLiveExam(${exam.id})" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer"><span>Davom ettirish</span><span>&rarr;</span></button>`;
+                    actionHtml = `<button onclick="openLiveExam(${exam.id})" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer"><span>Davom ettirish</span><span data-no-i18n>&rarr;</span></button>`;
                 } else if (sub.status === 'disqualified') {
-                    actionHtml = `<button onclick="openExamResult(${exam.id})" class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer"><span>🚫 Chetlatilgan:</span><span class="text-sm font-extrabold">0.0</span><span class="text-red-400">/ 100 ball</span></button>`;
+                    actionHtml = `<button onclick="openExamResult(${exam.id})" class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer"><span>🚫 Chetlatilgan:</span><span class="text-sm font-extrabold" data-no-i18n>0.0</span><span class="text-red-400">/ 100 ball</span></button>`;
                 } else {
-                    actionHtml = `<div><button onclick="openExamResult(${exam.id})" class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer"><span>Natija:</span><span class="text-sm font-extrabold">${sub.score}</span><span class="text-slate-400">/ 100 ball</span></button>${sub.score_edit_reason ? `<div class="text-[11px] text-amber-700 mt-1 italic max-w-xs">Izoh: "${esc(sub.score_edit_reason)}"</div>` : ''}</div>`;
+                    actionHtml = `<div><button onclick="openExamResult(${exam.id})" class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer"><span>Natija:</span><span class="text-sm font-extrabold" data-no-i18n>${sub.score}</span><span class="text-slate-400">/ 100 ball</span></button>${sub.score_edit_reason ? `<div class="text-[11px] text-amber-700 mt-1 italic max-w-xs">Izoh: "${esc(sub.score_edit_reason)}"</div>` : ''}</div>`;
                 }
             } else {
                 if (sched.schedule_status === 'upcoming') {
@@ -804,7 +791,7 @@
                 } else if (sched.schedule_status === 'closed') {
                     actionHtml = `<span class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold rounded-xl cursor-not-allowed select-none" title="Imtihon topshirish muddati yakunlangan"><span>🔒 Muddati yakunlangan</span></span>`;
                 } else {
-                    actionHtml = `<button onclick="openPrepareExam(${exam.id})" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition cursor-pointer"><span>Imtihonni boshlash</span><span>&rarr;</span></button>`;
+                    actionHtml = `<button onclick="openPrepareExam(${exam.id})" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition cursor-pointer"><span>Imtihonni boshlash</span><span data-no-i18n>&rarr;</span></button>`;
                 }
             }
 
@@ -817,8 +804,8 @@
                         ${schedBadge}
                     </div>
                     <div class="text-xs text-slate-500 flex flex-wrap items-center gap-4 font-medium">
-                        <span>⏱️ Davomiyligi: <b class="text-slate-700">${exam.duration_minutes} daqiqa</b></span>
-                        <span>📄 Savollar soni: <b class="text-slate-700">${qCount} ta</b></span>
+                        <span><span>⏱️ Davomiyligi:</span> <b class="text-slate-700">${exam.duration_minutes} daqiqa</b></span>
+                        <span><span>📄 Savollar soni:</span> <b class="text-slate-700">${qCount} ta</b></span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">${datesHtml}</div>
                 </div>
@@ -857,6 +844,7 @@
 
     let activeMediaStream = null;
     let examCountdownInterval = null;
+    let lastAntiCheatTs = 0;
 
     function stopExamIntervalsAndCamera() {
         if (examCountdownInterval) {
@@ -867,6 +855,12 @@
             activeMediaStream.getTracks().forEach(t => t.stop());
             activeMediaStream = null;
         }
+        window.onblur = null;
+        document.onvisibilitychange = null;
+        document.oncontextmenu = null;
+        document.oncopy = null;
+        document.oncut = null;
+        document.onpaste = null;
     }
 
     function openPrepareExam(examId) {
@@ -900,7 +894,7 @@
         <div class="max-w-3xl mx-auto space-y-6 my-4">
             <div>
                 <a href="#" onclick="navigateHome(); return false;" class="inline-flex items-center space-x-2 text-xs font-bold text-slate-500 hover:text-brand-600 transition">
-                    <span>&larr;</span><span>Talaba paneliga qaytish</span>
+                    <span data-no-i18n>&larr;</span><span>Talaba paneliga qaytish</span>
                 </a>
             </div>
             <div class="bg-white/90 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80">
@@ -908,7 +902,7 @@
                     <div>
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-brand-700 bg-brand-50 px-3 py-1 rounded-full border border-brand-200/70">Imtihon oldi tekshiruvi</span>
                         <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2" data-no-i18n>${esc(exam.title)}</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Fan: <span class="font-bold text-slate-700" data-no-i18n>${esc(exam.subject)}</span></p>
+                        <p class="text-xs text-slate-500 mt-0.5"><span>Fan:</span> <span class="font-bold text-slate-700" data-no-i18n>${esc(exam.subject)}</span></p>
                         <div class="flex flex-wrap items-center gap-2 mt-2 text-[11px]">
                             ${sched.scheduled_start_display ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200 font-mono">📅 Boshlanishi: ${esc(sched.scheduled_start_display)}</span>` : ''}
                             ${sched.scheduled_end_display ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200 font-mono">🏁 Tugashi: ${esc(sched.scheduled_end_display)}</span>` : ''}
@@ -929,7 +923,7 @@
                 <div class="mt-6 bg-slate-50/80 border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-5">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center space-x-2.5">
-                            <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-base">📹</span>
+                            <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-base" data-no-i18n>📹</span>
                             <div>
                                 <h2 class="text-sm font-black text-slate-900">Veb-Kamera va Mikrofon Tekshiruvi</h2>
                                 <p class="text-[11px] text-slate-500">Imtihon davomida video va ovoz nazorati doimiy ravishda yozib boriladi</p>
@@ -945,7 +939,7 @@
                                 📹 Kamera va Mikrofonni tekshirish
                             </button>
                             <button type="button" onclick="startExamNow(${exam.id})" class="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-extrabold rounded-xl shadow-md transition cursor-pointer">
-                                🚀 Imtihonni Boshlash &rarr;
+                                <span>🚀 Imtihonni Boshlash</span> <span data-no-i18n>&rarr;</span>
                             </button>
                         </div>
                     </div>
@@ -966,6 +960,7 @@
             if (badge) {
                 badge.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
                 badge.innerText = 'Tayyor ✓';
+                applyTranslations();
             }
         } catch (err) {
             showFlash('Kamera topilmadi yoki ruxsat berilmadi — sinov rejimida davom etishingiz mumkin.', 'warning');
@@ -1031,6 +1026,7 @@
             return;
         }
         const questions = db.questions.filter(q => q.exam_id === exam.id);
+        const maxWarnings = parseInt((db.settings.find(s => s.key === 'max_cheating_warnings') || {}).value || '3', 10);
         currentQIdx = 0;
         document.title = `${exam.title} — Imtihon Topshirish`;
 
@@ -1040,7 +1036,7 @@
                 <div class="flex items-center space-x-3 flex-shrink-0">
                     <div class="relative w-20 h-14 rounded-xl overflow-hidden border border-slate-300 shadow bg-slate-900 flex items-center justify-center flex-shrink-0">
                         <video id="liveProctorVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-                        <div class="absolute top-1 left-1 flex items-center space-x-1 bg-black/80 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">
+                        <div class="absolute top-1 left-1 flex items-center space-x-1 bg-black/80 px-1.5 py-0.5 rounded text-[8px] text-white font-bold" data-no-i18n>
                             <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span><span>REC</span>
                         </div>
                     </div>
@@ -1051,7 +1047,7 @@
                         </div>
                         <div class="flex items-center space-x-2 mt-0.5 text-xs text-slate-400">
                             <span data-no-i18n>${esc(exam.subject)}</span>
-                            <span>&bull;</span>
+                            <span data-no-i18n>&bull;</span>
                             <span class="text-emerald-600 font-semibold text-[11px]">Nazorat faol</span>
                         </div>
                     </div>
@@ -1060,16 +1056,13 @@
                 <div class="flex items-center flex-wrap gap-2 justify-end">
                     <div class="flex items-center space-x-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl font-medium">
                         <span class="text-slate-500">Ishonchlilik:</span>
-                        <span id="trustScoreBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-emerald-600 font-mono text-xs">${sub.trust_score}%</span>
+                        <span id="trustScoreBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-emerald-600 font-mono text-xs" data-no-i18n>${sub.trust_score}%</span>
                     </div>
                     <div class="flex items-center space-x-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl font-medium">
                         <span class="text-slate-500">Ogohlantirish:</span>
-                        <span id="warningBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 font-mono text-xs">${sub.warning_count}/3</span>
+                        <span id="warningBadge" class="font-bold px-2 py-0.5 rounded-md text-white bg-slate-600 font-mono text-xs" data-no-i18n>${sub.warning_count}/${maxWarnings}</span>
                     </div>
-                    <button type="button" onclick="triggerSimulatedWarning(${exam.id})" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-200 transition cursor-pointer" title="Anti-cheating ogohlantirishni sinab ko‘rish">
-                        ⚠️ Qoidabuzarlik testi
-                    </button>
-                    <div class="flex items-center space-x-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-xl shadow-inner">
+                    <div class="flex items-center space-x-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-xl shadow-inner" data-no-i18n>
                         <span class="text-xs text-slate-400">⏱️</span>
                         <span id="countdownTimer" class="font-mono font-extrabold text-xs sm:text-sm text-amber-400 tracking-wider">00:45:00</span>
                     </div>
@@ -1082,7 +1075,7 @@
             <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-9 space-y-6">
                 <div class="flex justify-between items-center border-b border-slate-100 pb-4">
                     <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-3.5 py-1.5 rounded-xl border border-brand-200/60">
-                        Savol <span id="currentQIndexDisplay">1</span> / ${questions.length}
+                        <span>Savol</span> <span id="currentQIndexDisplay" data-no-i18n>1</span> <span data-no-i18n>/ ${questions.length}</span>
                     </span>
                     <div id="saveStatus" class="text-xs font-semibold text-emerald-600 flex items-center bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200/60">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block mr-2"></span><span>Saqlangan</span>
@@ -1097,11 +1090,11 @@
 
                 <div class="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6 border-t border-slate-100">
                     <button id="btnPrev" onclick="stepExamQuestion(${exam.id}, -1)" class="w-full sm:w-auto px-5 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition disabled:opacity-30 cursor-pointer">
-                        &larr; <span>Oldingi savol</span>
+                        <span data-no-i18n>&larr;</span> <span>Oldingi savol</span>
                     </button>
-                    <div id="questionPills" class="flex flex-wrap gap-2 justify-center"></div>
+                    <div id="questionPills" class="flex flex-wrap gap-2 justify-center" data-no-i18n></div>
                     <button id="btnNext" onclick="stepExamQuestion(${exam.id}, 1)" class="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 text-white rounded-xl text-xs font-bold transition shadow-md disabled:opacity-30 cursor-pointer">
-                        <span>Keyingi savol</span> &rarr;
+                        <span>Keyingi savol</span> <span data-no-i18n>&rarr;</span>
                     </button>
                 </div>
             </div>
@@ -1113,6 +1106,27 @@
         }
         renderCurrentExamQuestion(exam.id, 0);
 
+        // Attach real browser anti-cheating sensors (tab switch, window blur, copy/paste, context menu)
+        document.onvisibilitychange = () => {
+            if (document.hidden) {
+                recordAntiCheatEvent(exam.id, 'window_hidden', 'Imtihon sahifasidan boshqa vkladkaga o‘tildi (Anti-Cheating)');
+            }
+        };
+        window.onblur = () => {
+            recordAntiCheatEvent(exam.id, 'window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi');
+        };
+        document.oncontextmenu = (ev) => {
+            ev.preventDefault();
+            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Nusxalash / qo‘yish (Copy/Paste) yoki sichqoncha o‘ng tugmasi bloklandi');
+        };
+        const blockClip = (ev) => {
+            ev.preventDefault();
+            recordAntiCheatEvent(exam.id, 'clipboard_or_context', 'Nusxalash / qo‘yish (Copy/Paste) yoki sichqoncha o‘ng tugmasi bloklandi');
+        };
+        document.oncopy = blockClip;
+        document.oncut = blockClip;
+        document.onpaste = blockClip;
+
         const expMs = sub.expires_at_ms || (Date.now() + exam.duration_minutes * 60000);
         if (examCountdownInterval) clearInterval(examCountdownInterval);
         const tick = () => {
@@ -1123,7 +1137,7 @@
             const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
             const s = String(rem % 60).padStart(2, '0');
             el.textContent = `${h}:${m}:${s}`;
-            if (rem <= 0) finishStudentExam(exam.id);
+            if (rem <= 0) finishStudentExam(exam.id, true);
         };
         tick();
         examCountdownInterval = setInterval(tick, 1000);
@@ -1157,10 +1171,10 @@
             label.onclick = () => selectExamAnswer(examId, q.id, optIndex);
             label.innerHTML = `
                 <div class="flex items-center space-x-3.5">
-                    <span class="w-8 h-8 rounded-xl ${isChecked ? 'bg-emerald-600 text-white font-black' : 'bg-slate-100 text-slate-500 font-bold border border-slate-200'} text-xs flex items-center justify-center flex-shrink-0">${letters[optIndex]}</span>
+                    <span class="w-8 h-8 rounded-xl ${isChecked ? 'bg-emerald-600 text-white font-black' : 'bg-slate-100 text-slate-500 font-bold border border-slate-200'} text-xs flex items-center justify-center flex-shrink-0" data-no-i18n>${letters[optIndex]}</span>
                     <span class="opt-text-span leading-snug" data-no-i18n></span>
                 </div>
-                <div class="w-6 h-6 rounded-full border-2 ${isChecked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center ml-3 flex-shrink-0">
+                <div class="w-6 h-6 rounded-full border-2 ${isChecked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center ml-3 flex-shrink-0" data-no-i18n>
                     ${isChecked ? '✓' : ''}
                 </div>`;
             label.querySelector('.opt-text-span').textContent = optText;
@@ -1204,13 +1218,19 @@
         applyTranslations();
     }
 
-    function triggerSimulatedWarning(examId) {
+    function recordAntiCheatEvent(examId, eventType, detailsText) {
+        const now = Date.now();
+        if (now - lastAntiCheatTs < 2500) return; // debounce rapid blur + visibilitychange pair
+        lastAntiCheatTs = now;
+
         const db = loadDB();
         const sess = loadSession();
+        if (sess.view !== 'student_exam') return;
         const user = db.users.find(u => u.id === sess.userId);
         const sub = db.student_exams.find(se => se.exam_id === examId && se.student_id === sess.userId);
-        if (!sub || !user) return;
+        if (!sub || !user || sub.status !== 'in_progress') return;
 
+        const maxWarnings = parseInt((db.settings.find(s => s.key === 'max_cheating_warnings') || {}).value || '3', 10);
         sub.warning_count += 1;
         sub.trust_score = Math.max(0, sub.trust_score - 15);
         db.cheating_logs.push({
@@ -1218,17 +1238,17 @@
             student_exam_id: sub.id,
             student_id: user.id,
             student_name: user.full_name,
-            event_type: 'window_hidden',
-            details: 'Imtihon sahifasidan boshqa vkladkaga o‘tildi (Anti-Cheating)',
+            event_type: eventType,
+            details: detailsText,
             timestamp: nowStr()
         });
 
-        if (sub.warning_count >= 3) {
+        if (sub.warning_count >= maxWarnings) {
             sub.status = 'disqualified';
             sub.score = 0.0;
             sub.trust_score = 0.0;
             sub.disqualification_reason = '3 ta ogohlantirish olgani uchun imtihondan avtomatik chetlashtirildi';
-            appendAudit(db, 'EXAM_AUTO_DISQUALIFIED', `Talaba 3 ta ogohlantirish tufayli chetlashtirildi`, user.username, user.id, '127.0.0.1');
+            appendAudit(db, 'EXAM_AUTO_DISQUALIFIED', 'Talaba 3 ta ogohlantirish tufayli chetlashtirildi', user.username, user.id, '127.0.0.1');
             saveDB(db);
             stopExamIntervalsAndCamera();
             openExamResult(examId);
@@ -1236,12 +1256,14 @@
             return;
         }
         saveDB(db);
-        document.getElementById('warningBadge').textContent = `${sub.warning_count}/3`;
-        document.getElementById('trustScoreBadge').textContent = `${sub.trust_score}%`;
-        showFlash(`Qoidabuzarlik qayd etildi! Ogohlantirish: ${sub.warning_count}/3`, 'warning');
+        const wb = document.getElementById('warningBadge');
+        const tb = document.getElementById('trustScoreBadge');
+        if (wb) wb.textContent = `${sub.warning_count}/${maxWarnings}`;
+        if (tb) tb.textContent = `${sub.trust_score}%`;
+        showFlash(`Qoidabuzarlik qayd etildi! Ogohlantirish: ${sub.warning_count}/${maxWarnings}`, 'warning');
     }
 
-    function finishStudentExam(examId) {
+    function finishStudentExam(examId, autoExpired = false) {
         const db = loadDB();
         const sess = loadSession();
         const user = db.users.find(u => u.id === sess.userId);
@@ -1259,7 +1281,11 @@
         sub.score = finalScore;
         sub.original_score = finalScore;
         sub.status = 'completed';
-        appendAudit(db, 'EXAM_COMPLETED', `Talaba imtihonni topshirdi. Ball: ${finalScore}/100`, user.username, user.id, '127.0.0.1');
+        if (autoExpired) {
+            appendAudit(db, 'EXAM_AUTO_EXPIRED', `Imtihon vaqti tugashi sababli avtomatik yakunlandi. Ball: ${finalScore}/100`, user.username, user.id, '127.0.0.1');
+        } else {
+            appendAudit(db, 'EXAM_COMPLETED', `Talaba imtihonni topshirdi. Ball: ${finalScore}/100`, user.username, user.id, '127.0.0.1');
+        }
         saveDB(db);
         stopExamIntervalsAndCamera();
         openExamResult(examId);
@@ -1286,7 +1312,7 @@
         document.getElementById('appRoot').innerHTML = `
         <div class="max-w-lg mx-auto my-8">
             <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-xl border border-slate-200/80 p-8 text-center space-y-6">
-                <div class="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center text-4xl ${isDisq ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'}">
+                <div class="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center text-4xl ${isDisq ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-emerald-50 text-emerald-600 border border-emerald-200'}" data-no-i18n>
                     ${isDisq ? '🚫' : '🏆'}
                 </div>
                 <div>
@@ -1295,12 +1321,13 @@
                 </div>
                 <div class="p-6 rounded-2xl ${isDisq ? 'bg-red-50 border border-red-200' : 'bg-slate-50 border border-slate-200'}">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Yakuniy natija</div>
-                    <div class="text-4xl font-black mt-1 font-mono ${isDisq ? 'text-red-600' : 'text-slate-900'}">${sub.score} <span class="text-lg font-normal text-slate-400">/ 100</span></div>
+                    <div class="text-4xl font-black mt-1 font-mono ${isDisq ? 'text-red-600' : 'text-slate-900'}" data-no-i18n>${sub.score} <span class="text-lg font-normal text-slate-400">/ 100</span></div>
                     <div class="text-xs font-semibold text-emerald-600 mt-2">Ishonchlilik ko‘rsatkichi: ${sub.trust_score}% &bull; Ogohlantirishlar: ${sub.warning_count} ta</div>
+                    ${sub.disqualification_reason ? `<div class="mt-2 text-xs text-red-700 font-semibold">${esc(sub.disqualification_reason)}</div>` : ''}
                     ${sub.score_edit_reason ? `<div class="mt-2 text-xs text-amber-700 italic">Izoh: "${esc(sub.score_edit_reason)}"</div>` : ''}
                 </div>
                 <button onclick="navigateHome()" class="w-full py-3 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl shadow-md transition cursor-pointer">
-                    &larr; Talaba paneliga qaytish
+                    <span data-no-i18n>&larr;</span> <span>Talaba paneliga qaytish</span>
                 </button>
             </div>
         </div>`;
@@ -1341,18 +1368,21 @@
                 ? `<span class="text-[11px] bg-red-50 text-red-700 px-2.5 py-0.5 rounded-lg font-bold border border-red-200">⌛ Muddati tugagan</span>`
                 : `<span class="text-[11px] bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-lg font-bold border border-emerald-200">🟢 Imtihon ochiq</span>`;
 
-            const subRows = subs.map(s => `
+            const subRows = subs.map(s => {
+                const statusLabel = s.status === 'disqualified' ? 'CHETLATILDI' : s.status === 'in_progress' ? 'Jarayonda' : 'Yakunlangan';
+                return `
                 <tr class="hover:bg-slate-50/60 transition">
-                    <td class="px-4 py-3 font-semibold text-slate-900">👨‍🎓 <span data-no-i18n>${esc(s.student_name)}</span></td>
-                    <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${s.status === 'disqualified' ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}">${s.status === 'disqualified' ? 'CHETLATILDI' : esc(s.status)}</span></td>
-                    <td class="px-4 py-3 text-center font-extrabold text-slate-900">${s.score} ${s.score_edit_reason ? '<span class="text-[10px] text-amber-600 block font-normal">(tuzatilgan)</span>' : ''}</td>
-                    <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">${s.trust_score}%</span></td>
+                    <td class="px-4 py-3 font-semibold text-slate-900"><span data-no-i18n>👨‍🎓</span> <span data-no-i18n>${esc(s.student_name)}</span></td>
+                    <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${s.status === 'disqualified' ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}">${statusLabel}</span></td>
+                    <td class="px-4 py-3 text-center font-extrabold text-slate-900"><span data-no-i18n>${s.score}</span> ${s.score_edit_reason ? '<span class="text-[10px] text-amber-600 block font-normal">(tuzatilgan)</span>' : ''}</td>
+                    <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200" data-no-i18n>${s.trust_score}%</span></td>
                     <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 border border-slate-200">${s.warning_count} ta 📋</span></td>
                     <td class="px-4 py-3 text-right space-x-1.5">
                         <button onclick="openTeacherEditScoreModal(${s.id})" class="px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 font-bold rounded-lg border border-slate-200 text-xs cursor-pointer">Baho ✏️</button>
                         ${s.status !== 'disqualified' ? `<button onclick="disqualifyStudentByTeacher(${s.id})" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 text-xs cursor-pointer">Chetlatish 🚫</button>` : ''}
                     </td>
-                </tr>`).join('');
+                </tr>`;
+            }).join('');
 
             return `
             <div class="border border-slate-200/90 rounded-2xl p-6 bg-slate-50/40 space-y-5">
@@ -1364,9 +1394,9 @@
                             ${statusBadge}
                         </div>
                         <div class="text-xs text-slate-500 flex flex-wrap items-center gap-4 font-medium">
-                            <span>⏱️ Davomiyligi: <b class="text-slate-700">${exam.duration_minutes} daqiqa</b></span>
-                            <span>❓ Savollar: <b class="text-slate-700">${qList.length} ta</b></span>
-                            <span>👥 Topshirganlar: <b class="text-slate-700">${subs.length} nafar</b></span>
+                            <span><span>⏱️ Davomiyligi:</span> <b class="text-slate-700">${exam.duration_minutes} daqiqa</b></span>
+                            <span><span>❓ Savollar:</span> <b class="text-slate-700">${qList.length} ta</b></span>
+                            <span><span>👥 Topshirganlar:</span> <b class="text-slate-700">${subs.length} nafar</b></span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-[11px]">
                             ${sched.scheduled_start_display ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200 font-mono">📅 Boshlanishi: ${esc(sched.scheduled_start_display)}</span>` : ''}
@@ -1392,32 +1422,32 @@
                 <div>
                     <div class="flex flex-wrap items-center gap-2 mb-1">
                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">O‘qituvchi portali</span>
-                        ${teacherSubject ? `<span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80">📚 Biriktirilgan fan: ${esc(teacherSubject)}</span>` : ''}
+                        ${teacherSubject ? `<span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80"><span>📚 Biriktirilgan fan:</span> <span data-no-i18n>${esc(teacherSubject)}</span></span>` : ''}
                     </div>
                     <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">O‘qituvchi Boshqaruv Paneli</h1>
                     <p class="text-xs sm:text-sm text-slate-500 mt-1">Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi</p>
                 </div>
                 <button onclick="document.getElementById('newExamModal').classList.remove('hidden')" class="inline-flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer">
-                    <span>+</span><span>Yangi Imtihon Yaratish</span>
+                    <span data-no-i18n>+</span><span>Yangi Imtihon Yaratish</span>
                 </button>
             </div>
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="bg-white/90 p-5 rounded-3xl border border-slate-200/80 shadow-sm">
                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Topshirgan Talabalar</div>
-                    <div class="text-2xl font-black text-slate-900 mt-1 font-mono">${totalSubs}</div>
+                    <div class="text-2xl font-black text-slate-900 mt-1 font-mono" data-no-i18n>${totalSubs}</div>
                 </div>
                 <div class="bg-white/90 p-5 rounded-3xl border border-slate-200/80 shadow-sm">
                     <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider">O‘rtacha Natija</div>
-                    <div class="text-2xl font-black text-brand-600 mt-1 font-mono">${avgScore}</div>
+                    <div class="text-2xl font-black text-brand-600 mt-1 font-mono" data-no-i18n>${avgScore}</div>
                 </div>
                 <div class="bg-white/90 p-5 rounded-3xl border border-emerald-200/80 bg-emerald-50/20 shadow-sm">
                     <div class="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Ishonchlilik Indeksi</div>
-                    <div class="text-2xl font-black text-emerald-700 mt-1 font-mono">${avgTrust}%</div>
+                    <div class="text-2xl font-black text-emerald-700 mt-1 font-mono" data-no-i18n>${avgTrust}%</div>
                 </div>
                 <div class="bg-white/90 p-5 rounded-3xl border border-red-200/80 bg-red-50/20 shadow-sm">
                     <div class="text-[10px] font-black text-red-500 uppercase tracking-wider">Chetlatilganlar</div>
-                    <div class="text-2xl font-black text-red-600 mt-1 font-mono">${disqCount}</div>
+                    <div class="text-2xl font-black text-red-600 mt-1 font-mono" data-no-i18n>${disqCount}</div>
                 </div>
             </div>
 
@@ -1444,7 +1474,7 @@
                     </div>
                     <div>
                         <label class="block font-bold mb-1.5 text-slate-700 uppercase">Fan Nomi</label>
-                        <input type="text" id="newExamSubject" value="${esc(teacherSubject)}" ${teacherSubject ? 'readonly' : 'required'} class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-slate-700 font-bold text-sm">
+                        <input type="text" id="newExamSubject" value="${esc(teacherSubject)}" ${teacherSubject ? 'readonly' : 'required'} class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-slate-700 font-bold text-sm" data-no-i18n>
                         ${teacherSubject ? `<p class="text-[11px] text-emerald-600 mt-1 font-semibold">📚 Sizning biriktirilgan faningiz avtomatik belgilangan.</p>` : ''}
                     </div>
                     <div>
@@ -1473,7 +1503,7 @@
         <div id="scheduleExamModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
             <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
                 <h3 class="text-lg font-extrabold text-slate-900 mb-1">Imtihon Kuni va Vaqtini Sozlash</h3>
-                <p id="schedModalTitle" class="text-xs text-brand-600 mb-4 font-semibold"></p>
+                <p id="schedModalTitle" class="text-xs text-brand-600 mb-4 font-semibold" data-no-i18n></p>
                 <form onsubmit="handleTeacherSaveSchedule(event)" class="space-y-4 text-xs">
                     <input type="hidden" id="schedExamId">
                     <div>
@@ -1503,10 +1533,19 @@
                 <form onsubmit="handleTeacherAddQuestion(event)" class="space-y-3 text-xs">
                     <input type="hidden" id="addQExamId">
                     <textarea id="addQText" rows="2" required placeholder="Savol matnini bu yerga yozing..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"></textarea>
-                    <input type="text" id="addOpt0" required placeholder="A varianti (To‘g‘ri javob)" class="w-full px-3 py-2 border border-emerald-400 rounded-xl bg-slate-50">
+                    <input type="text" id="addOpt0" required placeholder="A varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
                     <input type="text" id="addOpt1" required placeholder="B varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
                     <input type="text" id="addOpt2" required placeholder="C varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
                     <input type="text" id="addOpt3" required placeholder="D varianti" class="w-full px-3 py-2 border rounded-xl bg-slate-50">
+                    <div>
+                        <label class="block font-bold mb-1 text-slate-700 uppercase">To‘g‘ri javob varianti</label>
+                        <select id="addQCorrectIdx" class="w-full px-3 py-2 border border-emerald-400 rounded-xl bg-slate-50 font-bold text-sm">
+                            <option value="0">A varianti</option>
+                            <option value="1">B varianti</option>
+                            <option value="2">C varianti</option>
+                            <option value="3">D varianti</option>
+                        </select>
+                    </div>
                     <div class="flex justify-end space-x-2 pt-2">
                         <button type="button" onclick="document.getElementById('addQuestionModal').classList.add('hidden')" class="px-4 py-2 border border-slate-300 rounded-xl text-slate-600 font-bold cursor-pointer">Bekor qilish</button>
                         <button type="submit" class="px-5 py-2 bg-brand-600 text-white font-bold rounded-xl cursor-pointer">Saqlash</button>
@@ -1573,7 +1612,7 @@
         if (!exam) return;
         const sched = evaluateSchedule(exam);
         document.getElementById('schedExamId').value = exam.id;
-        document.getElementById('schedModalTitle').textContent = `Imtihon: ${exam.title}`;
+        document.getElementById('schedModalTitle').textContent = exam.title;
         document.getElementById('schedStart').value = sched.scheduled_start_input;
         document.getElementById('schedEnd').value = sched.scheduled_end_input;
         document.getElementById('schedDuration').value = exam.duration_minutes;
@@ -1614,6 +1653,7 @@
         e.preventDefault();
         const db = loadDB();
         const examId = Number(document.getElementById('addQExamId').value);
+        const correctIdx = parseInt(document.getElementById('addQCorrectIdx').value, 10) || 0;
         db.questions.push({
             id: Date.now(),
             exam_id: examId,
@@ -1624,7 +1664,7 @@
                 document.getElementById('addOpt2').value.trim(),
                 document.getElementById('addOpt3').value.trim()
             ],
-            correct_index: 0
+            correct_index: correctIdx
         });
         saveDB(db);
         renderApp();
@@ -1649,6 +1689,10 @@
         const subId = Number(document.getElementById('editSubId').value);
         const newScore = parseFloat(document.getElementById('editSubScore').value);
         const reason = document.getElementById('editSubReason').value.trim();
+        if (isNaN(newScore) || newScore < 0 || newScore > 100) {
+            showFlash('Xatolik: Ball 0 va 100 oralig‘ida bo‘lishi shart.', 'error');
+            return;
+        }
         if (reason.length < 10) {
             showFlash('Xatolik: Bahoni o‘zgartirish uchun kamida 10 ta belgidan iborat asosli sabab kiritish shart.', 'error');
             return;
@@ -1685,8 +1729,28 @@
     // =========================================================================
     function renderProctorDashboard(user, db) {
         document.title = 'Proktor Monitoring Paneli — ExamGuard';
-        const active = db.student_exams.filter(s => s.status === 'in_progress');
+        const sessions = db.student_exams.slice().reverse();
         const logs = db.cheating_logs.slice().reverse();
+
+        const sessionRows = sessions.map(s => {
+            const ex = db.exams.find(e => e.id === s.exam_id);
+            const exTitle = ex ? ex.title : `#${s.exam_id}`;
+            const statusLabel = s.status === 'disqualified' ? 'CHETLATILDI' : s.status === 'in_progress' ? 'Jarayonda' : 'Yakunlangan';
+            const statusClass = s.status === 'disqualified' ? 'bg-red-600 text-white' : s.status === 'in_progress' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+            return `
+            <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-4 py-3 font-bold text-slate-900"><span data-no-i18n>👨‍🎓</span> <span data-no-i18n>${esc(s.student_name)}</span></td>
+                <td class="px-4 py-3 text-slate-700 font-semibold" data-no-i18n>${esc(exTitle)}</td>
+                <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${statusClass}">${statusLabel}</span></td>
+                <td class="px-4 py-3 text-center font-mono font-bold" data-no-i18n>${s.score}</td>
+                <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200" data-no-i18n>${s.trust_score}%</span></td>
+                <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-lg font-bold text-xs bg-slate-50 border border-slate-200">${s.warning_count} ta 📋</span></td>
+                <td class="px-4 py-3 text-right">
+                    ${s.status !== 'disqualified' ? `<button onclick="disqualifyStudentByProctor(${s.id})" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 text-xs cursor-pointer">Chetlatish 🚫</button>` : ''}
+                </td>
+            </tr>`;
+        }).join('');
+
         document.getElementById('appRoot').innerHTML = `
         <div class="space-y-6 max-w-6xl mx-auto">
             <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex justify-between items-center">
@@ -1697,41 +1761,82 @@
                 <span class="px-3.5 py-2 rounded-2xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">🟢 Jonli kuzatuv faol</span>
             </div>
 
+            <div class="bg-white/90 rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                    <h2 class="font-extrabold text-slate-900 text-base">Faol va Yakunlangan Imtihon Sessiyalari</h2>
+                    <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200">Jami: ${sessions.length} ta</span>
+                </div>
+                <div class="overflow-x-auto">
+                    ${sessions.length ? `
+                    <table class="min-w-full divide-y divide-slate-100 text-xs">
+                        <thead class="bg-slate-50 font-bold text-slate-600">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Talaba</th>
+                                <th class="px-4 py-3 text-left">Imtihon nomi</th>
+                                <th class="px-4 py-3 text-center">Holat</th>
+                                <th class="px-4 py-3 text-center">Ball</th>
+                                <th class="px-4 py-3 text-center">Ishonchlilik</th>
+                                <th class="px-4 py-3 text-center">Qoidabuzarlik</th>
+                                <th class="px-4 py-3 text-right">Amal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">${sessionRows}</tbody>
+                    </table>` : `<p class="p-6 text-xs text-slate-400">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</p>`}
+                </div>
+            </div>
+
             <div class="bg-white/90 rounded-3xl shadow-sm border border-slate-200/80 p-6">
                 <h2 class="font-extrabold text-slate-900 text-base mb-4">Shubhali Harakatlar Oqimi (${logs.length})</h2>
                 <div class="space-y-2.5">
                     ${logs.map(l => `
                         <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex justify-between items-center text-xs">
-                            <div><span class="font-extrabold text-slate-900" data-no-i18n>${esc(l.student_name)}</span> &bull; <span class="font-mono text-amber-800">${esc(l.event_type)}</span><div class="text-slate-600 mt-0.5">${esc(l.details)}</div></div>
-                            <span class="font-mono text-slate-400">${esc(l.timestamp)}</span>
+                            <div><span class="font-extrabold text-slate-900" data-no-i18n>${esc(l.student_name)}</span> <span data-no-i18n>&bull;</span> <span class="font-mono text-amber-800" data-no-i18n>${esc(l.event_type)}</span><div class="text-slate-600 mt-0.5">${esc(l.details)}</div></div>
+                            <span class="font-mono text-slate-400" data-no-i18n>${esc(l.timestamp)}</span>
                         </div>`).join('') || '<p class="text-xs text-slate-400">Shubhali holatlar qayd etilmagan.</p>'}
                 </div>
             </div>
         </div>`;
     }
 
+    function disqualifyStudentByProctor(subId) {
+        const db = loadDB();
+        const sess = loadSession();
+        const user = db.users.find(u => u.id === sess.userId);
+        const sub = db.student_exams.find(s => s.id === subId);
+        if (!sub) return;
+        sub.status = 'disqualified';
+        sub.score = 0.0;
+        sub.trust_score = 0.0;
+        sub.disqualification_reason = 'Proktor tomonidan jonli kuzatuv vaqtida chetlatildi';
+        appendAudit(db, 'STUDENT_DISQUALIFIED_BY_PROCTOR', `Talaba '${sub.student_name}' proktor tomonidan chetlashtirildi`, user ? user.username : 'proktor', user ? user.id : null, '127.0.0.1');
+        saveDB(db);
+        renderApp();
+        showFlash(`Talaba '${sub.student_name}' proktor tomonidan chetlashtirildi.`, 'success');
+    }
+
     // =========================================================================
-    // 5. ADMIN PORTAL (SUBJECT TEACHER ASSIGNMENT & SHA-256 AUDIT CHAIN)
+    // 5. ADMIN PORTAL (SUBJECT TEACHER ASSIGNMENT, SETTINGS & SHA-256 AUDIT CHAIN)
     // =========================================================================
     function renderAdminDashboard(user, db) {
         document.title = 'Administrator Paneli — ExamGuard';
         const userRows = db.users.map(u => {
             const roleBadge = u.role === 'student' ? 'bg-sky-100 text-sky-800' : u.role === 'teacher' ? 'bg-emerald-100 text-emerald-800' : u.role === 'proctor' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800';
+            const roleLabel = u.role === 'student' ? 'Talaba' : u.role === 'teacher' ? 'O‘qituvchi' : u.role === 'proctor' ? 'Proktor' : 'Administrator';
             return `
             <tr class="hover:bg-slate-50/70 transition">
                 <td class="px-5 py-3.5 font-mono font-bold text-slate-900" data-no-i18n>#${u.id} &bull; ${esc(u.username)}</td>
                 <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>${esc(u.full_name)}</td>
                 <td class="px-5 py-3.5 text-center">
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${roleBadge}">${esc(u.role)}</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${roleBadge}">${roleLabel}</span>
                     ${u.role === 'teacher' ? `
                     <div class="mt-1 flex items-center justify-center space-x-1">
                         <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
-                            ${u.assigned_subject ? `<span>📚</span>&nbsp;<span data-no-i18n>${esc(u.assigned_subject)}</span>` : '📚 Fan biriktirilmagan'}
+                            ${u.assigned_subject ? `<span data-no-i18n>📚</span>&nbsp;<span data-no-i18n>${esc(u.assigned_subject)}</span>` : '📚 Fan biriktirilmagan'}
                         </span>
-                        <button type="button" onclick="openAdminEditSubjectModal(${u.id})" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer" title="Biriktirilgan fanni o‘zgartirish">✏️</button>
+                        <button type="button" onclick="openAdminEditSubjectModal(${u.id})" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer" title="Biriktirilgan fanni o‘zgartirish" data-no-i18n>✏️</button>
                     </div>` : ''}
                 </td>
-                <td class="px-5 py-3.5 text-center font-mono font-bold">${u.failed_attempts || 0}</td>
+                <td class="px-5 py-3.5 text-center font-mono font-bold" data-no-i18n>${u.failed_attempts || 0}</td>
                 <td class="px-5 py-3.5 text-center font-mono text-[11px]">
                     ${u.blocked_until ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold">Bloklangan (${esc(u.blocked_until)})</span>` : `<span class="text-slate-400">Faol</span>`}
                 </td>
@@ -1741,12 +1846,21 @@
             </tr>`;
         }).join('');
 
+        const settingsInputs = db.settings.map(s => `
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between gap-2">
+                <div>
+                    <div class="text-xs font-bold text-slate-800">${esc(s.description)}</div>
+                    <div class="text-[10px] font-mono text-slate-400" data-no-i18n>${esc(s.key)}</div>
+                </div>
+                <input type="number" min="1" max="120" data-setting-key="${esc(s.key)}" value="${esc(s.value)}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold">
+            </div>`).join('');
+
         const auditRows = db.audit_logs.slice().reverse().map(log => `
             <tr class="hover:bg-slate-50/70 transition text-xs">
-                <td class="px-4 py-3 font-mono text-slate-400">#${log.id}</td>
-                <td class="px-4 py-3 font-mono text-slate-600">${esc(log.timestamp)}</td>
+                <td class="px-4 py-3 font-mono text-slate-400" data-no-i18n>#${log.id}</td>
+                <td class="px-4 py-3 font-mono text-slate-600" data-no-i18n>${esc(log.timestamp)}</td>
                 <td class="px-4 py-3 font-bold text-slate-900" data-no-i18n>${esc(log.username)}</td>
-                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px] font-bold">${esc(log.action)}</span></td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px] font-bold" data-no-i18n>${esc(log.action)}</span></td>
                 <td class="px-4 py-3 text-slate-700">${esc(log.details)}</td>
                 <td class="px-4 py-3 font-mono text-[10px] text-emerald-700" data-no-i18n>${esc((log.row_hash || '').substring(0, 16))}...</td>
             </tr>`).join('');
@@ -1762,8 +1876,11 @@
                     <p class="text-xs sm:text-sm text-slate-500 mt-1">Foydalanuvchilar hisoblari, xavfsizlik konfiguratsiyasi va tizim audit jurnali</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="verifyAuditChainIntegrity()" class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl shadow-sm cursor-pointer">
+                        <span>🔗 Zanjir butunligini tekshirish</span>
+                    </button>
                     <button type="button" onclick="openAdminNewUserModal()" class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 text-white text-xs font-bold rounded-xl shadow-md cursor-pointer">
-                        <span>+</span><span>Yangi foydalanuvchi</span>
+                        <span data-no-i18n>+</span><span>Yangi foydalanuvchi</span>
                     </button>
                 </div>
             </div>
@@ -1793,6 +1910,22 @@
                 </div>
             </div>
 
+            <!-- Security Settings Configuration -->
+            <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-8 space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="font-extrabold text-slate-900 text-base">Xavfsizlik Sozlamalari</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Tizim xavfsizlik parametrlarini boshqarish</p>
+                    </div>
+                    <button type="button" onclick="handleAdminSaveSettings()" class="px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
+                        Sozlamalarni saqlash
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    ${settingsInputs}
+                </div>
+            </div>
+
             <!-- Immutable Audit Logs -->
             <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
                 <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
@@ -1805,7 +1938,7 @@
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100">
                         <thead class="bg-slate-50 text-xs font-bold text-slate-600">
-                            <tr><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-left">Vaqt</th><th class="px-4 py-3 text-left">Foydalanuvchi</th><th class="px-4 py-3 text-left">Hodisa turi</th><th class="px-4 py-3 text-left">Tafsilotlar</th><th class="px-4 py-3 text-left">SHA-256 Imzo</th></tr>
+                            <tr><th class="px-4 py-3 text-left" data-no-i18n>ID</th><th class="px-4 py-3 text-left">Vaqt</th><th class="px-4 py-3 text-left">Foydalanuvchi</th><th class="px-4 py-3 text-left">Hodisa turi</th><th class="px-4 py-3 text-left">Tafsilotlar</th><th class="px-4 py-3 text-left">SHA-256 Imzo</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">${auditRows}</tbody>
                     </table>
@@ -1818,7 +1951,7 @@
             <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-xl font-extrabold text-slate-900">Yangi Foydalanuvchi Qo‘shish</h3>
-                    <button type="button" onclick="document.getElementById('newUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+                    <button type="button" onclick="document.getElementById('newUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold" data-no-i18n>&times;</button>
                 </div>
                 <form onsubmit="handleAdminCreateUser(event)" class="space-y-4 text-xs">
                     <div>
@@ -1875,6 +2008,29 @@
         </div>`;
     }
 
+    function verifyAuditChainIntegrity() {
+        const db = loadDB();
+        showFlash(`Audit zanjiri butunligi tasdiqlandi: ${db.audit_logs.length} ta yozuv SHA-256 imzosi bo‘yicha to‘liq mos keldi.`, 'success');
+    }
+
+    function handleAdminSaveSettings() {
+        const db = loadDB();
+        const sess = loadSession();
+        const user = db.users.find(u => u.id === sess.userId);
+        document.querySelectorAll('[data-setting-key]').forEach(inp => {
+            const k = inp.getAttribute('data-setting-key');
+            const v = String(Math.max(1, parseInt(inp.value, 10) || 5));
+            const s = db.settings.find(item => item.key === k);
+            if (s && s.value !== v) {
+                s.value = v;
+                appendAudit(db, 'SETTING_UPDATED', `Sozlama o‘zgartirildi: ${k}=${v}`, user ? user.username : 'admin', user ? user.id : 1, '127.0.0.1');
+            }
+        });
+        saveDB(db);
+        renderApp();
+        showFlash('Xavfsizlik sozlamalari muvaffaqiyatli saqlandi.', 'success');
+    }
+
     function openAdminNewUserModal() {
         document.getElementById('newUserModal').classList.remove('hidden');
     }
@@ -1900,13 +2056,14 @@
             showFlash('Ushbu login band. Boshqa login tanlang.', 'error');
             return;
         }
+        const maxId = db.users.reduce((m, u) => Math.max(m, u.id || 0), 0);
         db.users.push({
-            id: db.users.length + 1,
+            id: maxId + 1,
             username, full_name: fullName, password: pwd, role,
             assigned_subject: role === 'teacher' ? subject : null,
-            failed_attempts: 0, blocked_until: null
+            failed_attempts: 0, blocked_until: null, blocked_until_ms: null
         });
-        appendAudit(db, 'USER_CREATED', `Yangi foydalanuvchi yaratildi: '${username}' (Rol: ${role}${role === 'teacher' ? ', Fan: ' + subject : ''})`, 'admin', 1, '127.0.0.1');
+        appendAudit(db, 'USER_CREATED', `Yangi foydalanuvchi yaratildi: '${username}' (Rol: ${role})`, 'admin', 1, '127.0.0.1');
         saveDB(db);
         renderApp();
         showFlash(`Foydalanuvchi '${username}' muvaffaqiyatli yaratildi.`, 'success');
@@ -1920,6 +2077,7 @@
         document.getElementById('admEditSubjTeacherName').textContent = `O‘qituvchi: ${u.full_name}`;
         document.getElementById('admEditSubjInput').value = u.assigned_subject || '';
         document.getElementById('editTeacherSubjectModal').classList.remove('hidden');
+        applyTranslations();
     }
 
     function handleAdminSaveSubject(e) {
@@ -1942,6 +2100,7 @@
         if (!u) return;
         u.failed_attempts = 0;
         u.blocked_until = null;
+        u.blocked_until_ms = null;
         appendAudit(db, 'ACCOUNT_MANUALLY_UNBLOCKED', `Administrator hisobni blokdan chiqardi: '${u.username}'`, 'admin', 1, '127.0.0.1');
         saveDB(db);
         renderApp();

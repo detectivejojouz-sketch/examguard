@@ -105,17 +105,7 @@
             en: "Dark"
         },
 
-        // === Seeded Sample Data (Exams, Subjects, Default Users & Sample Questions) ===
-        "Dasturiy ta'minot xavfsizligi — Oraliq nazorat": {
-            kaa: "Baǵdarlamalıq támiynat qáwipsizligi — Aralıq baqlaw",
-            ru: "Безопасность программного обеспечения — Промежуточный контроль",
-            en: "Software Security — Midterm Assessment"
-        },
-        "Dasturiy vositalar xavfsizligi": {
-            kaa: "Baǵdarlamalıq qurallar qáwipsizligi",
-            ru: "Безопасность программных средств",
-            en: "Software Security Engineering"
-        },
+        // === Default System Roles & Labels ===
         "Tizim Administratori": {
             kaa: "Sistema Administratorı",
             ru: "Системный Администратор",
@@ -2445,6 +2435,326 @@
             kaa: "Demo maǵlıwmatlar dáslepki halatqa qaytarıldı.",
             ru: "Демо-данные успешно сброшены к исходному состоянию.",
             en: "Demo data has been reset to initial defaults."
+        },
+        "ExamGuard — Xavfsiz Onlayn Imtihon Tizimi": {
+            kaa: "ExamGuard — Qáwipsiz Onlayn Imtixan Sisteması",
+            ru: "ExamGuard — Безопасная система онлайн-экзаменов",
+            en: "ExamGuard — Secure Online Proctoring System"
+        },
+        "© 2026 Barcha huquqlar himoyalangan.": {
+            kaa: "© 2026 Barlıq huqıqlar qorǵalǵan.",
+            ru: "© 2026 Все права защищены.",
+            en: "© 2026 All rights reserved."
+        },
+        "📚 Biriktirilgan fan:": {
+            kaa: "📚 Biriktirilgen pán:",
+            ru: "📚 Закреплённый предмет:",
+            en: "📚 Assigned Subject:"
+        },
+        "⏱️ Davomiyligi:": {
+            kaa: "⏱️ Dawamlılıǵı:",
+            ru: "⏱️ Длительность:",
+            en: "⏱️ Duration:"
+        },
+        "📄 Savollar soni:": {
+            kaa: "📄 Sorawlar sanı:",
+            ru: "📄 Количество вопросов:",
+            en: "📄 Questions:"
+        },
+        "❓ Savollar:": {
+            kaa: "❓ Sorawlar:",
+            ru: "❓ Вопросы:",
+            en: "❓ Questions:"
+        },
+        "👥 Topshirganlar:": {
+            kaa: "👥 Tapsırǵanlar:",
+            ru: "👥 Сдавшие:",
+            en: "👥 Submissions:"
+        },
+        "Savol": {
+            kaa: "Soraw",
+            ru: "Вопрос",
+            en: "Question"
+        },
+        "Yakuniy natija": {
+            kaa: "Juwmaqlawshı nátiyje",
+            ru: "Итоговый результат",
+            en: "Final Score"
+        },
+        "← Talaba paneliga qaytish": {
+            kaa: "← Student paneline qaytıw",
+            ru: "← Вернуться в панель студента",
+            en: "← Back to Student Portal"
+        },
+        "Natijani ko‘rish →": {
+            kaa: "Nátiyjeni kóriw →",
+            ru: "Посмотреть результат →",
+            en: "View Result →"
+        },
+        "+ Yakka savol": {
+            kaa: "+ Jeke soraw",
+            ru: "+ Один вопрос",
+            en: "+ Add Question"
+        },
+        "📥 Savollar yuklash": {
+            kaa: "📥 Sorawlar júklew",
+            ru: "📥 Загрузить вопросы",
+            en: "📥 Bulk Import"
+        },
+        "Baho ✏️": {
+            kaa: "Baha ✏️",
+            ru: "Оценка ✏️",
+            en: "Grade ✏️"
+        },
+        "Chetlatish 🚫": {
+            kaa: "Shetletiw 🚫",
+            ru: "Отстранить 🚫",
+            en: "Disqualify 🚫"
+        },
+        "(tuzatilgan)": {
+            kaa: "(dúzetilgen)",
+            ru: "(изменено)",
+            en: "(modified)"
+        },
+        "completed": {
+            kaa: "Juwmaqlanǵan",
+            ru: "Завершён",
+            en: "Completed"
+        },
+        "in_progress": {
+            kaa: "Barısında",
+            ru: "В процессе",
+            en: "In Progress"
+        },
+        "disqualified": {
+            kaa: "Shetletilgen",
+            ru: "Отстранён",
+            en: "Disqualified"
+        },
+        "student": {
+            kaa: "Student",
+            ru: "Студент",
+            en: "Student"
+        },
+        "teacher": {
+            kaa: "Oqıtıwshı",
+            ru: "Преподаватель",
+            en: "Teacher"
+        },
+        "proctor": {
+            kaa: "Proktor",
+            ru: "Проктор",
+            en: "Proctor"
+        },
+        "admin": {
+            kaa: "Administrator",
+            ru: "Администратор",
+            en: "Administrator"
+        },
+        "🚀 Imtihonni Boshlash →": {
+            kaa: "🚀 Imtixandı Baslaw →",
+            ru: "🚀 Начать экзамен →",
+            en: "🚀 Start Exam →"
+        },
+        "🚀 Imtihonni Boshlash": {
+            kaa: "🚀 Imtixandı Baslaw",
+            ru: "🚀 Начать экзамен",
+            en: "🚀 Start Exam"
+        },
+        "🛡️ Ikkinchi qurilmadan suqilib kirishni sinash (2FA Lock Test)": {
+            kaa: "🛡️ Ekinshi qurılmadan kiriwdi sınaw (2FA Lock Test)",
+            ru: "🛡️ Проверить защиту от входа со 2-го устройства (2FA Lock Test)",
+            en: "🛡️ Test Concurrent 2nd-Device Login Block (2FA Lock Test)"
+        },
+        "⚠️ Qoidabuzarlik testi": {
+            kaa: "⚠️ Qaǵıydabuzarlıq testi",
+            ru: "⚠️ Тест нарушения",
+            en: "⚠️ Simulate Violation"
+        },
+        "Anti-cheating ogohlantirishni sinab ko‘rish": {
+            kaa: "Anti-cheating eskertiwdi sınap kóriw",
+            ru: "Протестировать предупреждение системы анти-читинга",
+            en: "Simulate an anti-cheating violation warning"
+        },
+        "Jonli proktorlik markazi": {
+            kaa: "Janlı proktorlıq orayı",
+            ru: "Центр живого прокторинга",
+            en: "Live Proctoring Center"
+        },
+        "Real-Vaqt Monitoring Paneli": {
+            kaa: "Real-Waqıt Monitoring Paneli",
+            ru: "Панель мониторинга в реальном времени",
+            en: "Real-Time Monitoring Dashboard"
+        },
+        "🟢 Jonli kuzatuv faol": {
+            kaa: "🟢 Janlı baqlaw belsendi",
+            ru: "🟢 Живой мониторинг активен",
+            en: "🟢 Live Monitoring Active"
+        },
+        "Shubhali holatlar qayd etilmagan.": {
+            kaa: "Gúmanlı jaǵdaylar dizimge alınbaǵan.",
+            ru: "Подозрительных действий не зафиксировано.",
+            en: "No suspicious events recorded."
+        },
+        "Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.": {
+            kaa: "Házirde belsendi tapsırılıp atırǵan imtixan sessiyaları joq.",
+            ru: "В данный момент нет активных экзаменационных сессий.",
+            en: "There are currently no active exam sessions in progress."
+        },
+        "Faol va Yakunlangan Imtihon Sessiyalari": {
+            kaa: "Belsendi hám Juwmaqlanǵan Imtixan Sessiyaları",
+            ru: "Активные и завершённые экзаменационные сессии",
+            en: "Active & Completed Exam Sessions"
+        },
+        "O‘zgarmas Xavfsizlik Jurnali": {
+            kaa: "Ózgermes Qáwipsizlik Jurnalı",
+            ru: "Неизменяемый журнал безопасности",
+            en: "Immutable Security Audit Log"
+        },
+        "O‘zgartirish va o‘chirishdan himoyalangan tizim hodisalari": {
+            kaa: "Ózgertiw hám óshiriwden qorǵalǵan sistema hádiyseleri",
+            ru: "Системные события, защищённые от изменения и удаления",
+            en: "Tamper-evident system events protected against modification or deletion"
+        },
+        "SHA-256 Imzo": {
+            kaa: "SHA-256 Imza",
+            ru: "Подпись SHA-256",
+            en: "SHA-256 Signature"
+        },
+        "🔗 Zanjir butunligini tekshirish": {
+            kaa: "🔗 Shınjır pútinligin tekseriw",
+            ru: "🔗 Проверить целостность цепочки",
+            en: "🔗 Verify Chain Integrity"
+        },
+        "Xavfsizlik Sozlamalari": {
+            kaa: "Qáwipsizlik Sazlawları",
+            ru: "Настройки безопасности",
+            en: "Security Configuration"
+        },
+        "Tizim xavfsizlik parametrlarini boshqarish": {
+            kaa: "Sistema qáwipsizlik parametrlerin basqarıw",
+            ru: "Управление параметрами безопасности системы",
+            en: "Manage system security parameters and thresholds"
+        },
+        "Sozlamalarni saqlash": {
+            kaa: "Sazlawlardı saqlaw",
+            ru: "Сохранить настройки",
+            en: "Save Settings"
+        },
+        "Xavfsizlik sozlamalari muvaffaqiyatli saqlandi.": {
+            kaa: "Qáwipsizlik sazlawları tabıslı saqlandı.",
+            ru: "Настройки безопасности успешно сохранены.",
+            en: "Security settings saved successfully."
+        },
+        "A varianti (To‘g‘ri javob)": {
+            kaa: "A variantı (Durıs juwap)",
+            ru: "Вариант A (Правильный ответ)",
+            en: "Option A (Correct answer)"
+        },
+        "A varianti": {
+            kaa: "A variantı",
+            ru: "Вариант A",
+            en: "Option A"
+        },
+        "B varianti": {
+            kaa: "B variantı",
+            ru: "Вариант B",
+            en: "Option B"
+        },
+        "C varianti": {
+            kaa: "C variantı",
+            ru: "Вариант C",
+            en: "Option C"
+        },
+        "D varianti": {
+            kaa: "D variantı",
+            ru: "Вариант D",
+            en: "Option D"
+        },
+        "To‘g‘ri javob varianti": {
+            kaa: "Durıs juwap variantı",
+            ru: "Правильный вариант ответа",
+            en: "Correct Answer Option"
+        },
+        "Masalan: Apellyatsiya natijasiga ko‘ra ball qo‘shildi.": {
+            kaa: "Mısalı: Apellyaciya nátiyjesine bola ball qosıldı.",
+            ru: "Например: Балл добавлен по результатам апелляции.",
+            en: "e.g. Score adjusted following appeal review."
+        },
+        "Kamida 8 ta belgi (A-z, 0-9)": {
+            kaa: "Keminde 8 belgi (A-z, 0-9)",
+            ru: "Минимум 8 символов (A-z, 0-9)",
+            en: "At least 8 characters (A-z, 0-9)"
+        },
+        "Kamera topilmadi yoki ruxsat berilmadi — sinov rejimida davom etishingiz mumkin.": {
+            kaa: "Kamera tabılmadı yamasa ruxsat berilmedi — sınaw rejiminde dawam etiwińiz múmkin.",
+            ru: "Камера не найдена или доступ не предоставлен — вы можете продолжить в тестовом режиме.",
+            en: "Camera not found or permission denied — you may proceed in simulation mode."
+        },
+        "Ogohlantirishlar soni chegaradan oshdi (3/3). Siz imtihondan avtomatik chetlatildingiz!": {
+            kaa: "Eskertiwler sanı shegaradan astı (3/3). Siz imtixannan avtomatikalıq shetletildińiz!",
+            ru: "Превышен лимит предупреждений (3/3). Вы автоматически отстранены от экзамена!",
+            en: "Warning limit reached (3/3). You have been automatically disqualified from the exam!"
+        },
+        "Tizimdan muvaffaqiyatli chiqildi.": {
+            kaa: "Sistemadan tabıslı shıǵıldı.",
+            ru: "Вы успешно вышли из системы.",
+            en: "You have signed out successfully."
+        },
+        "Tayyor ✓": {
+            kaa: "Tayyar ✓",
+            ru: "Готово ✓",
+            en: "Ready ✓"
+        },
+        "Saqlandi ✓": {
+            kaa: "Saqlandı ✓",
+            ru: "Сохранено ✓",
+            en: "Saved ✓"
+        },
+        "Ma'lumotlar bazasi va AES-256 savollar banki ishga tushirildi": {
+            kaa: "Maǵlıwmatlar bazası hám AES-256 sorawlar banki iske túsirildi",
+            ru: "База данных и банк вопросов AES-256 инициализированы",
+            en: "Database and AES-256 encrypted question bank initialized"
+        },
+        "Imtihon oynasidan boshqa dasturga o‘tildi": {
+            kaa: "Imtixan aynasınan basqa baǵdarlamaǵa ótildi",
+            ru: "Переключение из окна экзамена в другое приложение",
+            en: "Switched away from the exam window to another application"
+        },
+        "Imtihon sahifasidan boshqa vkladkaga o‘tildi (Anti-Cheating)": {
+            kaa: "Imtixan betinen basqa vkladkaǵa ótildi (Anti-Cheating)",
+            ru: "Переключение на другую вкладку во время экзамена (Anti-Cheating)",
+            en: "Switched to another browser tab during the exam (Anti-Cheating)"
+        },
+        "Nusxalash / qo‘yish (Copy/Paste) yoki sichqoncha o‘ng tugmasi bloklandi": {
+            kaa: "Kóshiriw / qoyıw (Copy/Paste) yamasa tıshqansha ońiniń túymesi bloklandı",
+            ru: "Попытка копирования/вставки (Copy/Paste) или вызова контекстного меню заблокирована",
+            en: "Copy/Paste shortcut or right-click context menu blocked"
+        },
+        "Hisobda boshqa qurilmadan tizimga kirish jarayoni ketayotgan vaqtda ikkinchi qurilmadan kirishga urinish bloklandi": {
+            kaa: "Esapta basqa qurılmadan sistemaǵa kiriw procesi ketip atırǵan waqıtta ekinshi qurılmadan kiriwge urınıs bloklandı",
+            ru: "Заблокирована попытка входа со второго устройства во время активной авторизации",
+            en: "Second-device login attempt blocked while primary login/2FA session is active"
+        },
+        "Talaba 3 ta ogohlantirish tufayli chetlashtirildi": {
+            kaa: "Student 3 eskertiw sebepli shetletildi",
+            ru: "Студент отстранён из-за 3 предупреждений",
+            en: "Student auto-disqualified after reaching 3 warnings"
+        },
+        "3 ta ogohlantirish olgani uchun imtihondan avtomatik chetlashtirildi": {
+            kaa: "3 eskertiw alǵanı ushın imtixannan avtomatikalıq shetletildi",
+            ru: "Автоматически отстранён от экзамена за получение 3 предупреждений",
+            en: "Automatically disqualified from the exam after receiving 3 warnings"
+        },
+        "O'qituvchi tomonidan video/audio tahliliga ko'ra chetlatildi": {
+            kaa: "Oqıtıwshı tárepinen video/audio tallawına bola shetletildi",
+            ru: "Отстранён преподавателем по результатам видео/аудио анализа",
+            en: "Disqualified by teacher based on video/audio review"
+        },
+        "Proktor tomonidan jonli kuzatuv vaqtida chetlatildi": {
+            kaa: "Proktor tárepinen janlı baqlaw waqtında shetletildi",
+            ru: "Отстранён проктором во время живого мониторинга",
+            en: "Disqualified by proctor during live monitoring"
         }
     };
 
@@ -2455,6 +2765,84 @@
             kaa: (m) => `📚 Biriktirilgen pán: ${m[1]}`,
             ru: (m) => `📚 Предмет: ${m[1]}`,
             en: (m) => `📚 Assigned Subject: ${m[1]}`
+        },
+        {
+            re: /^Ishonchlilik ko‘rsatkichi:\s*(.+)%\s*[•·]\s*Ogohlantirishlar:\s*(\d+)\s*ta$/,
+            kaa: (m) => `Isenimlilik kórsetkishi: ${m[1]}% • Eskertiwler: ${m[2]}`,
+            ru: (m) => `Показатель доверия: ${m[1]}% • Предупреждения: ${m[2]}`,
+            en: (m) => `Trust Score: ${m[1]}% • Warnings: ${m[2]}`
+        },
+        {
+            re: /^(\d+)\s*ta\s*📋$/,
+            kaa: (m) => `${m[1]} 📋`,
+            ru: (m) => `${m[1]} шт. 📋`,
+            en: (m) => `${m[1]} 📋`
+        },
+        {
+            re: /^Qoidabuzarlik qayd etildi!\s*Ogohlantirish:\s*(\d+)\/(\d+)$/,
+            kaa: (m) => `Qaǵıydabuzarlıq dizimge alındı! Eskertiw: ${m[1]}/${m[2]}`,
+            ru: (m) => `Зафиксировано нарушение! Предупреждение: ${m[1]}/${m[2]}`,
+            en: (m) => `Violation recorded! Warning: ${m[1]}/${m[2]}`
+        },
+        {
+            re: /^Shubhali Harakatlar Oqimi\s*\((\d+)\)$/,
+            kaa: (m) => `Gúmanlı Háreketler Aǵımı (${m[1]})`,
+            ru: (m) => `Поток подозрительных действий (${m[1]})`,
+            en: (m) => `Suspicious Activity Feed (${m[1]})`
+        },
+        {
+            re: /^🔗\s*SHA-256 Zanjiri:\s*Butun\s*\((\d+)\s*ta blok\s*[•·]\s*(.+)\)$/,
+            kaa: (m) => `🔗 SHA-256 Shınjırı: Pútin (${m[1]} blok • ${m[2]})`,
+            ru: (m) => `🔗 Цепочка SHA-256: Цела (${m[1]} блоков • ${m[2]})`,
+            en: (m) => `🔗 SHA-256 Chain: Intact (${m[1]} blocks • ${m[2]})`
+        },
+        {
+            re: /^Ketma-ket\s*(\d+)\s*marta xato parol kiritilgani uchun bloklandi$/,
+            kaa: (m) => `izbe-iz ${m[1]} márte qáte parol kiritilgeni ushın bloklandı`,
+            ru: (m) => `Заблокирован после ${m[1]} неудачных попыток ввода пароля подряд`,
+            en: (m) => `Account locked after ${m[1]} consecutive failed password attempts`
+        },
+        {
+            re: /^Yangi imtihon yaratildi:\s*'(.+)'\s*\(Fan:\s*(.+)\)$/,
+            kaa: (m) => `Jańa imtixan jaratıldı: '${m[1]}' (Pán: ${m[2]})`,
+            ru: (m) => `Создан новый экзамен: '${m[1]}' (Предмет: ${m[2]})`,
+            en: (m) => `New exam created: '${m[1]}' (Subject: ${m[2]})`
+        },
+        {
+            re: /^'(.+)'\s*imtihoni kuni va vaqti yangilandi$/,
+            kaa: (m) => `'${m[1]}' imtixanı kúni hám waqtı jańalandı`,
+            ru: (m) => `Обновлены дата и время экзамена '${m[1]}'`,
+            en: (m) => `Updated schedule date and time for exam '${m[1]}'`
+        },
+        {
+            re: /^Talaba\s*'(.+)'\s*bahosi tahrirlandi\.\s*Sabab:\s*'(.+)'$/,
+            kaa: (m) => `Student '${m[1]}' bahası ózgertildi. Sebep: '${m[2]}'`,
+            ru: (m) => `Изменена оценка студента '${m[1]}'. Причина: '${m[2]}'`,
+            en: (m) => `Modified score for student '${m[1]}'. Reason: '${m[2]}'`
+        },
+        {
+            re: /^Talaba\s*'(.+)'\s*o'qituvchi tomonidan chetlashtirildi$/,
+            kaa: (m) => `Student '${m[1]}' oqıtıwshı tárepinen shetletildi`,
+            ru: (m) => `Студент '${m[1]}' отстранён преподавателем`,
+            en: (m) => `Student '${m[1]}' disqualified by teacher`
+        },
+        {
+            re: /^Talaba\s*'(.+)'\s*proktor tomonidan chetlashtirildi$/,
+            kaa: (m) => `Student '${m[1]}' proktor tárepinen shetletildi`,
+            ru: (m) => `Студент '${m[1]}' отстранён проктором`,
+            en: (m) => `Student '${m[1]}' disqualified by proctor`
+        },
+        {
+            re: /^O‘qituvchi\s*'(.+)'\s*uchun biriktirilgan fan\s*'(.+)'\s*etib belgilandi$/,
+            kaa: (m) => `Oqıtıwshı '${m[1]}' ushın biriktirilgen pán '${m[2]}' etip belgilendi`,
+            ru: (m) => `За преподавателем '${m[1]}' закреплён предмет '${m[2]}'`,
+            en: (m) => `Assigned subject for teacher '${m[1]}' set to '${m[2]}'`
+        },
+        {
+            re: /^Foydalanuvchi tizimga muvaffaqiyatli kirdi\s*\(Rol:\s*(.+)\)$/,
+            kaa: (m) => `Paydalanıwshı sistemaǵa tabıslı kirdi (Roli: ${m[1]})`,
+            ru: (m) => `Пользователь успешно вошёл в систему (Роль: ${m[1]})`,
+            en: (m) => `User signed in successfully (Role: ${m[1]})`
         },
         {
             re: /^📅\s*Boshlanishi:\s*(.+)$/,
@@ -2747,10 +3135,12 @@
         try {
             // 1. Document title
             if (document.title) {
-                if (!document._origTitleUz) {
+                if (!document._origTitleUz || document.title !== document._lastTranslatedTitle) {
                     document._origTitleUz = document.title;
                 }
-                document.title = translateText(document._origTitleUz, lang);
+                const newTitle = translateText(document._origTitleUz, lang);
+                document._lastTranslatedTitle = newTitle;
+                document.title = newTitle;
             }
 
             // 2. Walk all text nodes safely without ever overwriting _origUz with a translated string

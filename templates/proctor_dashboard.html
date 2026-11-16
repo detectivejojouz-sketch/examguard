@@ -94,7 +94,7 @@
                                 <div class="text-[10px] text-slate-400 font-mono font-normal">ID: {{ s.student_id }}</div>
                             </div>
                         </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold">{{ s.exam_title }}</td>
+                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>{{ s.exam_title }}</td>
                         <td class="px-5 py-3.5 text-center">
                             {% if s.heartbeat_online %}
                             <span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Oxirgi signal: {{ s.heartbeat_age_seconds }}s oldin (Paket #{{ s.heartbeat_seq|default(0) }})">
@@ -187,7 +187,7 @@
                             <span>👨‍🎓</span>
                             <span>{{ d.student_name }}</span>
                         </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold">{{ d.exam_title }}</td>
+                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>{{ d.exam_title }}</td>
                         <td class="px-5 py-3.5 text-center">
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-red-600 text-white shadow-sm shadow-red-500/20">
                                 CHETLATILDI

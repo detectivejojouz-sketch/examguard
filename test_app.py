@@ -1078,6 +1078,11 @@ Javob: B"""
         conn.close()
 
         # --- Part 3: Subject Teacher Classification & Strict Cross-Subject Isolation ---
+        conn = get_db()
+        conn.execute("DELETE FROM exams WHERE title = 'Oliy Matematika — Yakuniy Nazorat';")
+        conn.execute("DELETE FROM users WHERE username = 'math_teacher_test';")
+        conn.commit()
+        conn.close()
         a_client = app.test_client()
         a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
         conn = get_db()
