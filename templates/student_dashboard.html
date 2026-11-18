@@ -9,6 +9,11 @@
         <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
                 <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">Talaba portali</span>
+                {% if student_group %}
+                <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-0.5 rounded-full border border-indigo-200/80">
+                    <span>👥 Guruh:</span> <span data-no-i18n>{{ student_group }}</span>
+                </span>
+                {% endif %}
                 {% if student_subjects %}
                     {% for subj in student_subjects %}
                     <span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80">

@@ -19,35 +19,37 @@ Server ishga tushgach, brauzerda quyidagi manzilni oching:
 
 ---
 
-## 🔑 Sinov hisob yozuvlari (Demo Accounts):
-
-Tizimga kirish sahifasida (Login) bir marta bosish orqali to‘ldiriladigan tugmalar mavjud:
+## 🔑 Asosiy Hisob Yozuvlari:
 
 | Rol | Login | Parol | Roli va imkoniyatlari |
 | :--- | :--- | :--- | :--- |
-| **👨‍🎓 Talaba** | `talaba1` | `Talaba2026!` | Imtihon topshirish, test savollari, anti-cheating ogohlantirishlari |
-| **👨‍🏫 O‘qituvchi** | `oqituvchi` | `Oqituvchi2026!` | Yangi imtihon va savollar yaratish, natijalarni ko‘rish va asosli baho tahrirlash (FSR-10) |
-| **👁️ Proktor** | `proktor` | `Proktor2026!` | Jonli monitoring (har 3 soniyada yangilanadi), faol talabalar va shubhali hodisalar oqimi |
-| **⚙️ Admin** | `admin` | `Admin2026!` | Foydalanuvchilar boshqaruvi, xavfsizlik sozlamalari (NFSR-11) va o‘zgarmas audit loglari (FSR-11) |
+| **👨‍🎓 Talaba** | `ksardor` | `Komilov_2005` | Guruh (`KI-301`) va biriktirilgan fanlar imtihonlari, kamera/mikrofon tekshiruvi, ikki bosqichli anti-cheating |
+| **👨‍🏫 O‘qituvchi** | `abror_fan` | `Abror_fan1` | Faqat o‘z faniga oid imtihonlar, savollar banki, majburiy kamera sozlamasi, natijalarni Excel/CSV yuklash, asosli baho tuzatish |
+| **👁️ Proktor** | `abror_kuz` | `Abror_kuz1` | Jonli AJAX monitoring (sahifani qayta yuklamasdan har 8 soniyada), davriy veb-kamera kadrlari va video/audio nazorati |
+| **⚙️ Admin** | `abror_admin` | `Abror_admin1` | Foydalanuvchilarni yaratish/tahrirlash/o‘chirish, talaba guruhlari, CSV ommaviy import, xavfsizlik sozlamalari va SHA-256 audit zanjiri |
 
 ---
 
-## 🛡️ Amalda joriy etilgan asosiy xavfsizlik mexanizmlari:
+## 🛡️ Amalda joriy etilgan asosiy xavfsizlik va akademik funksiyalar:
 
 1. **FSR-01 (Majburiy Autentifikatsiya):** Himoyalangan sahifalarga kirish faqat login/parol va 2FA orqali ruxsat etiladi.
-2. **FSR-02 (Parol murakkabligi):** Kamida 8 belgi, bosh harf, kichik harf, raqam va keng tarqalgan zaif parollar filtri.
-3. **FSR-03 (Ikki omilli autentifikatsiya — 2FA):** 6 xonali, 5 daqiqa amal qiluvchi OTP kodi.
-4. **FSR-04 (RBAC modeli):** Rollar bo‘yicha qat'iy ma'lumotlar izolyatsiyasi.
+2. **FSR-02 (Parol murakkabligi va mustaqil parol almashtirish):** Kamida 8 belgi (A-Z, a-z, 0-9), zaif parollar filtri, foydalanuvchining o‘zi parolini o‘zgartirishi (`/account/change-password`) va birinchi kirishda majburiy parol almashtirish.
+3. **FSR-03 (Ikki omilli autentifikatsiya — 2FA):** 6 xonali, 5 daqiqa amal qiluvchi OTP kodi va parallel 2FA qulfi.
+4. **FSR-04 (RBAC + Fan va Guruh izolyatsiyasi):** O‘qituvchilar faqat o‘z fanlarini, talabalar esa faqat o‘zlariga yoki guruhlariga biriktirilgan fan imtihonlarini ko‘radi.
 5. **FSR-05 (Brute Force himoyasi):** Ketma-ket 5 marta xato parol kiritilsa, akkaunt 15 daqiqaga avtomatik bloklanadi.
-6. **FSR-06 (Yagona faol sessiya):** Bir hisob yozuvi bilan ikkinchi qurilmadan kirilsa, birinchi qurilmadagi sessiya darhol bekor qilinadi.
-7. **FSR-07 (Savollar tasodifiyligi):** Savollar Fisher-Yates algoritmi bo‘yicha tasodifiy tartibda bittadan uzatiladi.
-8. **FSR-08 (Server taymeri):** Imtihon muddati serverda hisoblanadi, mijoz soatini o‘zgartirish yordam bermaydi.
-9. **FSR-09 (Anti-Cheating nazorati):** Oynadan chiqish (`blur`), matn nusxalash (`copy/paste`) va sichqoncha o‘ng tugmasi bloklanadi va proktorga signal yuboriladi. 3 martadan oshsa qizil signal beriladi.
-10. **FSR-10 (Asosli baho tuzatish):** Bahoni o‘zgartirish uchun kamida 10 ta belgidan iborat yozma sabab kiritilishi shart, eski baho saqlanadi.
-11. **FSR-11 & NFSR-05 (Append-Only Audit Jurnali):** DELETE va UPDATE taqiqlangan o‘zgarmas xavfsizlik jurnali.
-12. **FSR-12 (Parametrlashtirilgan so‘rovlar):** SQL Injection va XSS xurujlariga qarshi 100% Prepared Statements.
-13. **NFSR-01 (Bcrypt xeshlash):** Parollar 12 bosqichli tuzlanib (salt) xeshlanadi.
-14. **NFSR-03 (AES-256 shifrlash):** Savollar matni bazada AES-256 bilan shifrlangan.
-15. **NFSR-09 (Avtosaqlash):** Har bir javob belgilanganda fonda bazaga avtomatik saqlanadi.
-16. **NFSR-10 (Zaxira nusxa):** Admin panelidan bir marta bosishda bazaning to‘liq zaxirasi olinadi.
-17. **NFSR-11 (Dinamik xavfsizlik sozlamalari):** Dastur kodini o‘zgartirmasdan turib admin panelidan sozlamalarni yangilash.
+6. **FSR-06 (Yagona faol sessiya):** Bir hisob yozuvi bilan ikkinchi qurilmadan parallel kirish bloklanadi va auditga yoziladi.
+7. **FSR-07 (Savollar va javob variantlari tasodifiyligi):** Har bir talaba uchun savollar hamda A/B/C/D javob variantlari deterministik tarzda aralashtiriladi (`correct_index` hech qachon brauzerga yuborilmaydi).
+8. **FSR-08 (Server taymeri va imtihon jadvali):** Imtihon boshlanish/tugash sanalari va davomiyligi serverda nazorat qilinadi.
+9. **FSR-09 (Ikki bosqichli adolatli Anti-Cheating + Video/Audio/Snapshots):**
+   - **Qat’iy qoidabuzarliklar (Strike — 3/3 chegarasiga ta’sir qiladi):** `F12` / DevTools kombinatsiyalari, boshqa vkladkaga o‘tish, `Ctrl+C/V/X`, kontekst menyu, skrinshot, kamerani to‘sish.
+   - **Yumshoq proktor izohlari (Soft Flag — talabani adolatsiz chetlatmaydi, proktor tekshiruvi uchun saqlanadi):** qisqa fokus yo‘qotish (`< 1.5s`), oyna o‘lchami o‘zgarishi, Fullscreen’dan chiqish, `Ctrl+A/F`.
+   - **Davriy Veb-Kamera Kadrlari (Snapshots):** Imtihon davomida har 25 soniyada yengil SHA-256 imzoli JPEG kadrlar serverga yuklanadi.
+   - **Imtihon bo‘yicha majburiy kamera (`require_camera`):** O‘qituvchi kamerasiz kirishni imtihon darajasida bloklay oladi.
+10. **FSR-10 (Asosli baho tuzatish va Excel/CSV eksport):** Bahoni o‘zgartirish uchun kamida 10 belgili sabab majburiy; o‘qituvchi natijalarni Excel’ga tayyor UTF-8 CSV fayl sifatida yuklab oladi.
+11. **FSR-11 & NFSR-05 (Append-Only Audit Jurnali + SHA-256 Zanjiri):** SQLite `BEFORE UPDATE` / `BEFORE DELETE` triggerlari va kriptografik SHA-256 zanjiri.
+12. **FSR-12 & NFSR-01–NFSR-11:** Prepared Statements, `bcrypt`, `AES-256` shifrlangan savollar banki, CSRF himoyasi, avtomatik javob saqlash, zaxira nusxa olish, 4 tilli interfeys (`UZ`, `QAA`, `RU`, `EN`) va qorong‘i/yorug‘ rejim.
+
+## 🧪 Avtomatlashtirilgan Xavfsizlik Testlari (24/24 OK)
+```bash
+& ".\.venv\Scripts\python.exe" -m unittest test_app.py -v
+```

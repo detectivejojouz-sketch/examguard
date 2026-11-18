@@ -5,6 +5,8 @@ Covers 12 FSR + 12 NFSR security mechanisms.
 """
 
 import os
+import io
+import csv
 import json
 import math
 import shutil
@@ -14,7 +16,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import (
-    Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory
+    Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort, send_from_directory, Response
 )
 
 from flask_wtf.csrf import CSRFProtect, CSRFError
@@ -34,15 +36,28 @@ app = Flask(__name__)
 app.secret_key = get_or_create_flask_secret_key()
 app.teardown_appcontext(close_db)
 
-# Permanent Proctoring Recordings Storage (Video & Audio) in Project Folder
+# Permanent Proctoring Recordings & Snapshots Storage in Project Folder
 RECORDINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings")
 VIDEO_RECORDINGS_DIR = os.path.join(RECORDINGS_DIR, "video")
 AUDIO_RECORDINGS_DIR = os.path.join(RECORDINGS_DIR, "audio")
+SNAPSHOTS_DIR = os.path.join(RECORDINGS_DIR, "snapshots")
 os.makedirs(VIDEO_RECORDINGS_DIR, exist_ok=True)
 os.makedirs(AUDIO_RECORDINGS_DIR, exist_ok=True)
+os.makedirs(SNAPSHOTS_DIR, exist_ok=True)
 
 # Backward-compatible alias
 AUDIO_UPLOAD_DIR = AUDIO_RECORDINGS_DIR
+
+# Two-tier anti-cheating classification: soft flags are logged for human proctor/teacher review
+# without pushing honest students toward automatic disqualification.
+SOFT_FLAG_EVENTS = {
+    "brief_blur",
+    "fullscreen_exit",
+    "split_screen_detected",
+    "select_all_attempt",
+    "face_missing",
+    "voice_detected",
+}
 
 # CSRF Protection via Flask-WTF (NFSR-04, OWASP Top 10)
 csrf = CSRFProtect(app)
@@ -103,6 +118,8 @@ def calculate_trust_score(warning_count, cheating_events, is_disqualified=False)
     penalties = {
         'window_hidden': 10.0,
         'window_blur': 8.0,
+        'brief_blur': 4.0,
+        'select_all_attempt': 3.0,
         'split_screen_detected': 20.0,
         'camera_blocked': 25.0,
         'face_missing': 20.0,
@@ -256,7 +273,7 @@ def login_required(role=None):
 
             conn = get_db()
             cursor = conn.cursor()
-            cursor.execute("SELECT id, username, role, current_session_token FROM users WHERE id = ?;", (session["user_id"],))
+            cursor.execute("SELECT id, username, role, current_session_token, must_change_password FROM users WHERE id = ?;", (session["user_id"],))
             user = cursor.fetchone()
             # conn closed by teardown
 
@@ -270,6 +287,12 @@ def login_required(role=None):
                 session.clear()
                 flash("Xavfsizlik ogohlantirishi: Hisobingizga boshqa qurilmadan kirildi va ushbu sessiya yakunlandi.", "error")
                 return redirect(url_for("login"))
+
+            # Force password change on first login if required by administrator
+            if "must_change_password" in user.keys() and user["must_change_password"]:
+                if request.endpoint not in ("change_password", "logout", "set_language"):
+                    flash("Xavfsizlik talabi: Davom etishdan oldin yangi shaxsiy parol o‘rnating.", "warning")
+                    return redirect(url_for("change_password"))
 
             # Role-Based Access Control (RBAC - FSR-04)
             if role and user["role"] != role:
@@ -501,10 +524,64 @@ def verify_otp():
 
         log_audit("USER_LOGIN_SUCCESS", f"Foydalanuvchi tizimga muvaffaqiyatli kirdi (Rol: {user['role']})", user["username"], user["id"], ip_addr)
 
+        if "must_change_password" in user.keys() and user["must_change_password"]:
+            flash("Xavfsizlik talabi: Birinchi kirishda shaxsiy parolingizni o‘zgartiring.", "warning")
+            return redirect(url_for("change_password"))
+
         flash(f"Xush kelibsiz, {user['full_name']}!", "success")
         return redirect(url_for("index"))
 
     return render_template("verify_otp.html", otp_code=user["otp_code"])
+
+
+@app.route("/account/change-password", methods=["GET", "POST"])
+@login_required()
+def change_password():
+    """Self-service password change and forced first-login password update"""
+    uid = session["user_id"]
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, username, full_name, role, password_hash, must_change_password FROM users WHERE id = ?;", (uid,))
+    u_row = cursor.fetchone()
+    if not u_row:
+        session.clear()
+        return redirect(url_for("login"))
+
+    forced = bool("must_change_password" in u_row.keys() and u_row["must_change_password"])
+
+    if request.method == "POST":
+        current_pwd = request.form.get("current_password", "")
+        new_pwd = request.form.get("new_password", "")
+        confirm_pwd = request.form.get("confirm_password", "")
+
+        if not verify_password(current_pwd, u_row["password_hash"]):
+            flash("Joriy parol noto‘g‘ri kiritildi.", "error")
+            return render_template("change_password.html", forced=forced)
+
+        if new_pwd != confirm_pwd:
+            flash("Yangi parol va tasdiqlash paroli bir-biriga mos kelmadi.", "error")
+            return render_template("change_password.html", forced=forced)
+
+        if new_pwd == current_pwd:
+            flash("Yangi parol eski paroldan farq qilishi shart.", "error")
+            return render_template("change_password.html", forced=forced)
+
+        is_valid, msg = validate_password_complexity(new_pwd)
+        if not is_valid:
+            flash(f"Xatolik: {msg}", "error")
+            return render_template("change_password.html", forced=forced)
+
+        new_hash = hash_password(new_pwd)
+        cursor.execute(
+            "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?;",
+            (new_hash, uid)
+        )
+        conn.commit()
+        log_audit("PASSWORD_CHANGED", f"Foydalanuvchi parolini mustaqil yangiladi: '{u_row['username']}'", u_row["username"], uid, request.remote_addr)
+        flash("Parolingiz muvaffaqiyatli yangilandi!", "success")
+        return redirect(url_for("index"))
+
+    return render_template("change_password.html", forced=forced)
 
 @app.route("/logout")
 def logout():
@@ -536,11 +613,41 @@ def _parse_subject_list(subj_str):
         return []
     return [s.strip() for s in str(subj_str).split(",") if s.strip()]
 
-def _can_student_access_exam(student_row, exam_row):
+def _get_student_effective_subjects(cursor, student_row):
+    """Combines subjects directly assigned to the student and subjects inherited from their student_group."""
+    if not student_row:
+        return []
+    seen = set()
+    ordered = []
+
+    def _add(subj_text):
+        for item in _parse_subject_list(subj_text):
+            low = item.lower()
+            if low not in seen:
+                seen.add(low)
+                ordered.append(item)
+
+    keys = student_row.keys()
+    if "assigned_subject" in keys and student_row["assigned_subject"]:
+        _add(student_row["assigned_subject"])
+    if "group_name" in keys and student_row["group_name"]:
+        g_name = str(student_row["group_name"]).strip()
+        if g_name:
+            cursor.execute("SELECT subjects FROM student_groups WHERE LOWER(TRIM(name)) = LOWER(TRIM(?));", (g_name,))
+            g_row = cursor.fetchone()
+            if g_row and g_row["subjects"]:
+                _add(g_row["subjects"])
+    return ordered
+
+def _can_student_access_exam(student_row, exam_row, cursor=None):
     if not student_row or not exam_row:
         return False
-    assigned_raw = student_row["assigned_subject"] if "assigned_subject" in student_row.keys() else None
-    subjects = [s.lower() for s in _parse_subject_list(assigned_raw)]
+    if cursor is not None:
+        effective = _get_student_effective_subjects(cursor, student_row)
+    else:
+        assigned_raw = student_row["assigned_subject"] if "assigned_subject" in student_row.keys() else None
+        effective = _parse_subject_list(assigned_raw)
+    subjects = [s.lower() for s in effective]
     if not subjects or "*" in subjects or "barcha fanlar" in subjects:
         return True
     exam_subj = str(exam_row["subject"] or "").strip().lower()
@@ -554,9 +661,10 @@ def student_dashboard():
     sweep_expired_sessions(conn)
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject, group_name FROM users WHERE id = ?;", (student_id,))
     student_row = cursor.fetchone()
-    student_subjects = _parse_subject_list(student_row["assigned_subject"]) if student_row else []
+    student_subjects = _get_student_effective_subjects(cursor, student_row) if student_row else []
+    student_group = (student_row["group_name"] or "").strip() if student_row and "group_name" in student_row.keys() else ""
 
     cursor.execute("""
     SELECT e.*, 
@@ -571,7 +679,7 @@ def student_dashboard():
     exams_raw = cursor.fetchall()
     exams = []
     for row in exams_raw:
-        if student_row and not _can_student_access_exam(student_row, row):
+        if student_row and not _can_student_access_exam(student_row, row, cursor):
             continue
         item = dict(row)
         item.update(evaluate_exam_schedule(item))
@@ -588,7 +696,7 @@ def student_dashboard():
         exams.append(item)
 
     # conn closed by teardown
-    return render_template("student_dashboard.html", exams=exams, student_subjects=student_subjects)
+    return render_template("student_dashboard.html", exams=exams, student_subjects=student_subjects, student_group=student_group)
 
 @app.route("/student/exam/<int:exam_id>/prepare")
 @login_required(role="student")
@@ -603,9 +711,9 @@ def prepare_exam(exam_id):
         flash("Imtihon topilmadi yoki nofaol.", "error")
         return redirect(url_for("student_dashboard"))
 
-    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject, group_name FROM users WHERE id = ?;", (student_id,))
     student_row = cursor.fetchone()
-    if student_row and not _can_student_access_exam(student_row, exam):
+    if student_row and not _can_student_access_exam(student_row, exam, cursor):
         log_audit("EXAM_ACCESS_DENIED_SUBJECT", f"Talaba o‘ziga biriktirilmagan fan imtihoniga kirishga urindi: '{exam['title']}' ({exam['subject']})", session.get("username", "Talaba"), student_id, request.remote_addr)
         flash("Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!", "error")
         return redirect(url_for("student_dashboard"))
@@ -647,9 +755,9 @@ def start_exam(exam_id):
         flash("Imtihon topilmadi yoki nofaol.", "error")
         return redirect(url_for("student_dashboard"))
 
-    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (student_id,))
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject, group_name FROM users WHERE id = ?;", (student_id,))
     student_row = cursor.fetchone()
-    if student_row and not _can_student_access_exam(student_row, exam):
+    if student_row and not _can_student_access_exam(student_row, exam, cursor):
         log_audit("EXAM_START_DENIED_SUBJECT", f"Talaba o‘ziga biriktirilmagan fan imtihonini boshlashga urindi: '{exam['title']}' ({exam['subject']})", session.get("username", "Talaba"), student_id, request.remote_addr)
         flash("Ruxsat rad etildi: Ushbu imtihon fani sizga biriktirilmagan!", "error")
         return redirect(url_for("student_dashboard"))
@@ -739,10 +847,15 @@ def take_exam(exam_id):
     
     questions = []
     for q in q_rows:
+        decrypted_opts = decrypt_options(q["options_json"])
+        option_items = [{"orig_index": idx, "text": txt} for idx, txt in enumerate(decrypted_opts)]
+        opt_rnd = random.Random(student_id * 10000 + exam_id * 100 + q["id"])
+        opt_rnd.shuffle(option_items)
         questions.append({
             "id": q["id"],
             "question_text": resolve_question_text(q),
-            "options": decrypt_options(q["options_json"])
+            "options": decrypted_opts,
+            "option_items": option_items
         })
     # Seed random with student_id + exam_id for deterministic shuffle per student
     rnd = random.Random(student_id * 1000 + exam_id)
@@ -957,22 +1070,41 @@ def log_cheating(exam_id):
 
     # Fetch max_cheating_warnings setting (defaults to 3)
     max_warnings = get_system_setting_int('max_cheating_warnings', 3)
+    is_soft_flag = event_type in SOFT_FLAG_EVENTS
+    severity = "flag" if is_soft_flag else "strike"
 
-    new_warning_count = sess["warning_count"] + 1
-
-    # Log to cheating_logs table
+    # Log to cheating_logs table with two-tier severity
     cursor.execute("""
-    INSERT INTO cheating_logs (student_exam_id, student_id, event_type, details)
-    VALUES (?, ?, ?, ?);
-    """, (sess["id"], student_id, event_type, details))
+    INSERT INTO cheating_logs (student_exam_id, student_id, event_type, severity, details)
+    VALUES (?, ?, ?, ?, ?);
+    """, (sess["id"], student_id, event_type, severity, details))
 
     cursor.execute("SELECT event_type FROM cheating_logs WHERE student_exam_id = ?;", (sess["id"],))
     all_events = [dict(r) for r in cursor.fetchall()]
+
+    if is_soft_flag:
+        # Soft Flag: recorded for human proctor/teacher review, lowers trust score slightly,
+        # but does NOT push honest students toward automatic disqualification.
+        current_warnings = sess["warning_count"] or 0
+        current_trust = calculate_trust_score(current_warnings, all_events, is_disqualified=False)
+        cursor.execute("UPDATE student_exams SET trust_score = ? WHERE id = ?;", (current_trust, sess["id"]))
+        conn.commit()
+        log_audit("PROCTOR_FLAG_RECORDED", f"Yumshoq proktor izohi ({event_type}): {details} (Ishonchlilik: {current_trust}%)", session.get("username", "Talaba"), student_id, request.remote_addr)
+        return jsonify({
+            "status": "ok",
+            "severity": "flag",
+            "warning_count": current_warnings,
+            "max_warnings": max_warnings,
+            "trust_score": current_trust,
+            "disqualified": False
+        })
+
+    new_warning_count = (sess["warning_count"] or 0) + 1
     is_disq = (new_warning_count >= max_warnings)
     current_trust = calculate_trust_score(new_warning_count, all_events, is_disqualified=is_disq)
 
     if new_warning_count >= max_warnings:
-        # AUTOMATIC DISQUALIFICATION: 3 warnings reached
+        # AUTOMATIC DISQUALIFICATION: 3 hard strikes reached
         disqualify_reason = f"{new_warning_count} ta ogohlantirish olgani sababli tizim tomonidan avtomatik imtihondan chetlatildi."
         cursor.execute("""
         UPDATE student_exams 
@@ -985,6 +1117,7 @@ def log_cheating(exam_id):
 
         return jsonify({
             "status": "disqualified",
+            "severity": "strike",
             "warning_count": new_warning_count,
             "max_warnings": max_warnings,
             "trust_score": 0.0,
@@ -993,7 +1126,7 @@ def log_cheating(exam_id):
             "redirect_url": url_for("exam_result", exam_id=exam_id)
         })
     else:
-        # Normal warning increment with trust score update
+        # Normal hard strike increment with trust score update
         cursor.execute("UPDATE student_exams SET warning_count = ?, trust_score = ? WHERE id = ?;", (new_warning_count, current_trust, sess["id"]))
         conn.commit()
 
@@ -1001,6 +1134,7 @@ def log_cheating(exam_id):
 
         return jsonify({
             "status": "ok",
+            "severity": "strike",
             "warning_count": new_warning_count,
             "max_warnings": max_warnings,
             "trust_score": current_trust,
@@ -1098,6 +1232,144 @@ def upload_recording(exam_id):
         "audio_file": safe_filename,
         "message": "Imtihon yozuvi muvaffaqiyatli saqlandi"
     })
+
+
+@app.route("/api/exam/<int:exam_id>/upload-snapshot", methods=["POST"])
+@login_required(role="student")
+def upload_webcam_snapshot(exam_id):
+    """Receives lightweight periodic JPEG/WebP webcam snapshots for full-exam visual auditing"""
+    student_id = session["user_id"]
+    snap_file = request.files.get("snapshot")
+    if not snap_file:
+        return jsonify({"ok": False, "message": "Rasm fayli topilmadi"}), 400
+
+    raw_bytes = snap_file.read()
+    if not raw_bytes or len(raw_bytes) > 512 * 1024:
+        return jsonify({"ok": False, "message": "Rasm hajmi yaroqsiz (maksimum 512 KB)"}), 400
+
+    # Validate image header magic bytes (JPEG, PNG, or WebP)
+    ext = None
+    if raw_bytes.startswith(b"\xff\xd8\xff"):
+        ext = ".jpg"
+    elif raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        ext = ".png"
+    elif raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        ext = ".webp"
+    if not ext:
+        return jsonify({"ok": False, "message": "Faqat JPEG, PNG yoki WebP rasmlar qabul qilinadi"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, status FROM student_exams WHERE exam_id = ? AND student_id = ?;", (exam_id, student_id))
+    sess = cursor.fetchone()
+    if not sess or sess["status"] != "in_progress":
+        return jsonify({"ok": False, "message": "Faol imtihon sessiyasi topilmadi"}), 400
+
+    ts_tag = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    safe_name = f"snap_exam_{exam_id}_sess_{sess['id']}_{ts_tag}{ext}"
+    save_path = os.path.join(SNAPSHOTS_DIR, safe_name)
+    with open(save_path, "wb") as f_out:
+        f_out.write(raw_bytes)
+
+    snap_hash = compute_file_sha256(save_path)
+    cursor.execute("""
+    INSERT INTO exam_snapshots (student_exam_id, student_id, filename, sha256_hash)
+    VALUES (?, ?, ?, ?);
+    """, (sess["id"], student_id, safe_name, snap_hash))
+    snap_id = cursor.lastrowid
+    conn.commit()
+
+    return jsonify({
+        "ok": True,
+        "snapshot_id": snap_id,
+        "sha256": snap_hash,
+        "size": len(raw_bytes)
+    })
+
+
+@app.route("/api/session/<int:session_id>/snapshots")
+@login_required()
+def list_session_snapshots(session_id):
+    """Returns RBAC-protected list of periodic webcam snapshots captured during a session"""
+    user_id = session["user_id"]
+    role = session["role"]
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+    SELECT se.id, se.student_id, e.created_by, e.subject
+    FROM student_exams se
+    JOIN exams e ON e.id = se.exam_id
+    WHERE se.id = ?;
+    """, (session_id,))
+    sess = cursor.fetchone()
+    if not sess:
+        return jsonify({"ok": False, "snapshots": []}), 404
+
+    allowed = False
+    if role in ("admin", "proctor"):
+        allowed = True
+    elif role == "teacher":
+        t_row = _get_teacher_row(cursor, user_id)
+        allowed = _can_teacher_manage_exam(t_row, sess)
+    elif role == "student" and sess["student_id"] == user_id:
+        allowed = True
+
+    if not allowed:
+        abort(403)
+
+    cursor.execute("""
+    SELECT id, filename, sha256_hash, captured_at
+    FROM exam_snapshots
+    WHERE student_exam_id = ?
+    ORDER BY id ASC;
+    """, (session_id,))
+    snaps = [
+        {
+            "id": r["id"],
+            "captured_at": r["captured_at"],
+            "sha256_hash": r["sha256_hash"],
+            "url": url_for("serve_snapshot", snapshot_id=r["id"])
+        }
+        for r in cursor.fetchall()
+    ]
+    return jsonify({"ok": True, "count": len(snaps), "snapshots": snaps})
+
+
+@app.route("/snapshot/<int:snapshot_id>")
+@login_required()
+def serve_snapshot(snapshot_id):
+    """RBAC-protected webcam snapshot image streaming"""
+    user_id = session["user_id"]
+    role = session["role"]
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+    SELECT sn.id, sn.filename, sn.student_id, e.created_by, e.subject
+    FROM exam_snapshots sn
+    JOIN student_exams se ON se.id = sn.student_exam_id
+    JOIN exams e ON e.id = se.exam_id
+    WHERE sn.id = ?;
+    """, (snapshot_id,))
+    row = cursor.fetchone()
+    if not row:
+        abort(404)
+
+    allowed = False
+    if role in ("admin", "proctor"):
+        allowed = True
+    elif role == "teacher":
+        t_row = _get_teacher_row(cursor, user_id)
+        allowed = _can_teacher_manage_exam(t_row, row)
+    elif role == "student" and row["student_id"] == user_id:
+        allowed = True
+
+    if not allowed:
+        abort(403)
+
+    safe_fn = os.path.basename(row["filename"])
+    if not os.path.exists(os.path.join(SNAPSHOTS_DIR, safe_fn)):
+        abort(404)
+    return send_from_directory(SNAPSHOTS_DIR, safe_fn)
 
 @app.route("/video/<int:session_id>")
 @login_required()
@@ -1337,7 +1609,9 @@ def teacher_dashboard():
         item["questions"] = [{"id": q["id"], "question_text": resolve_question_text(q)} for q in cursor.fetchall()]
 
         cursor.execute("""
-        SELECT se.*, u.full_name as student_name
+        SELECT se.*, u.full_name as student_name, u.group_name as student_group,
+               (SELECT COUNT(*) FROM exam_snapshots sn WHERE sn.student_exam_id = se.id) as snapshot_count,
+               (SELECT COUNT(*) FROM cheating_logs cl WHERE cl.student_exam_id = se.id AND cl.severity = 'flag') as flag_count
         FROM student_exams se
         JOIN users u ON u.id = se.student_id
         WHERE se.exam_id = ?;
@@ -1450,15 +1724,18 @@ def create_exam():
         flash("Imtihonning yakunlanish vaqti boshlanish vaqtidan keyin bo‘lishi shart.", "error")
         return redirect(url_for("teacher_dashboard"))
 
+    require_camera = 1 if request.form.get("require_camera") in ("1", "on", "true", "yes") else 0
+
     cursor.execute("""
-    INSERT INTO exams (title, subject, duration_minutes, scheduled_start, scheduled_end, status, created_by)
-    VALUES (?, ?, ?, ?, ?, 'active', ?);
-    """, (title, subject, duration, start_disp, end_disp, teacher_id))
+    INSERT INTO exams (title, subject, duration_minutes, scheduled_start, scheduled_end, require_camera, status, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?);
+    """, (title, subject, duration, start_disp, end_disp, require_camera, teacher_id))
     conn.commit()
     # conn closed by teardown
 
     sched_note = f", Vaqti: {start_disp or 'ochiq'} — {end_disp or 'ochiq'}" if (start_disp or end_disp) else ""
-    log_audit("EXAM_CREATED", f"Yangi imtihon yaratildi: '{title}' (Fan: {subject}, {duration} daqiqa{sched_note})", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
+    cam_note = ", Kamera: Majburiy" if require_camera else ""
+    log_audit("EXAM_CREATED", f"Yangi imtihon yaratildi: '{title}' (Fan: {subject}, {duration} daqiqa{sched_note}{cam_note})", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
     flash("Imtihon muvaffaqiyatli yaratildi.", "success")
     return redirect(url_for("teacher_dashboard"))
 
@@ -1514,11 +1791,18 @@ def update_exam_schedule():
     old_sched = f"{exam['scheduled_start'] or 'belgilanmagan'} -> {exam['scheduled_end'] or 'belgilanmagan'} ({exam['duration_minutes']} daq)"
     new_sched = f"{start_disp or 'belgilanmagan'} -> {end_disp or 'belgilanmagan'} ({duration} daq)"
 
+    if "require_camera_present" in request.form:
+        require_camera = 1 if request.form.get("require_camera") in ("1", "on", "true", "yes") else 0
+    elif "require_camera" in request.form:
+        require_camera = 1 if request.form.get("require_camera") in ("1", "on", "true", "yes") else 0
+    else:
+        require_camera = exam["require_camera"] if "require_camera" in exam.keys() and exam["require_camera"] is not None else 0
+
     cursor.execute("""
     UPDATE exams
-    SET scheduled_start = ?, scheduled_end = ?, duration_minutes = ?
+    SET scheduled_start = ?, scheduled_end = ?, duration_minutes = ?, require_camera = ?
     WHERE id = ?;
-    """, (start_disp, end_disp, duration, exam_id))
+    """, (start_disp, end_disp, duration, require_camera, exam_id))
     conn.commit()
 
     log_audit(
@@ -1532,6 +1816,71 @@ def update_exam_schedule():
     )
     flash(f"'{exam['title']}' imtihoni vaqti muvaffaqiyatli yangilandi.", "success")
     return redirect(url_for("teacher_dashboard"))
+
+
+@app.route("/teacher/exam/<int:exam_id>/export-results")
+@login_required(role="teacher")
+def export_exam_results_csv(exam_id):
+    """Exports exam results to UTF-8 BOM CSV ready for Microsoft Excel (strict subject isolation)"""
+    teacher_id = session["user_id"]
+    conn = get_db()
+    cursor = conn.cursor()
+    teacher_row = _get_teacher_row(cursor, teacher_id)
+    cursor.execute("SELECT * FROM exams WHERE id = ?;", (exam_id,))
+    exam = cursor.fetchone()
+    if not exam or not _can_teacher_manage_exam(teacher_row, exam):
+        log_audit("ACCESS_DENIED_EXPORT_RESULTS", f"O‘qituvchi boshqa fan imtihon natijalarini yuklab olishga urindi (Exam ID: {exam_id})", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
+        abort(403)
+
+    cursor.execute("""
+    SELECT se.*, u.full_name as student_name, u.username as student_username, u.group_name as student_group,
+           (SELECT COUNT(*) FROM cheating_logs cl WHERE cl.student_exam_id = se.id AND cl.severity = 'flag') as flag_count
+    FROM student_exams se
+    JOIN users u ON u.id = se.student_id
+    WHERE se.exam_id = ?
+    ORDER BY se.id ASC;
+    """, (exam_id,))
+    rows = cursor.fetchall()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "№", "Talaba F.I.Sh.", "Login", "Guruh", "Holat",
+        "Ball (100)", "Dastlabki ball", "Ishonchlilik (%)",
+        "Ogohlantirishlar (Strike)", "Yumshoq izohlar (Flag)",
+        "Boshlangan vaqt", "Izoh / Sabab"
+    ])
+    for idx, r in enumerate(rows, start=1):
+        status_map = {
+            "completed": "Yakunlangan",
+            "submitted": "Yakunlangan",
+            "in_progress": "Jarayonda",
+            "disqualified": "CHETLATILDI"
+        }
+        reason = r["disqualification_reason"] or r["score_edit_reason"] or ""
+        writer.writerow([
+            idx,
+            r["student_name"],
+            r["student_username"],
+            r["student_group"] or "-",
+            status_map.get(r["status"], r["status"]),
+            r["score"] if r["score"] is not None else 0.0,
+            r["original_score"] if r["original_score"] is not None else (r["score"] or 0.0),
+            r["trust_score"] if r["trust_score"] is not None else 100.0,
+            r["warning_count"] or 0,
+            r["flag_count"] or 0,
+            r["started_at"] or "",
+            reason
+        ])
+
+    log_audit("EXAM_RESULTS_EXPORTED", f"'{exam['title']}' imtihoni natijalari CSV/Excel formatida yuklab olindi ({len(rows)} ta yozuv)", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
+
+    csv_bytes = ("\ufeff" + output.getvalue()).encode("utf-8")
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="exam_{exam_id}_results.csv"'}
+    )
 
 
 @app.route("/teacher/questions/bulk-import", methods=["POST"])
@@ -1820,18 +2169,17 @@ def teacher_disqualify_student():
 # -------------------------------------------------------------
 # Proctor Routes (FSR-06, FSR-09)
 # -------------------------------------------------------------
-@app.route("/proctor/dashboard")
-@login_required(role="proctor")
-def proctor_dashboard():
-    conn = get_db()
+def _build_proctor_dashboard_data(conn):
     sweep_expired_sessions(conn)
     cursor = conn.cursor()
 
     # Active sessions
     cursor.execute("""
-    SELECT se.*, u.full_name as student_name, e.title as exam_title,
+    SELECT se.*, u.full_name as student_name, u.group_name as student_group, e.title as exam_title,
            (SELECT COUNT(*) FROM questions q WHERE q.exam_id = e.id) as total_questions,
-           (SELECT COUNT(*) FROM student_answers sa WHERE sa.student_exam_id = se.id) as answered_count
+           (SELECT COUNT(*) FROM student_answers sa WHERE sa.student_exam_id = se.id) as answered_count,
+           (SELECT COUNT(*) FROM exam_snapshots sn WHERE sn.student_exam_id = se.id) as snapshot_count,
+           (SELECT COUNT(*) FROM cheating_logs cl WHERE cl.student_exam_id = se.id AND cl.severity = 'flag') as flag_count
     FROM student_exams se
     JOIN users u ON u.id = se.student_id
     JOIN exams e ON e.id = se.exam_id
@@ -1871,27 +2219,50 @@ def proctor_dashboard():
     ORDER BY cl.id DESC
     LIMIT 50;
     """)
-    cheating_events = cursor.fetchall()
+    cheating_events = [dict(r) for r in cursor.fetchall()]
 
-    # Disqualified sessions (automatic termination on 3 warnings)
+    # Disqualified sessions
     cursor.execute("""
-    SELECT se.*, u.full_name as student_name, e.title as exam_title
+    SELECT se.*, u.full_name as student_name, e.title as exam_title,
+           (SELECT COUNT(*) FROM exam_snapshots sn WHERE sn.student_exam_id = se.id) as snapshot_count
     FROM student_exams se
     JOIN users u ON u.id = se.student_id
     JOIN exams e ON e.id = se.exam_id
     WHERE se.status = 'disqualified'
     ORDER BY se.id DESC LIMIT 20;
     """)
-    disqualified_sessions = cursor.fetchall()
+    disqualified_sessions = [dict(r) for r in cursor.fetchall()]
 
-    # conn closed by teardown
+    return {
+        "active_sessions": active_sessions,
+        "cheating_events": cheating_events,
+        "high_risk_count": high_risk_count,
+        "disqualified_sessions": disqualified_sessions,
+        "server_time": now.strftime("%H:%M:%S")
+    }
+
+
+@app.route("/proctor/dashboard")
+@login_required(role="proctor")
+def proctor_dashboard():
+    conn = get_db()
+    data = _build_proctor_dashboard_data(conn)
     return render_template(
         "proctor_dashboard.html",
-        active_sessions=active_sessions,
-        cheating_events=cheating_events,
-        high_risk_count=high_risk_count,
-        disqualified_sessions=disqualified_sessions
+        active_sessions=data["active_sessions"],
+        cheating_events=data["cheating_events"],
+        high_risk_count=data["high_risk_count"],
+        disqualified_sessions=data["disqualified_sessions"]
     )
+
+
+@app.route("/api/proctor/live-data")
+@login_required(role="proctor")
+def api_proctor_live_data():
+    """Live JSON polling feed for Proctor Dashboard (eliminates jarring full-page reloads)"""
+    conn = get_db()
+    data = _build_proctor_dashboard_data(conn)
+    return jsonify({"ok": True, **data})
 
 @app.route("/proctor/student/disqualify", methods=["POST"])
 @login_required(role="proctor")
@@ -1966,7 +2337,7 @@ def get_session_cheating_logs(session_id):
             abort(403)
 
     cursor.execute("""
-    SELECT cl.id, cl.event_type, cl.details, cl.timestamp as created_at, u.full_name as student_name
+    SELECT cl.id, cl.event_type, COALESCE(cl.severity, 'strike') as severity, cl.details, cl.timestamp as created_at, u.full_name as student_name
     FROM cheating_logs cl
     JOIN users u ON u.id = cl.student_id
     WHERE cl.student_exam_id = ?
@@ -2072,8 +2443,36 @@ def admin_dashboard():
     conn = get_db()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id, username, full_name, role, assigned_subject, failed_attempts, blocked_until, created_at FROM users ORDER BY id ASC;")
+    cursor.execute("""
+    SELECT id, username, full_name, role, assigned_subject, group_name, must_change_password, failed_attempts, blocked_until, created_at
+    FROM users ORDER BY id ASC;
+    """)
     users = cursor.fetchall()
+
+    cursor.execute("""
+    SELECT sg.id, sg.name, sg.subjects, sg.created_at,
+           (SELECT COUNT(*) FROM users u WHERE u.role = 'student' AND LOWER(TRIM(u.group_name)) = LOWER(TRIM(sg.name))) as student_count
+    FROM student_groups sg
+    ORDER BY sg.name ASC;
+    """)
+    groups = cursor.fetchall()
+
+    # Collect unique known subjects for quick-click subject chips in Admin modals
+    known_subj_map = {}
+    for default_s in ("Dasturiy vositalar xavfsizligi", "Operatsion tizimlar bilimlari"):
+        known_subj_map[default_s.lower()] = default_s
+    cursor.execute("SELECT DISTINCT subject FROM exams WHERE subject IS NOT NULL AND TRIM(subject) != '';")
+    for r in cursor.fetchall():
+        s = r["subject"].strip()
+        if s:
+            known_subj_map[s.lower()] = s
+    for g_row in groups:
+        for s in _parse_subject_list(g_row["subjects"]):
+            known_subj_map[s.lower()] = s
+    for u_row in users:
+        for s in _parse_subject_list(u_row["assigned_subject"]):
+            known_subj_map[s.lower()] = s
+    known_subjects = list(known_subj_map.values())
 
     cursor.execute("SELECT * FROM system_settings ORDER BY key ASC;")
     settings = cursor.fetchall()
@@ -2084,7 +2483,15 @@ def admin_dashboard():
     audit_chain = verify_audit_chain()
 
     # conn closed by teardown
-    return render_template("admin_dashboard.html", users=users, settings=settings, audit_logs=audit_logs, audit_chain=audit_chain)
+    return render_template(
+        "admin_dashboard.html",
+        users=users,
+        groups=groups,
+        known_subjects=known_subjects,
+        settings=settings,
+        audit_logs=audit_logs,
+        audit_chain=audit_chain
+    )
 
 @app.route("/api/admin/verify-audit-chain")
 @login_required(role="admin")
@@ -2102,6 +2509,9 @@ def create_user():
     password = request.form.get("password", "")
     raw_subj = request.form.get("assigned_subject", "").strip()
     assigned_subject = raw_subj if (role in ("teacher", "student") and raw_subj) else None
+    raw_group = request.form.get("group_name", "").strip()
+    group_name = raw_group if (role == "student" and raw_group) else None
+    must_change_password = 1 if request.form.get("must_change_password") in ("1", "on", "true", "yes") else 0
 
     is_ajax = (request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json)
 
@@ -2134,7 +2544,7 @@ def create_user():
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT id FROM users WHERE username = ?;", (username,))
+    cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?);", (username,))
     if cursor.fetchone():
         # conn closed by teardown
         if is_ajax:
@@ -2144,14 +2554,15 @@ def create_user():
 
     p_hash = hash_password(password) # Bcrypt (NFSR-01)
     cursor.execute("""
-    INSERT INTO users (username, full_name, password_hash, role, assigned_subject)
-    VALUES (?, ?, ?, ?, ?);
-    """, (username, full_name, p_hash, role, assigned_subject))
+    INSERT INTO users (username, full_name, password_hash, role, assigned_subject, group_name, must_change_password)
+    VALUES (?, ?, ?, ?, ?, ?, ?);
+    """, (username, full_name, p_hash, role, assigned_subject, group_name, must_change_password))
     conn.commit()
     # conn closed by teardown
 
     subj_note = f", Fan: {assigned_subject}" if assigned_subject else ""
-    log_audit("USER_CREATED", f"Yangi foydalanuvchi yaratildi: '{username}' (Rol: {role}{subj_note})", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
+    grp_note = f", Guruh: {group_name}" if group_name else ""
+    log_audit("USER_CREATED", f"Yangi foydalanuvchi yaratildi: '{username}' (Rol: {role}{grp_note}{subj_note})", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
     
     if is_ajax:
         return jsonify({"status": "ok", "message": f"Foydalanuvchi '{username}' muvaffaqiyatli yaratildi!"})
@@ -2163,7 +2574,7 @@ def create_user():
 @app.route("/admin/user/edit", methods=["POST"])
 @login_required(role="admin")
 def edit_user():
-    """Allows Admin to edit non-admin users (full_name, username, role, assigned_subject, optional password)"""
+    """Allows Admin to edit non-admin users (full_name, username, role, group, assigned_subject, optional password)"""
     try:
         user_id = int(request.form.get("user_id", 0))
     except (ValueError, TypeError):
@@ -2172,7 +2583,7 @@ def edit_user():
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, username, full_name, role, assigned_subject FROM users WHERE id = ?;", (user_id,))
+    cursor.execute("SELECT id, username, full_name, role, assigned_subject, group_name, must_change_password FROM users WHERE id = ?;", (user_id,))
     u_row = cursor.fetchone()
     if not u_row:
         flash("Foydalanuvchi topilmadi.", "error")
@@ -2187,7 +2598,9 @@ def edit_user():
     new_full_name = request.form.get("full_name", "").strip() or u_row["full_name"]
     new_role = request.form.get("role", u_row["role"]).strip()
     raw_subj = request.form.get("assigned_subject", "").strip()
+    raw_group = request.form.get("group_name", "").strip()
     new_password = request.form.get("password", "")
+    must_change_password = 1 if request.form.get("must_change_password") in ("1", "on", "true", "yes") else 0
 
     if new_role not in ("student", "teacher", "proctor"):
         flash("Noto‘g‘ri foydalanuvchi roli tanlandi (Administrator roliga o‘tkazish taqiqlangan).", "error")
@@ -2198,6 +2611,7 @@ def edit_user():
         return redirect(url_for("admin_dashboard"))
 
     new_subject = raw_subj if (new_role in ("teacher", "student") and raw_subj) else None
+    new_group = raw_group if (new_role == "student" and raw_group) else None
 
     cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?;", (new_username, user_id))
     if cursor.fetchone():
@@ -2212,20 +2626,20 @@ def edit_user():
         p_hash = hash_password(new_password)
         cursor.execute("""
         UPDATE users
-        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, password_hash = ?
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, group_name = ?, must_change_password = ?, password_hash = ?
         WHERE id = ?;
-        """, (new_username, new_full_name, new_role, new_subject, p_hash, user_id))
+        """, (new_username, new_full_name, new_role, new_subject, new_group, must_change_password, p_hash, user_id))
     else:
         cursor.execute("""
         UPDATE users
-        SET username = ?, full_name = ?, role = ?, assigned_subject = ?
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, group_name = ?, must_change_password = ?
         WHERE id = ?;
-        """, (new_username, new_full_name, new_role, new_subject, user_id))
+        """, (new_username, new_full_name, new_role, new_subject, new_group, must_change_password, user_id))
 
     conn.commit()
 
-    old_val = f"{u_row['full_name']} ({u_row['username']}, {u_row['role']}, Fan: {u_row['assigned_subject'] or '-'})"
-    new_val = f"{new_full_name} ({new_username}, {new_role}, Fan: {new_subject or '-'})"
+    old_val = f"{u_row['full_name']} ({u_row['username']}, {u_row['role']}, Guruh: {u_row['group_name'] or '-'}, Fan: {u_row['assigned_subject'] or '-'})"
+    new_val = f"{new_full_name} ({new_username}, {new_role}, Guruh: {new_group or '-'}, Fan: {new_subject or '-'})"
     log_audit(
         "USER_UPDATED",
         f"Foydalanuvchi ma'lumotlari tahrirlandi: '{new_username}'",
@@ -2236,6 +2650,208 @@ def edit_user():
         new_val=new_val
     )
     flash(f"Foydalanuvchi '{new_full_name}' ({new_username}) ma'lumotlari muvaffaqiyatli yangilandi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/group/new", methods=["POST"])
+@login_required(role="admin")
+def create_student_group():
+    """Creates a new student group with assigned subjects (scales exam assignment across whole classes)"""
+    name = request.form.get("name", "").strip()
+    subjects = request.form.get("subjects", "").strip()
+    if not name or not subjects:
+        flash("Guruh nomi va biriktiriladigan fan(lar)ni kiriting.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM student_groups WHERE LOWER(TRIM(name)) = LOWER(TRIM(?));", (name,))
+    if cursor.fetchone():
+        flash(f"'{name}' nomli guruh allaqachon mavjud.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    cursor.execute("INSERT INTO student_groups (name, subjects) VALUES (?, ?);", (name, subjects))
+    conn.commit()
+    log_audit("GROUP_CREATED", f"Yangi talaba guruhi yaratildi: '{name}' (Fanlar: {subjects})", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
+    flash(f"Guruh '{name}' muvaffaqiyatli yaratildi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/group/edit", methods=["POST"])
+@login_required(role="admin")
+def edit_student_group():
+    """Updates a student group's name and assigned subjects"""
+    try:
+        group_id = int(request.form.get("group_id", 0))
+    except (ValueError, TypeError):
+        flash("Guruh topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    new_name = request.form.get("name", "").strip()
+    new_subjects = request.form.get("subjects", "").strip()
+    if not new_name or not new_subjects:
+        flash("Guruh nomi va fan(lar) bo‘sh bo‘lishi mumkin emas.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, subjects FROM student_groups WHERE id = ?;", (group_id,))
+    g_row = cursor.fetchone()
+    if not g_row:
+        flash("Guruh topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    cursor.execute("SELECT id FROM student_groups WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND id != ?;", (new_name, group_id))
+    if cursor.fetchone():
+        flash(f"'{new_name}' nomli boshqa guruh mavjud.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    cursor.execute("UPDATE student_groups SET name = ?, subjects = ? WHERE id = ?;", (new_name, new_subjects, group_id))
+    if g_row["name"] != new_name:
+        cursor.execute("UPDATE users SET group_name = ? WHERE LOWER(TRIM(group_name)) = LOWER(TRIM(?));", (new_name, g_row["name"]))
+    conn.commit()
+
+    log_audit(
+        "GROUP_UPDATED",
+        f"Guruh ma'lumotlari yangilandi: '{new_name}'",
+        session.get("username", "Admin"),
+        session.get("user_id"),
+        request.remote_addr,
+        old_val=f"{g_row['name']} ({g_row['subjects']})",
+        new_val=f"{new_name} ({new_subjects})"
+    )
+    flash(f"Guruh '{new_name}' muvaffaqiyatli yangilandi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/group/<int:group_id>/delete", methods=["POST"])
+@login_required(role="admin")
+def delete_student_group(group_id):
+    """Deletes a student group without deleting the students inside it"""
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, subjects FROM student_groups WHERE id = ?;", (group_id,))
+    g_row = cursor.fetchone()
+    if not g_row:
+        flash("Guruh topilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    cursor.execute("UPDATE users SET group_name = NULL WHERE LOWER(TRIM(group_name)) = LOWER(TRIM(?));", (g_row["name"],))
+    cursor.execute("DELETE FROM student_groups WHERE id = ?;", (group_id,))
+    conn.commit()
+
+    log_audit("GROUP_DELETED", f"Guruh o‘chirildi: '{g_row['name']}'", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
+    flash(f"Guruh '{g_row['name']}' o‘chirildi.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/users/import-template")
+@login_required(role="admin")
+def download_student_import_template():
+    """Downloads a UTF-8 BOM CSV template ready for Microsoft Excel bulk student import"""
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["full_name", "username", "password", "group_name", "subjects"])
+    w.writerow(["Alisher Navoiy", "anavoiy", "Talaba2026!", "KI-301", "Dasturiy vositalar xavfsizligi"])
+    w.writerow(["Dilnoza Karimova", "dkarimova", "Student2026!", "KI-301", ""])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="examguard_students_template.csv"'}
+    )
+
+
+@app.route("/admin/users/bulk-import", methods=["POST"])
+@login_required(role="admin")
+def bulk_import_students():
+    """Bulk imports students from an uploaded CSV file or pasted CSV/TSV text"""
+    raw_text = ""
+    uploaded = request.files.get("csv_file")
+    if uploaded and uploaded.filename:
+        try:
+            raw_bytes = uploaded.read()
+            raw_text = raw_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raw_text = raw_bytes.decode("cp1251", errors="ignore")
+    else:
+        raw_text = request.form.get("csv_text", "").strip()
+
+    default_group = request.form.get("default_group", "").strip() or None
+    default_subjects = request.form.get("default_subjects", "").strip() or None
+    force_pwd_change = 1 if request.form.get("must_change_password") in ("1", "on", "true", "yes") else 0
+
+    if not raw_text or not raw_text.strip():
+        flash("Xatolik: CSV fayl tanlanmadi yoki matn kiritilmadi.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    # Auto-detect delimiter (comma, semicolon, or tab)
+    sample_line = raw_text.splitlines()[0] if raw_text.splitlines() else ""
+    delimiter = ";" if (sample_line.count(";") > sample_line.count(",")) else ("\t" if "\t" in sample_line else ",")
+    reader = csv.reader(io.StringIO(raw_text.strip()), delimiter=delimiter)
+
+    conn = get_db()
+    cursor = conn.cursor()
+    created_count = 0
+    skipped_errors = []
+
+    for row_num, cols in enumerate(reader, start=1):
+        cols = [c.strip() for c in cols]
+        if not any(cols):
+            continue
+        # Skip header row if present
+        if row_num == 1 and cols[0].lower() in ("full_name", "ism", "f.i.sh.", "f.i.sh", "name", "talaba"):
+            continue
+
+        if len(cols) < 3:
+            skipped_errors.append(f"{row_num}-qator: kamida 3 ta ustun (F.I.Sh., login, parol) kerak")
+            continue
+
+        full_name = cols[0]
+        username = cols[1]
+        password = cols[2]
+        group_name = (cols[3] if len(cols) > 3 and cols[3] else default_group) or None
+        subjects = (cols[4] if len(cols) > 4 and cols[4] else default_subjects) or None
+
+        if not full_name or not username or not password:
+            skipped_errors.append(f"{row_num}-qator: bo‘sh maydon mavjud")
+            continue
+
+        is_valid, pwd_msg = validate_password_complexity(password)
+        if not is_valid:
+            skipped_errors.append(f"{row_num}-qator ({username}): {pwd_msg}")
+            continue
+
+        cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?);", (username,))
+        if cursor.fetchone():
+            skipped_errors.append(f"{row_num}-qator ({username}): login allaqachon band")
+            continue
+
+        p_hash = hash_password(password)
+        cursor.execute("""
+        INSERT INTO users (username, full_name, password_hash, role, assigned_subject, group_name, must_change_password)
+        VALUES (?, ?, ?, 'student', ?, ?, ?);
+        """, (username, full_name, p_hash, subjects, group_name, force_pwd_change))
+        created_count += 1
+
+    conn.commit()
+
+    if created_count > 0:
+        log_audit(
+            "USERS_BULK_IMPORTED",
+            f"Ommaviy CSV import orqali {created_count} nafar talaba qo‘shildi ({len(skipped_errors)} ta o‘tkazib yuborildi)",
+            session.get("username", "Admin"),
+            session.get("user_id"),
+            request.remote_addr
+        )
+        msg = f"Muvaffaqiyatli! {created_count} nafar talaba tizimga qo‘shildi."
+        if skipped_errors:
+            msg += f" O‘tkazib yuborilganlar ({len(skipped_errors)} ta): " + "; ".join(skipped_errors[:3])
+        flash(msg, "success")
+    else:
+        detail = "; ".join(skipped_errors[:4]) if skipped_errors else "Yaroqli qator topilmadi."
+        flash(f"Birorta ham talaba qo‘shilmadi: {detail}", "error")
+
     return redirect(url_for("admin_dashboard"))
 
 
@@ -2256,6 +2872,7 @@ def delete_user(user_id):
         flash("Xavfsizlik qoidasi: Administrator hisobini o‘chirish qat’iyan taqiqlangan!", "error")
         return redirect(url_for("admin_dashboard"))
 
+    cursor.execute("DELETE FROM exam_snapshots WHERE student_id = ?;", (user_id,))
     cursor.execute("DELETE FROM student_answers WHERE student_exam_id IN (SELECT id FROM student_exams WHERE student_id = ?);", (user_id,))
     cursor.execute("DELETE FROM cheating_logs WHERE student_id = ?;", (user_id,))
     cursor.execute("DELETE FROM student_exams WHERE student_id = ?;", (user_id,))

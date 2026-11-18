@@ -243,7 +243,14 @@ let savedAnswers = {{ answers_json|safe }};
 
 const letters = ['A', 'B', 'C', 'D'];
 
+let baselineWidthDiff = 0;
+let baselineHeightDiff = 0;
+let isIntentionalFullscreenToggle = false;
+let snapshotTimer = null;
+
 function initExam() {
+    baselineWidthDiff = Math.max(0, window.outerWidth - window.innerWidth);
+    baselineHeightDiff = Math.max(0, window.outerHeight - window.innerHeight);
     renderQuestion(currentIndex);
     renderPills();
     updateWarningBadge();
@@ -251,6 +258,7 @@ function initExam() {
     setupAntiCheatingListeners();
     initAudioProctoring();
     startHeartbeatMonitor();
+    startSnapshotCapture();
 }
 
 let heartbeatSeq = 0;
@@ -307,11 +315,12 @@ function startHeartbeatMonitor() {
     heartbeatTimer = setInterval(sendHeartbeat, 10000);
 }
 
-function updateOptionCardsVisual(selectedIndex) {
+function updateOptionCardsVisual(selectedOrigIndex) {
     const optContainer = document.getElementById('optionsContainer');
     const cards = optContainer.querySelectorAll('.option-card');
-    cards.forEach((card, idx) => {
-        const isChecked = (Number(idx) === Number(selectedIndex));
+    cards.forEach((card) => {
+        const cardOrigIdx = Number(card.getAttribute('data-orig-index'));
+        const isChecked = (cardOrigIdx === Number(selectedOrigIndex));
         const letterPill = card.querySelector('.opt-letter-pill');
         const bullet = card.querySelector('.opt-bullet');
         const radio = card.querySelector('input[type="radio"]');
@@ -352,11 +361,17 @@ function renderQuestion(index) {
     optContainer.innerHTML = '';
 
     const selectedOption = savedAnswers[q.id];
+    const items = (Array.isArray(q.option_items) && q.option_items.length)
+        ? q.option_items
+        : (q.options || []).map((t, i) => ({ orig_index: i, text: t }));
 
-    q.options.forEach((optText, optIndex) => {
-        const isChecked = (selectedOption !== undefined && selectedOption !== null && Number(selectedOption) === Number(optIndex));
-        const letter = letters[optIndex] || (optIndex + 1);
+    items.forEach((item, displayIdx) => {
+        const origIndex = Number(item.orig_index);
+        const optText = item.text;
+        const isChecked = (selectedOption !== undefined && selectedOption !== null && Number(selectedOption) === origIndex);
+        const letter = letters[displayIdx] || (displayIdx + 1);
         const optDiv = document.createElement('label');
+        optDiv.setAttribute('data-orig-index', String(origIndex));
         optDiv.className = `option-card flex items-center justify-between p-4 sm:p-5 rounded-2xl cursor-pointer text-sm sm:text-base transition-all duration-150 ${
             isChecked 
             ? 'border-2 border-emerald-500 bg-emerald-50/90 text-emerald-950 font-bold shadow-sm ring-2 ring-emerald-500/20' 
@@ -370,8 +385,8 @@ function renderQuestion(index) {
                 } text-xs flex items-center justify-center flex-shrink-0">
                     ${letter}
                 </span>
-                <input type="radio" name="option_${q.id}" value="${optIndex}" ${isChecked ? 'checked' : ''}
-                       onchange="selectOption(${q.id}, ${optIndex})"
+                <input type="radio" name="option_${q.id}" value="${origIndex}" ${isChecked ? 'checked' : ''}
+                       onchange="selectOption(${q.id}, ${origIndex})"
                        class="hidden">
                 <span class="opt-text-span leading-snug" data-no-i18n></span>
             </div>
@@ -499,40 +514,44 @@ function setupAntiCheatingListeners() {
         }
     });
 
-    // 2. Window blur (focus lost to another application)
+    // 2. Fair Window blur: brief focus loss (< 1.5s, e.g. OS notification) -> Soft Flag; sustained blur -> Hard Strike
     window.addEventListener('blur', () => {
-        if (isGracePeriod || isAudioInitializing) return;
+        if (isGracePeriod || isAudioInitializing || isExamFinishing) return;
         if (document.hidden) return;
+        const blurStart = Date.now();
         setTimeout(() => {
-            if (!document.hasFocus() && !document.hidden) {
-                reportSuspicious('window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi');
+            if (isExamFinishing || document.hidden) return;
+            if (!document.hasFocus()) {
+                reportSuspicious('window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi (Alt+Tab / Oyna almashinuvi)');
+            } else if (Date.now() - blurStart >= 350) {
+                reportSuspicious('brief_blur', 'Imtihon oynasi qisqa muddat fokusni yo‘qotdi (Tizim bildirishnomasi bo‘lishi mumkin)');
             }
-        }, 300);
+        }, 1500);
     });
 
     // 3. Right-click context menu prevention
     document.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        reportSuspicious('right_click', 'Sichqonchaning o‘ng tugmasi (kontekst menyu) bosildi');
+        reportSuspicious('right_click', 'Sichqonchaning o‘ng tugmasi (kontekst menyu) bosildi', true);
     });
 
     // 4. Clipboard operations
     document.addEventListener('copy', (e) => {
         e.preventDefault();
-        reportSuspicious('copy_attempt', 'Savol matnidan nusxa olishga urinildi (Ctrl+C)');
+        reportSuspicious('copy_attempt', 'Savol matnidan nusxa olishga urinildi (Ctrl+C)', true);
     });
 
     document.addEventListener('paste', (e) => {
         e.preventDefault();
-        reportSuspicious('paste_attempt', 'Matn joylashtirishga urinildi (Ctrl+V)');
+        reportSuspicious('paste_attempt', 'Matn joylashtirishga urinildi (Ctrl+V)', true);
     });
 
     document.addEventListener('cut', (e) => {
         e.preventDefault();
-        reportSuspicious('cut_attempt', 'Matnni kesib olishga urinildi (Ctrl+X)');
+        reportSuspicious('cut_attempt', 'Matnni kesib olishga urinildi (Ctrl+X)', true);
     });
 
-    // 5. Prohibited shortcuts (DevTools F12, Source, Print, Save, SelectAll) - Capture Phase
+    // 5. Prohibited shortcuts (DevTools F12, Source, Print, Save vs Soft-Flag SelectAll/Find) - Capture Phase
     window.addEventListener('keydown', (e) => {
         const key = (e.key || '').toUpperCase();
         const code = (e.code || '');
@@ -551,10 +570,16 @@ function setupAntiCheatingListeners() {
             reportSuspicious('devtools_attempt', `Dasturchilar paneli (Ctrl+Shift+${key}) kombinatsiyasi bosildi va bloklandi`, true);
             return false;
         }
-        if (ctrlOrMeta && ['U', 'P', 'S', 'A'].includes(key)) {
+        if (ctrlOrMeta && ['U', 'P', 'S'].includes(key)) {
             e.preventDefault();
             e.stopPropagation();
             reportSuspicious('devtools_attempt', `Taqiqlangan klaviatura kombinatsiyasi (Ctrl+${key}) bosildi va bloklandi`, true);
+            return false;
+        }
+        if (ctrlOrMeta && ['A', 'F'].includes(key)) {
+            e.preventDefault();
+            e.stopPropagation();
+            reportSuspicious('select_all_attempt', `Matn tanlash/qidirish tugmasi (Ctrl+${key}) bloklandi`, true);
             return false;
         }
         if (e.key === 'PrintScreen' || code === 'PrintScreen' || keyCode === 44 || (e.shiftKey && key === 'S' && ctrlOrMeta)) {
@@ -578,30 +603,32 @@ function setupAntiCheatingListeners() {
     document.addEventListener('dragstart', (e) => e.preventDefault());
     document.addEventListener('drop', (e) => e.preventDefault());
 
-    // 7. Window resize / Split-Screen / Minimize detection (Rule #7)
+    // 7. Window resize / Split-Screen / DevTools dock detection (baseline-calibrated to avoid sidebar/zoom false positives)
     function checkWindowSplitOrResize() {
-        if (isGracePeriod || isAudioInitializing) return;
+        if (isGracePeriod || isAudioInitializing || isExamFinishing) return;
         
         const screenW = screen.availWidth || screen.width;
         const screenH = screen.availHeight || screen.height;
         const currentW = window.innerWidth;
         const currentH = window.innerHeight;
         
-        // 7a. DevTools docking heuristic (gap between outer and inner)
+        // 7a. DevTools docking heuristic (must exceed 220px AND jump > 120px over initial browser chrome/sidebar)
         const widthDiff = window.outerWidth - window.innerWidth;
         const heightDiff = window.outerHeight - window.innerHeight;
-        if (widthDiff > 180 || heightDiff > 180) {
+        const devToolsOpened = (widthDiff > 220 && (widthDiff - baselineWidthDiff) > 120) ||
+                               (heightDiff > 220 && (heightDiff - baselineHeightDiff) > 120);
+        if (devToolsOpened) {
             reportSuspicious('devtools_opened', 'Dasturchilar paneli (DevTools) ochilgani aniqlandi');
             return;
         }
         
-        // 7b. Split-Screen or Window Shrinking (width < 85% or height < 70% of available screen)
+        // 7b. Split-Screen or Window Shrinking (recorded as Soft Flag for human review)
         if (screenW > 0 && screenH > 0) {
             const widthRatio = currentW / screenW;
             const heightRatio = currentH / screenH;
-            if (widthRatio < 0.85 || heightRatio < 0.70) {
+            if (widthRatio < 0.80 || heightRatio < 0.65) {
                 const percentW = Math.round(widthRatio * 100);
-                reportSuspicious('split_screen_detected', `Brauzer oynasi bo‘lingan yoki sun'iy kichraytirilgan rejimda (${percentW}% ekran o‘lchami)`);
+                reportSuspicious('split_screen_detected', `Brauzer oynasi bo‘lingan yoki kichraytirilgan rejimda (${percentW}% ekran o‘lchami)`);
                 return;
             }
         }
@@ -614,14 +641,14 @@ function setupAntiCheatingListeners() {
     // 8. Active Browser Extensions Scanner & MutationObserver
     startExtensionProtection();
 
-    // 9. Strict Fullscreen Mode Listener
+    // 9. Fullscreen Mode Listener (never penalizes clicking the exam's own Fullscreen toggle button!)
     document.addEventListener('fullscreenchange', () => {
         const btnText = document.getElementById('fullscreenBtnText');
         if (document.fullscreenElement) {
             if (btnText) btnText.innerText = "Kichraytirish";
         } else {
             if (btnText) btnText.innerText = "To‘liq ekran";
-            if (!isGracePeriod && !isAudioInitializing) {
+            if (!isGracePeriod && !isAudioInitializing && !isExamFinishing && !isIntentionalFullscreenToggle) {
                 reportSuspicious('fullscreen_exit', 'Talaba to‘liq ekran (Fullscreen) rejimidan chiqdi');
             }
         }
@@ -1008,7 +1035,40 @@ async function syncAudioBuffer(isFinal = false) {
 }
 
 
+function captureAndUploadSnapshot() {
+    if (isExamFinishing || remainingSeconds <= 0) return;
+    const video = document.getElementById('liveProctorVideo');
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 240;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, 320, 240);
+        canvas.toBlob(async (blob) => {
+            if (!blob || blob.size === 0) return;
+            const fd = new FormData();
+            fd.append('snapshot', blob, `snap_${Date.now()}.jpg`);
+            const csrfToken = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            try {
+                await fetch(`/api/exam/${examId}/upload-snapshot`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken },
+                    body: fd
+                });
+            } catch (e) {}
+        }, 'image/jpeg', 0.65);
+    } catch (e) {}
+}
+
+function startSnapshotCapture() {
+    setTimeout(captureAndUploadSnapshot, 5000);
+    snapshotTimer = setInterval(captureAndUploadSnapshot, 25000);
+}
+
 function toggleFullscreen() {
+    isIntentionalFullscreenToggle = true;
+    setTimeout(() => { isIntentionalFullscreenToggle = false; }, 700);
     if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(err => {
             console.warn("Fullscreen request error:", err);
@@ -1061,6 +1121,7 @@ async function executeExamFinish() {
     }
 
     if (audioSyncTimer) clearInterval(audioSyncTimer);
+    if (snapshotTimer) clearInterval(snapshotTimer);
 
     try {
         await Promise.race([
@@ -1078,6 +1139,24 @@ async function submitExamWithMedia() {
     executeExamFinish();
 }
 
+function playWarningBeep() {
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(580, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.22);
+        setTimeout(() => { try { ctx.close(); } catch (e) {} }, 350);
+    } catch (e) {}
+}
+
 const lastEventTimes = {};
 
 async function reportSuspicious(eventType, details, forceRecord = false) {
@@ -1089,14 +1168,14 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
 
     const now = Date.now();
     // Micro-debounce: 3.5s for continuous state events (camera/voice/split-screen), 600ms for action events
-    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit'].includes(eventType)) ? 3500 : 600;
+    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit', 'brief_blur'].includes(eventType)) ? 3500 : 600;
     if (lastEventTimes[eventType] && (now - lastEventTimes[eventType] < minCooldown)) {
         return;
     }
     lastEventTimes[eventType] = now;
 
     // If tab just switched (window_hidden), ignore redundant blur within 1.5 seconds
-    if (eventType === 'window_blur' && lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 1500)) {
+    if ((eventType === 'window_blur' || eventType === 'brief_blur') && lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 1500)) {
         return;
     }
 
@@ -1112,10 +1191,11 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
         });
         const data = await res.json();
 
-        // Check if student was automatically disqualified on 3rd warning!
+        // Check if student was automatically disqualified on 3rd hard strike!
         if (data.disqualified) {
             showSavingOverlay("Imtihondan chetlatildi", "Video va audio yozuv serverga saqlanmoqda...");
             if (audioSyncTimer) clearInterval(audioSyncTimer);
+            if (snapshotTimer) clearInterval(snapshotTimer);
             try {
                 await Promise.race([
                     syncAudioBuffer(true),
@@ -1130,10 +1210,16 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
         if (data.warning_count !== undefined) {
             warningCount = data.warning_count;
             updateWarningBadge();
-            showSuspiciousToast(details, warningCount);
         }
         if (data.trust_score !== undefined) {
             updateTrustScoreBadge(data.trust_score);
+        }
+
+        if (data.severity === 'flag') {
+            showSuspiciousToast(details, null, true);
+        } else {
+            playWarningBeep();
+            showCheatingModal(details, warningCount);
         }
     } catch (e) {
         console.error("Anti-cheating log failed", e);
@@ -1142,6 +1228,8 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
 
 function showDisqualifiedModal(msg, redirectUrl) {
     hideSuspiciousToast();
+    const cm = document.getElementById('cheatingModal');
+    if (cm) cm.classList.add('hidden');
     const modal = document.getElementById('disqualifiedModal');
     if (redirectUrl) {
         document.getElementById('disqualifiedRedirectBtn').href = redirectUrl;
@@ -1179,13 +1267,15 @@ function updateWarningBadge() {
     }
 }
 
-function showSuspiciousToast(reason, count) {
+function showSuspiciousToast(reason, count, isSoftFlag = false) {
     const toast = document.getElementById('suspiciousToast');
     const reasonEl = document.getElementById('toastReasonText');
     const badgeEl = document.getElementById('toastWarningBadge');
 
     if (reasonEl) reasonEl.innerText = reason;
-    if (badgeEl) badgeEl.innerText = `${count} / ${maxWarnings}`;
+    if (badgeEl) {
+        badgeEl.innerText = isSoftFlag ? 'Proktor izohi' : `${count} / ${maxWarnings}`;
+    }
 
     if (toast) {
         toast.classList.remove('-translate-y-28', 'opacity-0', 'pointer-events-none');
@@ -1207,10 +1297,17 @@ function hideSuspiciousToast() {
 }
 
 function showCheatingModal(reason, count) {
-    showSuspiciousToast(reason, count);
+    const modal = document.getElementById('cheatingModal');
+    const reasonEl = document.getElementById('modalReasonText');
+    const countEl = document.getElementById('modalWarningCount');
+    if (reasonEl) reasonEl.innerText = reason;
+    if (countEl) countEl.innerText = String(count);
+    if (modal) modal.classList.remove('hidden');
 }
 
 function dismissCheatingModal() {
+    const modal = document.getElementById('cheatingModal');
+    if (modal) modal.classList.add('hidden');
     hideSuspiciousToast();
 }
 

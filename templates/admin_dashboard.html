@@ -18,18 +18,84 @@
             <form method="POST" action="/admin/backup" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit"
-                        class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-md transition duration-150">
+                        class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-md transition duration-150 cursor-pointer">
                     <span>💾</span>
                     <span>Zaxira nusxa olish</span>
                 </button>
             </form>
+            <button type="button" onclick="openBulkStudentsModal()"
+                    class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition duration-150 cursor-pointer">
+                <span data-no-i18n>📥</span>
+                <span>Ommaviy talaba yuklash (CSV)</span>
+            </button>
             <button type="button" onclick="openNewUserModal()"
-                    class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition duration-150">
+                    class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition duration-150 cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                 </svg>
                 <span>Yangi foydalanuvchi</span>
             </button>
+        </div>
+    </div>
+
+    <!-- Student Groups Management Card -->
+    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Talaba Guruhlari va Fanlarni Biriktirish</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Bir guruhga fan biriktirsangiz, ushbu guruhdagi barcha talabalar avtomatik shu fan imtihonlarini ko‘radi</p>
+            </div>
+            <button type="button" onclick="openCreateGroupModal()"
+                    class="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition cursor-pointer">
+                <span data-no-i18n>+</span>
+                <span>Yangi guruh</span>
+            </button>
+        </div>
+        <div class="p-6 sm:p-7">
+            {% if groups %}
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {% for g in groups %}
+                <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center space-x-1.5 text-sm font-extrabold text-slate-900" data-no-i18n>
+                                <span>👥</span>
+                                <span>{{ g.name }}</span>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">{{ g.student_count }} nafar</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {% for subj in g.subjects.split(',') %}
+                                {% if subj.strip() %}
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80" data-no-i18n>
+                                    📚 {{ subj.strip() }}
+                                </span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end space-x-1.5 pt-2 border-t border-slate-200/60">
+                        <button type="button"
+                                data-group-id="{{ g.id }}"
+                                data-group-name="{{ g.name|e }}"
+                                data-group-subjects="{{ g.subjects|e }}"
+                                onclick="openEditGroupModal(this)"
+                                class="px-2.5 py-1 bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-[11px] transition cursor-pointer">
+                            ✏️ Tahrirlash
+                        </button>
+                        <form method="POST" action="/admin/group/{{ g.id }}/delete" class="inline" onsubmit="return confirm('Ushbu guruhni o‘chirishni tasdiqlaysizmi? (Talabalar o‘chirilmaydi)');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-[11px] transition cursor-pointer">
+                                🗑️ O‘chirish
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-xs text-slate-400 text-center py-4">Hozircha talaba guruhlari yaratilmagan.</p>
+            {% endif %}
         </div>
     </div>
 
@@ -98,23 +164,21 @@
                                 {{ u.role }}
                             </span>
                             {% if u.role == 'teacher' or u.role == 'student' %}
-                            <div class="mt-1 flex items-center justify-center space-x-1">
+                            <div class="mt-1 flex flex-wrap items-center justify-center gap-1">
+                                {% if u.role == 'student' and u.group_name %}
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80" data-no-i18n>
+                                    👥 {{ u.group_name }}
+                                </span>
+                                {% endif %}
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
                                     {% if u.assigned_subject %}
                                     <span>📚</span>&nbsp;<span data-no-i18n>{{ u.assigned_subject }}</span>
+                                    {% elif u.role == 'student' and u.group_name %}
+                                    📚 Guruh fanlari
                                     {% else %}
                                     📚 Fan biriktirilmagan
                                     {% endif %}
                                 </span>
-                                <button type="button"
-                                        data-user-id="{{ u.id }}"
-                                        data-full-name="{{ u.full_name|e }}"
-                                        data-subject="{{ (u.assigned_subject or '')|e }}"
-                                        onclick="openEditTeacherSubjectModal(this.getAttribute('data-user-id'), this.getAttribute('data-full-name'), this.getAttribute('data-subject'))"
-                                        class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold transition"
-                                        title="Biriktirilgan fanni o‘zgartirish">
-                                    ✏️
-                                </button>
                             </div>
                             {% endif %}
                         </td>
@@ -143,17 +207,21 @@
                                     data-full-name="{{ u.full_name|e }}"
                                     data-role="{{ u.role|e }}"
                                     data-subject="{{ (u.assigned_subject or '')|e }}"
+                                    data-group="{{ (u.group_name or '')|e }}"
+                                    data-must-change="{{ 1 if u.must_change_password else 0 }}"
                                     onclick="openEditUserModal(this)"
                                     class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-xs transition cursor-pointer">
                                 <span>✏️</span><span>Tahrirlash</span>
                             </button>
-                            <form method="POST" action="/admin/user/{{ u.id }}/delete" class="inline" onsubmit="return confirm('Haqiqatan ham ushbu foydalanuvchini tizimdan o‘chirmoqchimisiz?');">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit"
-                                        class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-xs transition cursor-pointer">
-                                    <span>🗑️</span><span>O‘chirish</span>
-                                </button>
-                            </form>
+                            <button type="button"
+                                    data-user-id="{{ u.id }}"
+                                    data-username="{{ u.username|e }}"
+                                    data-full-name="{{ u.full_name|e }}"
+                                    data-role="{{ u.role|e }}"
+                                    onclick="openDeleteUserModal(this)"
+                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-xs transition cursor-pointer">
+                                <span>🗑️</span><span>O‘chirish</span>
+                            </button>
                             {% else %}
                             <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-bold">
                                 <span>🛡️</span><span>Himoyalangan</span>
@@ -288,12 +356,30 @@
                     <option value="admin">Administrator</option>
                 </select>
             </div>
+            <div id="newStudentGroupWrap">
+                <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">👥 Talaba Guruhi (ixtiyoriy)</label>
+                <select name="group_name" id="newUserGroupSelect"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-semibold">
+                    <option value="">— Guruh tanlanmagan —</option>
+                    {% for g in groups %}
+                    <option value="{{ g.name }}">{{ g.name }} ({{ g.subjects }})</option>
+                    {% endfor %}
+                </select>
+            </div>
             <div id="teacherSubjectGroup" class="hidden">
-                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan Nomi</label>
+                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan(lar) Nomi</label>
                 <input type="text" name="assigned_subject" id="newTeacherSubjectInput"
-                       placeholder="Masalan: Matematika, Fizika yoki Dasturiy vositalar xavfsizligi"
+                       placeholder="Masalan: Dasturiy vositalar xavfsizligi"
                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm font-semibold">
-                <p class="text-[11px] text-slate-500 mt-1">Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi</p>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    {% for s in known_subjects %}
+                    <button type="button" onclick="toggleAdminSubjChip('newTeacherSubjectInput', 'newUserRoleSelect', '{{ s|e }}')"
+                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
+                        + {{ s }}
+                    </button>
+                    {% endfor %}
+                </div>
+                <p id="newSubjHintText" class="text-[11px] text-slate-500 mt-1">Talabaga guruh orqali yoki qo‘lda vergul bilan ajratib fan biriktiring.</p>
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1.5">
@@ -332,6 +418,10 @@
                     </div>
                 </div>
             </div>
+            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded text-brand-600">
+                <span class="text-[11px] font-semibold text-slate-700">🔑 Birinchi kirishda parolni o‘zgartirishni talab qilish</span>
+            </label>
             <div class="flex justify-end space-x-2 pt-3 border-t">
                 <button type="button" onclick="closeNewUserModal()"
                         class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
@@ -343,7 +433,7 @@
 
 <!-- Modal: Edit User (Non-Admin) -->
 <div id="editUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Foydalanuvchini Tahrirlash</h3>
             <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
@@ -361,20 +451,41 @@
             </div>
             <div>
                 <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Foydalanuvchi Roli</label>
-                <select name="role" id="editFullUserRole" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                <select name="role" id="editFullUserRole" onchange="toggleEditUserFields(this.value)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
                     <option value="student">Talaba</option>
                     <option value="teacher">O‘qituvchi</option>
                     <option value="proctor">Proktor</option>
                 </select>
             </div>
-            <div>
+            <div id="editStudentGroupWrap">
+                <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">👥 Talaba Guruhi</label>
+                <select name="group_name" id="editFullUserGroup" class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-semibold">
+                    <option value="">— Guruh tanlanmagan —</option>
+                    {% for g in groups %}
+                    <option value="{{ g.name }}">{{ g.name }} ({{ g.subjects }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div id="editSubjectWrap">
                 <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan(lar) Nomi</label>
                 <input type="text" name="assigned_subject" id="editFullUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    {% for s in known_subjects %}
+                    <button type="button" onclick="toggleAdminSubjChip('editFullUserSubject', 'editFullUserRole', '{{ s|e }}')"
+                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
+                        + {{ s }}
+                    </button>
+                    {% endfor %}
+                </div>
             </div>
             <div>
                 <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yangi Parol (ixtiyoriy)</label>
                 <input type="password" name="password" placeholder="O‘zgartirmaslik uchun bo‘sh qoldiring" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
             </div>
+            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" name="must_change_password" id="editFullMustChange" value="1" class="w-4 h-4 rounded text-brand-600">
+                <span class="text-[11px] font-semibold text-slate-700">🔑 Keyingi kirishda parolni o‘zgartirishni talab qilish</span>
+            </label>
             <div class="flex justify-end space-x-2 pt-3 border-t">
                 <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
                 <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">O‘zgarishlarni saqlash</button>
@@ -383,37 +494,134 @@
     </div>
 </div>
 
-<!-- Modal: Edit Teacher Assigned Subject -->
-<div id="editTeacherSubjectModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
-        <div class="flex items-center justify-between mb-2">
-            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">O‘qituvchi Fani va Klassifikatsiyasini O‘zgartirish</h3>
-            <button type="button" onclick="closeEditTeacherSubjectModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+<!-- Modal: Delete User Confirmation -->
+<div id="deleteUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-200 text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-2xl mx-auto" data-no-i18n>
+            🗑️
         </div>
-        <p id="editTeacherSubjectNameLabel" class="text-xs text-brand-600 mb-4 font-semibold"></p>
-        <form method="POST" action="/admin/user/subject" class="space-y-4 text-xs">
+        <div>
+            <h3 class="text-lg font-extrabold text-slate-900">Foydalanuvchini O‘chirishni Tasdiqlang</h3>
+            <p class="text-xs text-slate-500 mt-1">Haqiqatan ham ushbu foydalanuvchini tizimdan butunlay o‘chirib tashlamoqchimisiz?</p>
+            <div id="deleteUserInfoBox" class="mt-3 p-3.5 rounded-2xl bg-red-50/80 border border-red-200 text-xs font-bold text-red-900" data-no-i18n></div>
+        </div>
+        <form id="deleteUserForm" method="POST" action="" class="flex justify-center space-x-2.5 pt-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="user_id" id="editTeacherUserId">
+            <button type="button" onclick="document.getElementById('deleteUserModal').classList.add('hidden')" class="px-5 py-2.5 border border-slate-300 rounded-xl text-slate-700 font-bold text-xs cursor-pointer">Bekor qilish</button>
+            <button type="submit" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md text-xs cursor-pointer">Ha, o‘chirilsin</button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Create / Edit Student Group -->
+<div id="groupModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="groupModalHeading" class="text-lg font-extrabold text-slate-900">Yangi Talaba Guruhi</h3>
+            <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+        </div>
+        <form id="groupModalForm" method="POST" action="/admin/group/new" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="group_id" id="groupModalId">
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Biriktirilgan Fan Nomi</label>
-                <input type="text" name="assigned_subject" id="editTeacherSubjectInput" required
-                       placeholder="Masalan: Matematika yoki Fizika"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-semibold">
-                <p class="text-[11px] text-slate-500 mt-1">Fan o‘qituvchisi faqat ushbu fanga oid imtihonlar, savollar va talaba baholarini boshqaradi</p>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Guruh Nomi</label>
+                <input type="text" name="name" id="groupModalName" required placeholder="Masalan: KI-301 yoki AX-202"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Guruhga Biriktirilgan Fan(lar)</label>
+                <input type="text" name="subjects" id="groupModalSubjects" required placeholder="Dasturiy vositalar xavfsizligi, Operatsion tizimlar bilimlari"
+                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    {% for s in known_subjects %}
+                    <button type="button" onclick="toggleAdminSubjChip('groupModalSubjects', null, '{{ s|e }}')"
+                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
+                        + {{ s }}
+                    </button>
+                    {% endfor %}
+                </div>
             </div>
             <div class="flex justify-end space-x-2 pt-3 border-t">
-                <button type="button" onclick="closeEditTeacherSubjectModal()"
-                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">Fanni saqlash</button>
+                <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md">Saqlash</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Bulk Import Students (CSV / Excel) -->
+<div id="bulkStudentsModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-extrabold text-slate-900">📥 Talabalarni Ommaviy Yuklash (CSV / Excel)</h3>
+            <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+        </div>
+        <div class="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-center justify-between gap-2">
+            <span>Excel’dan saqlangan <b>.csv</b> faylni yuklang yoki qatorlarni quyiga nusxalang.</span>
+            <a href="/admin/users/import-template" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold whitespace-nowrap">📄 Shablon (.csv)</a>
+        </div>
+        <form method="POST" action="/admin/users/bulk-import" enctype="multipart/form-data" class="space-y-4 text-xs">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">CSV Fayl Yuklash</label>
+                <input type="file" name="csv_file" accept=".csv,.txt"
+                       class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs">
+            </div>
+            <div>
+                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yoki CSV Matn Kiriting (F.I.Sh., Login, Parol, Guruh, Fanlar)</label>
+                <textarea name="csv_text" rows="5" placeholder="Alisher Navoiy, anavoiy, Talaba2026!, KI-301, Dasturiy vositalar xavfsizligi&#10;Dilnoza Karimova, dkarimova, Student2026!, KI-301,"
+                          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"></textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">Standart Guruh (ixtiyoriy)</label>
+                    <select name="default_group" class="w-full px-3 py-2 bg-slate-50 border border-indigo-300 rounded-xl text-xs font-semibold">
+                        <option value="">— CSV’dagidek —</option>
+                        {% for g in groups %}
+                        <option value="{{ g.name }}">{{ g.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">Standart Fanlar (ixtiyoriy)</label>
+                    <input type="text" name="default_subjects" placeholder="Dasturiy vositalar xavfsizligi"
+                           class="w-full px-3 py-2 bg-slate-50 border border-emerald-300 rounded-xl text-xs font-semibold">
+                </div>
+            </div>
+            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded text-emerald-600">
+                <span class="text-[11px] font-semibold text-slate-700">🔑 Birinchi kirishda barcha yangi talabalardan parolni almashtirishni talab qilish</span>
+            </label>
+            <div class="flex justify-end space-x-2 pt-3 border-t">
+                <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold">Bekor qilish</button>
+                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md">Yuklashni boshlash</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
+function toggleAdminSubjChip(inputId, roleSelectId, subjName) {
+    const inp = document.getElementById(inputId);
+    const roleEl = roleSelectId ? document.getElementById(roleSelectId) : null;
+    if (!inp) return;
+    const role = roleEl ? roleEl.value : 'student';
+    if (role === 'teacher') {
+        inp.value = subjName;
+        return;
+    }
+    const items = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+    const idx = items.findIndex(s => s.toLowerCase() === subjName.toLowerCase());
+    if (idx >= 0) items.splice(idx, 1);
+    else items.push(subjName);
+    inp.value = items.join(', ');
+}
+
 function toggleTeacherSubjectField(roleVal) {
     const group = document.getElementById('teacherSubjectGroup');
+    const grpWrap = document.getElementById('newStudentGroupWrap');
     const input = document.getElementById('newTeacherSubjectInput');
+    if (grpWrap) grpWrap.classList.toggle('hidden', roleVal !== 'student');
     if (!group || !input) return;
     if (roleVal === 'teacher' || roleVal === 'student') {
         group.classList.remove('hidden');
@@ -429,24 +637,58 @@ function toggleTeacherSubjectField(roleVal) {
     }
 }
 
+function toggleEditUserFields(roleVal) {
+    const grpWrap = document.getElementById('editStudentGroupWrap');
+    const subjWrap = document.getElementById('editSubjectWrap');
+    if (grpWrap) grpWrap.classList.toggle('hidden', roleVal !== 'student');
+    if (subjWrap) subjWrap.classList.toggle('hidden', roleVal !== 'student' && roleVal !== 'teacher');
+}
+
 function openEditUserModal(btnEl) {
     document.getElementById('editFullUserId').value = btnEl.getAttribute('data-user-id') || '';
     document.getElementById('editFullUsername').value = btnEl.getAttribute('data-username') || '';
     document.getElementById('editFullUserName').value = btnEl.getAttribute('data-full-name') || '';
-    document.getElementById('editFullUserRole').value = btnEl.getAttribute('data-role') || 'student';
+    const roleVal = btnEl.getAttribute('data-role') || 'student';
+    document.getElementById('editFullUserRole').value = roleVal;
     document.getElementById('editFullUserSubject').value = btnEl.getAttribute('data-subject') || '';
+    const grpSel = document.getElementById('editFullUserGroup');
+    if (grpSel) grpSel.value = btnEl.getAttribute('data-group') || '';
+    const mustCb = document.getElementById('editFullMustChange');
+    if (mustCb) mustCb.checked = (btnEl.getAttribute('data-must-change') === '1');
+    toggleEditUserFields(roleVal);
     document.getElementById('editUserModal').classList.remove('hidden');
 }
 
-function openEditTeacherSubjectModal(userId, fullName, currentSubject) {
-    document.getElementById('editTeacherUserId').value = userId;
-    document.getElementById('editTeacherSubjectNameLabel').innerText = `O‘qituvchi: ${fullName}`;
-    document.getElementById('editTeacherSubjectInput').value = currentSubject || '';
-    document.getElementById('editTeacherSubjectModal').classList.remove('hidden');
+function openDeleteUserModal(btnEl) {
+    const uid = btnEl.getAttribute('data-user-id');
+    const uname = btnEl.getAttribute('data-username') || '';
+    const fname = btnEl.getAttribute('data-full-name') || '';
+    const role = (btnEl.getAttribute('data-role') || '').toUpperCase();
+    document.getElementById('deleteUserForm').action = `/admin/user/${uid}/delete`;
+    document.getElementById('deleteUserInfoBox').textContent = `${fname} (@${uname} • ${role})`;
+    document.getElementById('deleteUserModal').classList.remove('hidden');
 }
 
-function closeEditTeacherSubjectModal() {
-    document.getElementById('editTeacherSubjectModal').classList.add('hidden');
+function openCreateGroupModal() {
+    document.getElementById('groupModalHeading').innerText = 'Yangi Talaba Guruhi';
+    document.getElementById('groupModalForm').action = '/admin/group/new';
+    document.getElementById('groupModalId').value = '';
+    document.getElementById('groupModalName').value = '';
+    document.getElementById('groupModalSubjects').value = '';
+    document.getElementById('groupModal').classList.remove('hidden');
+}
+
+function openEditGroupModal(btnEl) {
+    document.getElementById('groupModalHeading').innerText = 'Talaba Guruhini Tahrirlash';
+    document.getElementById('groupModalForm').action = '/admin/group/edit';
+    document.getElementById('groupModalId').value = btnEl.getAttribute('data-group-id') || '';
+    document.getElementById('groupModalName').value = btnEl.getAttribute('data-group-name') || '';
+    document.getElementById('groupModalSubjects').value = btnEl.getAttribute('data-group-subjects') || '';
+    document.getElementById('groupModal').classList.remove('hidden');
+}
+
+function openBulkStudentsModal() {
+    document.getElementById('bulkStudentsModal').classList.remove('hidden');
 }
 
 function openNewUserModal() {

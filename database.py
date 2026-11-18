@@ -66,6 +66,8 @@ def init_db():
         password_hash TEXT NOT NULL,
         role TEXT NOT NULL CHECK(role IN ('student', 'teacher', 'proctor', 'admin')),
         assigned_subject TEXT NULL,
+        group_name TEXT NULL,
+        must_change_password INTEGER DEFAULT 0,
         failed_attempts INTEGER DEFAULT 0,
         blocked_until TIMESTAMP NULL,
         current_session_token TEXT NULL,
@@ -87,6 +89,7 @@ def init_db():
         duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 30 AND 120),
         scheduled_start TEXT NULL,
         scheduled_end TEXT NULL,
+        require_camera INTEGER DEFAULT 0,
         status TEXT DEFAULT 'active' CHECK(status IN ('draft', 'active', 'finished')),
         created_by INTEGER NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -149,16 +152,41 @@ def init_db():
     );
     """)
 
-    # 6. Cheating / Suspicious events log table (FSR-09)
+    # 6. Cheating / Suspicious events log table (FSR-09 — Two-Tier Strike / Flag)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS cheating_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         student_exam_id INTEGER NOT NULL,
         student_id INTEGER NOT NULL,
         event_type TEXT NOT NULL,
+        severity TEXT DEFAULT 'strike',
         details TEXT NOT NULL,
         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (student_exam_id) REFERENCES student_exams(id),
+        FOREIGN KEY (student_id) REFERENCES users(id)
+    );
+    """)
+
+    # 6b. Student Groups table (assign subjects to entire student groups)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS student_groups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL,
+        subjects TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
+    # 6c. Periodic Webcam Snapshots table (lightweight full-exam visual audit)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS exam_snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_exam_id INTEGER NOT NULL,
+        student_id INTEGER NOT NULL,
+        filename TEXT NOT NULL,
+        sha256_hash TEXT NOT NULL,
+        captured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (student_exam_id) REFERENCES student_exams(id) ON DELETE CASCADE,
         FOREIGN KEY (student_id) REFERENCES users(id)
     );
     """)
@@ -201,16 +229,20 @@ def init_db():
     # Schema migrations for existing local database
     migrations = [
         "ALTER TABLE users ADD COLUMN assigned_subject TEXT NULL;",
+        "ALTER TABLE users ADD COLUMN group_name TEXT NULL;",
+        "ALTER TABLE users ADD COLUMN must_change_password INTEGER DEFAULT 0;",
         "ALTER TABLE users ADD COLUMN pending_2fa_token TEXT NULL;",
         "ALTER TABLE users ADD COLUMN session_device_fp TEXT NULL;",
         "ALTER TABLE users ADD COLUMN session_expires_at TIMESTAMP NULL;",
         "ALTER TABLE exams ADD COLUMN scheduled_start TEXT NULL;",
         "ALTER TABLE exams ADD COLUMN scheduled_end TEXT NULL;",
+        "ALTER TABLE exams ADD COLUMN require_camera INTEGER DEFAULT 0;",
         "ALTER TABLE student_exams ADD COLUMN trust_score REAL DEFAULT 100.0;",
         "ALTER TABLE student_exams ADD COLUMN audio_hash TEXT NULL;",
         "ALTER TABLE student_exams ADD COLUMN video_hash TEXT NULL;",
         "ALTER TABLE student_exams ADD COLUMN last_heartbeat_at TIMESTAMP NULL;",
         "ALTER TABLE student_exams ADD COLUMN heartbeat_seq INTEGER DEFAULT 0;",
+        "ALTER TABLE cheating_logs ADD COLUMN severity TEXT DEFAULT 'strike';",
         "ALTER TABLE audit_logs ADD COLUMN prev_hash TEXT NULL;",
         "ALTER TABLE audit_logs ADD COLUMN row_hash TEXT NULL;"
     ]

@@ -2955,6 +2955,201 @@
             kaa: "Brauzer menyusı arqalı Baǵdarlamashılar paneli (DevTools) ashıldı",
             ru: "Открыта панель разработчика (DevTools) через меню браузера",
             en: "Developer Tools (DevTools) opened via browser menu"
+        },
+        "Parol": {
+            kaa: "Parol",
+            ru: "Пароль",
+            en: "Password"
+        },
+        "Parolni o‘zgartirish": {
+            kaa: "Paroldi ózgertiw",
+            ru: "Сменить пароль",
+            en: "Change Password"
+        },
+        "Parolni O‘zgartirish": {
+            kaa: "Paroldi Ózgertiw",
+            ru: "Смена пароля",
+            en: "Change Password"
+        },
+        "Parolni O‘zgartirish — ExamGuard": {
+            kaa: "Paroldi Ózgertiw — ExamGuard",
+            ru: "Смена пароля — ExamGuard",
+            en: "Change Password — ExamGuard"
+        },
+        "Joriy parol": {
+            kaa: "Ámeldegi parol",
+            ru: "Текущий пароль",
+            en: "Current Password"
+        },
+        "Yangi parol": {
+            kaa: "Jańa parol",
+            ru: "Новый пароль",
+            en: "New Password"
+        },
+        "Yangi parolni tasdiqlang": {
+            kaa: "Jańa paroldi tastıyıqlań",
+            ru: "Подтвердите новый пароль",
+            en: "Confirm New Password"
+        },
+        "Parolni saqlash": {
+            kaa: "Paroldi saqlaw",
+            ru: "Сохранить пароль",
+            en: "Save Password"
+        },
+        "Hisobingiz xavfsizligi uchun kuchli paroldan foydalaning": {
+            kaa: "Esabıńız qáwipsizligi ushın kúshli paroldan paydalanıń",
+            ru: "Используйте надёжный пароль для защиты вашего аккаунта",
+            en: "Use a strong password to protect your account"
+        },
+        "Birinchi kirishda xavfsizlik talabi sifatida yangi shaxsiy parol o‘rnating": {
+            kaa: "Birinshi kiriste qáwipsizlik talabı sıpatında jańa jeke parol ornatıń",
+            ru: "В целях безопасности задайте новый личный пароль при первом входе",
+            en: "Set a new personal password on your first sign-in for security"
+        },
+        "Ommaviy talaba yuklash (CSV)": {
+            kaa: "Studentlerdi ǵalaba júklew (CSV)",
+            ru: "Массовый импорт студентов (CSV)",
+            en: "Bulk Import Students (CSV)"
+        },
+        "Talaba Guruhlari va Fanlarni Biriktirish": {
+            kaa: "Student Toparları hám Pánlerdi Biriktiriw",
+            ru: "Группы студентов и закрепление предметов",
+            en: "Student Groups & Subject Assignment"
+        },
+        "Bir guruhga fan biriktirsangiz, ushbu guruhdagi barcha talabalar avtomatik shu fan imtihonlarini ko‘radi": {
+            kaa: "Bir toparǵa pán biriktirseńiz, usı topardaǵı barlıq studentler avtomatikalıq sol pán imtixanların kóredi",
+            ru: "Назначьте предмет группе, и все студенты группы автоматически увидят экзамены по этому предмету",
+            en: "Assign subjects to a group once and every student in that group automatically sees those exams"
+        },
+        "Yangi guruh": {
+            kaa: "Jańa topar",
+            ru: "Новая группа",
+            en: "New Group"
+        },
+        "Yangi Talaba Guruhi": {
+            kaa: "Jańa Student Toparı",
+            ru: "Новая группа студентов",
+            en: "New Student Group"
+        },
+        "Talaba Guruhini Tahrirlash": {
+            kaa: "Student Toparın Ózgertiw",
+            ru: "Редактировать группу студентов",
+            en: "Edit Student Group"
+        },
+        "Guruh Nomi": {
+            kaa: "Topar Atı",
+            ru: "Название группы",
+            en: "Group Name"
+        },
+        "📚 Guruhga Biriktirilgan Fan(lar)": {
+            kaa: "📚 Toparǵa Biriktirilgen Pán(ler)",
+            ru: "📚 Предмет(ы) группы",
+            en: "📚 Group Assigned Subject(s)"
+        },
+        "👥 Guruh:": {
+            kaa: "👥 Topar:",
+            ru: "👥 Группа:",
+            en: "👥 Group:"
+        },
+        "👥 Talaba Guruhi": {
+            kaa: "👥 Student Toparı",
+            ru: "👥 Группа студента",
+            en: "👥 Student Group"
+        },
+        "👥 Talaba Guruhi (ixtiyoriy)": {
+            kaa: "👥 Student Toparı (ıqtıyarlı)",
+            ru: "👥 Группа студента (необязательно)",
+            en: "👥 Student Group (optional)"
+        },
+        "— Guruh tanlanmagan —": {
+            kaa: "— Topar tańlanmaǵan —",
+            ru: "— Группа не выбрана —",
+            en: "— No group selected —"
+        },
+        "📚 Guruh fanlari": {
+            kaa: "📚 Topar pánleri",
+            ru: "📚 Предметы группы",
+            en: "📚 Group subjects"
+        },
+        "Hozircha talaba guruhlari yaratilmagan.": {
+            kaa: "Házirshe student toparları jaratılmaǵan.",
+            ru: "Группы студентов пока не созданы.",
+            en: "No student groups created yet."
+        },
+        "📥 Talabalarni Ommaviy Yuklash (CSV / Excel)": {
+            kaa: "📥 Studentlerdi Ǵalaba Júklew (CSV / Excel)",
+            ru: "📥 Массовый импорт студентов (CSV / Excel)",
+            en: "📥 Bulk Import Students (CSV / Excel)"
+        },
+        "📄 Shablon (.csv)": {
+            kaa: "📄 Úlgi (.csv)",
+            ru: "📄 Шаблон (.csv)",
+            en: "📄 Template (.csv)"
+        },
+        "Yuklashni boshlash": {
+            kaa: "Júklewdi baslaw",
+            ru: "Начать импорт",
+            en: "Start Import"
+        },
+        "Excel / CSV": {
+            kaa: "Excel / CSV",
+            ru: "Excel / CSV",
+            en: "Excel / CSV"
+        },
+        "🔒 Kamera majburiy": {
+            kaa: "🔒 Kamera májbúriy",
+            ru: "🔒 Камера обязательна",
+            en: "🔒 Camera Required"
+        },
+        "🔒 Veb-kamera va mikrofon majburiy (kamerasiz kirishni bloklash)": {
+            kaa: "🔒 Veb-kamera hám mikrofon májbúriy (kamerasız kiriwdi bloklaw)",
+            ru: "🔒 Веб-камера и микрофон обязательны (запретить вход без камеры)",
+            en: "🔒 Require webcam & microphone (block entry without camera)"
+        },
+        "🔒 Veb-kamera va mikrofon majburiy": {
+            kaa: "🔒 Veb-kamera hám mikrofon májbúriy",
+            ru: "🔒 Веб-камера и микрофон обязательны",
+            en: "🔒 Require webcam & microphone"
+        },
+        "Ushbu imtihon uchun veb-kamera va mikrofonni yoqish majburiy!": {
+            kaa: "Bul imtixan ushın veb-kamera hám mikrofondı qosıw májbúriy!",
+            ru: "Для этого экзамена включение веб-камеры и микрофона обязательно!",
+            en: "Webcam and microphone are mandatory for this exam!"
+        },
+        "Davriy Veb-Kamera Kadrlari (Snapshots)": {
+            kaa: "Dáwirlik Veb-Kamera Kadrları (Snapshots)",
+            ru: "Периодические снимки веб-камеры (Snapshots)",
+            en: "Periodic Webcam Snapshots"
+        },
+        "Proktor izohi": {
+            kaa: "Proktor túsindirmesi",
+            ru: "Заметка проктора",
+            en: "Proctor Note"
+        },
+        "📋 Izoh": {
+            kaa: "📋 Izoh",
+            ru: "📋 Заметка",
+            en: "📋 Note"
+        },
+        "🚨 Qoidabuzarlik": {
+            kaa: "🚨 Qaǵıydabuzarlıq",
+            ru: "🚨 Нарушение",
+            en: "🚨 Violation"
+        },
+        "Daraja": {
+            kaa: "Dáreje",
+            ru: "Уровень",
+            en: "Severity"
+        },
+        "🔑 Birinchi kirishda parolni o‘zgartirishni talab qilish": {
+            kaa: "🔑 Birinshi kiriste paroldi ózgertiwdi talap etiw",
+            ru: "🔑 Требовать смену пароля при первом входе",
+            en: "🔑 Require password change on first login"
+        },
+        "🔑 Keyingi kirishda parolni o‘zgartirishni talab qilish": {
+            kaa: "🔑 Keyingi kiriste paroldi ózgertiwdi talap etiw",
+            ru: "🔑 Требовать смену пароля при следующем входе",
+            en: "🔑 Require password change on next login"
         }
     };
 
@@ -3502,12 +3697,6 @@
         if (selectEl) selectEl.value = lang;
         if (typeof updateCustomLangSwitcherUI === 'function') {
             updateCustomLangSwitcherUI(lang);
-        }
-
-        if (window.STATIC_NETLIFY_MODE) {
-            applyTheme(getSavedTheme());
-            translateDOM(document.body, lang);
-            return;
         }
 
         // Sync with Flask session and reload the page so all server-rendered & chart elements refresh cleanly

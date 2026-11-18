@@ -1455,6 +1455,207 @@ Javob: B"""
             conn.commit()
             conn.close()
 
+    def test_24_groups_bulk_import_export_snapshots_two_tier_and_password_change(self):
+        """Verify student groups, bulk CSV import, first-login password change, two-tier anti-cheat, webcam snapshots, mandatory camera, Excel export, and live proctor API"""
+        import io
+        import html as _html
+        from app import SNAPSHOTS_DIR
+
+        conn = get_db()
+        conn.execute("DELETE FROM exam_snapshots WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+        conn.execute("DELETE FROM cheating_logs WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+        conn.execute("DELETE FROM student_exams WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+        conn.execute("DELETE FROM users WHERE username IN ('csv_stud1', 'csv_stud2');")
+        conn.execute("DELETE FROM student_groups WHERE name = 'TEST-GRP-1';")
+        conn.commit()
+        conn.close()
+
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        created_snap_file = None
+        try:
+            # 1. Create student group 'TEST-GRP-1' -> 'Fizika'
+            res_grp = a_client.post('/admin/group/new', data={
+                'name': 'TEST-GRP-1',
+                'subjects': 'Fizika'
+            }, follow_redirects=True)
+            self.assertEqual(res_grp.status_code, 200)
+            self.assertIn('TEST-GRP-1', res_grp.get_data(as_text=True))
+
+            # 2. Download CSV template
+            res_tpl = a_client.get('/admin/users/import-template')
+            self.assertEqual(res_tpl.status_code, 200)
+            self.assertIn('full_name,username,password,group_name,subjects', res_tpl.get_data(as_text=True))
+
+            # 3. Bulk CSV import students into TEST-GRP-1 with forced first-login password change
+            csv_payload = "full_name,username,password,group_name,subjects\nOlimjon CSV,csv_stud1,InitPass1!,TEST-GRP-1,\n"
+            res_imp = a_client.post('/admin/users/bulk-import', data={
+                'csv_text': csv_payload,
+                'must_change_password': '1'
+            }, follow_redirects=True)
+            self.assertEqual(res_imp.status_code, 200)
+            self.assertIn('1 nafar talaba', res_imp.get_data(as_text=True))
+
+            # 4. Login as csv_stud1 -> must be redirected to /account/change-password
+            s_client = app.test_client()
+            s_client.post('/login', data={'username': 'csv_stud1', 'password': 'InitPass1!'})
+            conn = get_db()
+            s_row = conn.execute("SELECT id, otp_code FROM users WHERE username = 'csv_stud1';").fetchone()
+            conn.close()
+            s_id = s_row['id']
+
+            res_otp = s_client.post('/verify-otp', data={'otp': s_row['otp_code']}, follow_redirects=False)
+            self.assertEqual(res_otp.status_code, 302)
+            self.assertIn('/account/change-password', res_otp.headers['Location'])
+
+            # Trying to bypass to /student/dashboard redirects back to /account/change-password
+            res_bypass = s_client.get('/student/dashboard', follow_redirects=False)
+            self.assertEqual(res_bypass.status_code, 302)
+            self.assertIn('/account/change-password', res_bypass.headers['Location'])
+
+            # Complete self-service password change
+            res_cp = s_client.post('/account/change-password', data={
+                'current_password': 'InitPass1!',
+                'new_password': 'NewStrong2026!',
+                'confirm_password': 'NewStrong2026!'
+            }, follow_redirects=True)
+            self.assertEqual(res_cp.status_code, 200)
+            self.assertIn('Parolingiz muvaffaqiyatli yangilandi!', res_cp.get_data(as_text=True))
+
+            # 5. Group subject isolation: TEST-GRP-1 only has 'Fizika', so Exam 1 is hidden
+            dash1 = _html.unescape(s_client.get('/student/dashboard').get_data(as_text=True))
+            self.assertIn('TEST-GRP-1', dash1)
+            self.assertNotIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", dash1)
+
+            # Admin updates group TEST-GRP-1 to include 'Dasturiy vositalar xavfsizligi' -> student immediately sees Exam 1!
+            conn = get_db()
+            grp_id = conn.execute("SELECT id FROM student_groups WHERE name = 'TEST-GRP-1';").fetchone()['id']
+            conn.close()
+            a_client.post('/admin/group/edit', data={
+                'group_id': grp_id,
+                'name': 'TEST-GRP-1',
+                'subjects': 'Fizika, Dasturiy vositalar xavfsizligi'
+            }, follow_redirects=True)
+
+            dash2 = _html.unescape(s_client.get('/student/dashboard').get_data(as_text=True))
+            self.assertIn("Dasturiy ta'minot xavfsizligi — Oraliq nazorat", dash2)
+
+            # 6. Teacher enables mandatory camera (require_camera=1) on Exam 1 -> prepare page hides bypass link
+            t_client = app.test_client()
+            t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+            conn = get_db()
+            t_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+            conn.close()
+            t_client.post('/verify-otp', data={'otp': t_otp})
+
+            t_client.post('/teacher/exam/schedule', data={
+                'exam_id': 1,
+                'scheduled_start': '2026-01-01T08:00',
+                'scheduled_end': '2027-12-31T22:00',
+                'duration_minutes': 45,
+                'require_camera_present': '1',
+                'require_camera': '1'
+            }, follow_redirects=True)
+
+            prep_html = s_client.get('/student/exam/1/prepare').get_data(as_text=True)
+            self.assertIn('majburiy', prep_html)
+            self.assertNotIn('Kamerasiz davom etish', prep_html)
+
+            # 7. Student starts Exam 1 (verify option_items shuffled payload is rendered)
+            exam_html = s_client.get('/student/exam/1/start', follow_redirects=True).get_data(as_text=True)
+            self.assertIn('option_items', exam_html)
+
+            # 8. Two-Tier Anti-Cheating: 4 soft flags do NOT increment warning_count or disqualify!
+            for ev_type in ('brief_blur', 'fullscreen_exit', 'split_screen_detected', 'select_all_attempt'):
+                r_flag = s_client.post('/api/exam/1/log-cheating', json={'event_type': ev_type, 'details': 'Soft flag test'})
+                self.assertEqual(r_flag.status_code, 200)
+                self.assertEqual(r_flag.json['severity'], 'flag')
+                self.assertEqual(r_flag.json['warning_count'], 0)
+                self.assertFalse(r_flag.json['disqualified'])
+
+            # Hard strike (F12 devtools_attempt) DOES increment warning_count to 1
+            r_strike = s_client.post('/api/exam/1/log-cheating', json={'event_type': 'devtools_attempt', 'details': 'F12 bosildi'})
+            self.assertEqual(r_strike.status_code, 200)
+            self.assertEqual(r_strike.json['severity'], 'strike')
+            self.assertEqual(r_strike.json['warning_count'], 1)
+            self.assertFalse(r_strike.json['disqualified'])
+
+            # 9. Periodic Webcam Snapshot upload + RBAC check
+            fake_jpeg = io.BytesIO(b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9')
+            r_snap = s_client.post(
+                '/api/exam/1/upload-snapshot',
+                data={'snapshot': (fake_jpeg, 'frame.jpg')},
+                content_type='multipart/form-data'
+            )
+            self.assertEqual(r_snap.status_code, 200)
+            self.assertTrue(r_snap.json['ok'])
+            snap_id = r_snap.json['snapshot_id']
+
+            conn = get_db()
+            sess_row = conn.execute("SELECT id FROM student_exams WHERE exam_id = 1 AND student_id = ?;", (s_id,)).fetchone()
+            snap_row = conn.execute("SELECT filename FROM exam_snapshots WHERE id = ?;", (snap_id,)).fetchone()
+            conn.close()
+            sess_id = sess_row['id']
+            created_snap_file = os.path.join(SNAPSHOTS_DIR, snap_row['filename'])
+
+            # Teacher can list and view the snapshot
+            r_list = t_client.get(f'/api/session/{sess_id}/snapshots')
+            self.assertEqual(r_list.status_code, 200)
+            self.assertEqual(r_list.json['count'], 1)
+            r_img = t_client.get(f'/snapshot/{snap_id}')
+            self.assertEqual(r_img.status_code, 200)
+            r_img.close()
+
+            # Another student (talaba2) gets 403 Forbidden on snapshots!
+            s2_client = app.test_client()
+            s2_client.post('/login', data={'username': 'talaba2', 'password': 'Talaba2026!'})
+            conn = get_db()
+            s2_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba2';").fetchone()['otp_code']
+            conn.close()
+            s2_client.post('/verify-otp', data={'otp': s2_otp})
+            self.assertEqual(s2_client.get(f'/api/session/{sess_id}/snapshots').status_code, 403)
+            self.assertEqual(s2_client.get(f'/snapshot/{snap_id}').status_code, 403)
+
+            # 10. Teacher Excel/CSV results export
+            r_exp = t_client.get('/teacher/exam/1/export-results')
+            self.assertEqual(r_exp.status_code, 200)
+            exp_text = r_exp.get_data(as_text=True)
+            self.assertIn('Olimjon CSV', exp_text)
+            self.assertIn('TEST-GRP-1', exp_text)
+
+            # 11. Proctor Live Polling API
+            p_client = app.test_client()
+            p_client.post('/login', data={'username': 'proktor', 'password': 'Proktor2026!'})
+            conn = get_db()
+            p_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'proktor';").fetchone()['otp_code']
+            conn.close()
+            p_client.post('/verify-otp', data={'otp': p_otp})
+            r_live = p_client.get('/api/proctor/live-data')
+            self.assertEqual(r_live.status_code, 200)
+            self.assertTrue(r_live.json['ok'])
+            self.assertIn('active_sessions', r_live.json)
+            self.assertIn('server_time', r_live.json)
+        finally:
+            conn = get_db()
+            conn.execute("UPDATE exams SET require_camera = 0 WHERE id = 1;")
+            conn.execute("DELETE FROM exam_snapshots WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+            conn.execute("DELETE FROM cheating_logs WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+            conn.execute("DELETE FROM student_exams WHERE student_id IN (SELECT id FROM users WHERE username IN ('csv_stud1', 'csv_stud2'));")
+            conn.execute("DELETE FROM users WHERE username IN ('csv_stud1', 'csv_stud2');")
+            conn.execute("DELETE FROM student_groups WHERE name = 'TEST-GRP-1';")
+            conn.commit()
+            conn.close()
+            if created_snap_file and os.path.exists(created_snap_file):
+                try:
+                    os.remove(created_snap_file)
+                except OSError:
+                    pass
+
 if __name__ == '__main__':
 
 

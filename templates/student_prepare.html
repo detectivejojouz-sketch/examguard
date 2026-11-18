@@ -286,12 +286,20 @@
 
         <!-- Action Buttons -->
         <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-slate-100">
+            {% if exam.require_camera %}
+            <div class="inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+                <span data-no-i18n>🔒</span>
+                <span>Ushbu imtihon uchun veb-kamera va mikrofonni yoqish majburiy!</span>
+            </div>
+            {% else %}
             <button type="button" id="btnContinueWithoutDevices" onclick="proceedWithoutDevices()"
                     class="text-xs text-slate-400 hover:text-slate-600 font-semibold underline underline-offset-4 transition">
                 Kamerasiz davom etish (Tavsiya etilmaydi)
             </button>
+            {% endif %}
 
             <a id="btnStartExam" href="/student/exam/{{ exam.id }}/start"
+               onclick="return handleStartExamClick(event)"
                class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-slate-300 text-slate-500 cursor-not-allowed text-xs font-black rounded-2xl transition duration-150">
                 <span>🚀 Imtihonni boshlash</span>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -303,10 +311,21 @@
 </div>
 
 <script>
+const REQUIRE_CAMERA = {{ 1 if exam.require_camera else 0 }};
+let devicesReady = false;
 let localStream = null;
 let audioContext = null;
 let analyser = null;
 let animationFrameId = null;
+
+function handleStartExamClick(e) {
+    if (REQUIRE_CAMERA && !devicesReady) {
+        e.preventDefault();
+        alert("Ushbu imtihon uchun veb-kamera va mikrofonni yoqish majburiy! Avval 'Kamera va Mikrofonni tekshirish' tugmasini bosing.");
+        return false;
+    }
+    return true;
+}
 
 // Check existing permission on page load
 window.addEventListener('DOMContentLoaded', async () => {
@@ -367,6 +386,7 @@ async function requestMediaDevicesAccess() {
         badge.innerText = "✓ Qurilmalar Tayyor";
 
         // Enable Start Exam Button
+        devicesReady = true;
         startBtn.className = "w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-brand-600 hover:from-emerald-700 hover:to-brand-700 text-white text-xs font-black rounded-2xl shadow-lg shadow-emerald-500/25 transition duration-150 cursor-pointer animate-pulse";
         startBtn.onclick = null;
 

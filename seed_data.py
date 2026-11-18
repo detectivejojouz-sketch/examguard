@@ -16,29 +16,38 @@ def seed():
     conn = get_db()
     cursor = conn.cursor()
 
+    # Seed default student group
+    cursor.execute(
+        "INSERT OR IGNORE INTO student_groups (name, subjects) VALUES (?, ?);",
+        ("KI-301", "Dasturiy vositalar xavfsizligi")
+    )
+
     # Seed users
     users = [
-        ("admin", "Tizim Administratori", hash_password("Admin2026!"), "admin", None),
-        ("abror_admin", "Abror Admin", hash_password("Abror_admin1"), "admin", None),
-        ("oqituvchi", "Dotsent A. Rahimov", hash_password("Oqituvchi2026!"), "teacher", "Dasturiy vositalar xavfsizligi"),
-        ("abror_fan", "Abror Bahodirov", hash_password("Abror_fan1"), "teacher", "Dasturiy vositalar xavfsizligi"),
-        ("proktor", "Kuzatuvchi Proktor B. Aliyev", hash_password("Proktor2026!"), "proctor", None),
-        ("abror_kuz", "Abror Kuzatuvchi", hash_password("Abror_kuz1"), "proctor", None),
-        ("ksardor", "Komilov Sardor", hash_password("Komilov_2005"), "student", None),
-        ("talaba1", "Jasur Karimov (Talaba)", hash_password("Talaba2026!"), "student", None),
-        ("talaba2", "Malika Saidova (Talaba)", hash_password("Talaba2026!"), "student", None)
+        ("admin", "Tizim Administratori", hash_password("Admin2026!"), "admin", None, None),
+        ("abror_admin", "Abror Admin", hash_password("Abror_admin1"), "admin", None, None),
+        ("oqituvchi", "Dotsent A. Rahimov", hash_password("Oqituvchi2026!"), "teacher", "Dasturiy vositalar xavfsizligi", None),
+        ("abror_fan", "Abror Bahodirov", hash_password("Abror_fan1"), "teacher", "Dasturiy vositalar xavfsizligi", None),
+        ("proktor", "Kuzatuvchi Proktor B. Aliyev", hash_password("Proktor2026!"), "proctor", None, None),
+        ("abror_kuz", "Abror Kuzatuvchi", hash_password("Abror_kuz1"), "proctor", None, None),
+        ("ksardor", "Komilov Sardor", hash_password("Komilov_2005"), "student", "Dasturiy vositalar xavfsizligi", "KI-301"),
+        ("talaba1", "Jasur Karimov (Talaba)", hash_password("Talaba2026!"), "student", None, None),
+        ("talaba2", "Malika Saidova (Talaba)", hash_password("Talaba2026!"), "student", None, None)
     ]
 
-    for username, full_name, p_hash, role, assigned_subject in users:
-        cursor.execute("SELECT id, assigned_subject FROM users WHERE username = ?;", (username,))
+    for username, full_name, p_hash, role, assigned_subject, group_name in users:
+        cursor.execute("SELECT id, assigned_subject, group_name FROM users WHERE username = ?;", (username,))
         existing_u = cursor.fetchone()
         if not existing_u:
             cursor.execute("""
-            INSERT INTO users (username, full_name, password_hash, role, assigned_subject)
-            VALUES (?, ?, ?, ?, ?);
-            """, (username, full_name, p_hash, role, assigned_subject))
-        elif assigned_subject and not existing_u["assigned_subject"]:
-            cursor.execute("UPDATE users SET assigned_subject = ? WHERE id = ?;", (assigned_subject, existing_u["id"]))
+            INSERT INTO users (username, full_name, password_hash, role, assigned_subject, group_name)
+            VALUES (?, ?, ?, ?, ?, ?);
+            """, (username, full_name, p_hash, role, assigned_subject, group_name))
+        else:
+            if assigned_subject and not existing_u["assigned_subject"]:
+                cursor.execute("UPDATE users SET assigned_subject = ? WHERE id = ?;", (assigned_subject, existing_u["id"]))
+            if group_name and not existing_u["group_name"]:
+                cursor.execute("UPDATE users SET group_name = ? WHERE id = ?;", (group_name, existing_u["id"]))
 
     # Get teacher id
     cursor.execute("SELECT id FROM users WHERE username = 'oqituvchi';")

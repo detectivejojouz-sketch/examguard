@@ -130,6 +130,11 @@
                                 🟢 Imtihon ochiq
                             </span>
                             {% endif %}
+                            {% if exam.require_camera %}
+                            <span class="text-[11px] bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-lg font-bold border border-indigo-200">
+                                🔒 Kamera majburiy
+                            </span>
+                            {% endif %}
                         </div>
                         <div class="text-xs text-slate-500 flex flex-wrap items-center gap-4 font-medium">
                             <span>⏱️ Davomiyligi: <b class="text-slate-700">{{ exam.duration_minutes }} daqiqa</b></span>
@@ -156,13 +161,19 @@
                     </div>
                     
                     <div class="flex flex-wrap items-center gap-2">
+                        <a href="/teacher/exam/{{ exam.id }}/export-results"
+                           class="inline-flex items-center space-x-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition duration-150 shadow-sm">
+                            <span data-no-i18n>📊</span>
+                            <span>Excel / CSV</span>
+                        </a>
                         <button type="button"
                                 data-exam-id="{{ exam.id }}"
                                 data-exam-title="{{ exam.title|e }}"
                                 data-start="{{ exam.scheduled_start_input }}"
                                 data-end="{{ exam.scheduled_end_input }}"
                                 data-duration="{{ exam.duration_minutes }}"
-                                onclick="openScheduleExamModal(this.getAttribute('data-exam-id'), this.getAttribute('data-exam-title'), this.getAttribute('data-start'), this.getAttribute('data-end'), this.getAttribute('data-duration'))"
+                                data-require-camera="{{ 1 if exam.require_camera else 0 }}"
+                                onclick="openScheduleExamModal(this.getAttribute('data-exam-id'), this.getAttribute('data-exam-title'), this.getAttribute('data-start'), this.getAttribute('data-end'), this.getAttribute('data-duration'), this.getAttribute('data-require-camera'))"
                                 class="inline-flex items-center space-x-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-200 transition duration-150 shadow-sm">
                             <span>📅 Vaqtni sozlash</span>
                         </button>
@@ -244,25 +255,38 @@
                                         <button type="button" onclick="viewCheatingLogs('{{ sub.id }}', '{{ sub.student_name|e }}')"
                                                 class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg font-bold text-xs transition border shadow-sm {% if sub.warning_count >= 3 %}bg-red-50 border-red-200 text-red-700 hover:bg-red-100{% elif sub.warning_count > 0 %}bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100{% else %}bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
                                             <span>{{ sub.warning_count }} ta</span>
+                                            {% if sub.flag_count %}
+                                            <span class="text-[10px] text-amber-600 font-semibold">(+{{ sub.flag_count }} izoh)</span>
+                                            {% endif %}
                                             <span class="text-[10px]">📋</span>
                                         </button>
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        {% if sub.video_file %}
-                                        <button type="button" onclick="playMedia('/video/{{ sub.id }}', '{{ sub.student_name|e }}', 'video')"
-                                                class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm">
-                                            <span>📹</span>
-                                            <span>Video ko‘rish</span>
-                                        </button>
-                                        {% elif sub.audio_file %}
-                                        <button type="button" onclick="playMedia('/audio/{{ sub.id }}', '{{ sub.student_name|e }}', 'audio')"
-                                                class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm">
-                                            <span>🎙️</span>
-                                            <span>Eshitish</span>
-                                        </button>
-                                        {% else %}
-                                        <span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>
-                                        {% endif %}
+                                        <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                                            {% if sub.video_file %}
+                                            <button type="button" onclick="playMedia('/video/{{ sub.id }}', '{{ sub.student_name|e }}', 'video')"
+                                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm">
+                                                <span>📹</span>
+                                                <span>Video ko‘rish</span>
+                                            </button>
+                                            {% elif sub.audio_file %}
+                                            <button type="button" onclick="playMedia('/audio/{{ sub.id }}', '{{ sub.student_name|e }}', 'audio')"
+                                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm">
+                                                <span>🎙️</span>
+                                                <span>Eshitish</span>
+                                            </button>
+                                            {% endif %}
+                                            {% if sub.snapshot_count %}
+                                            <button type="button" onclick="viewSessionSnapshots('{{ sub.id }}', '{{ sub.student_name|e }}')"
+                                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl border border-sky-200 transition shadow-sm">
+                                                <span data-no-i18n>📸</span>
+                                                <span>{{ sub.snapshot_count }}</span>
+                                            </button>
+                                            {% endif %}
+                                            {% if not sub.video_file and not sub.audio_file and not sub.snapshot_count %}
+                                            <span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>
+                                            {% endif %}
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3 text-right">
                                         <div class="inline-flex items-center space-x-1.5 justify-end">
@@ -343,6 +367,10 @@
                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-xs font-mono">
                 </div>
             </div>
+            <label class="flex items-center space-x-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" name="require_camera" value="1" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                <span class="text-xs font-bold text-slate-700">🔒 Veb-kamera va mikrofon majburiy (kamerasiz kirishni bloklash)</span>
+            </label>
             <div class="flex justify-end space-x-2 pt-3">
                 <button type="button" onclick="document.getElementById('newExamModal').classList.add('hidden')"
                         class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
@@ -378,6 +406,11 @@
                 <input type="number" name="duration_minutes" id="scheduleDurationInput" min="30" max="120" required
                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-mono">
             </div>
+            <input type="hidden" name="require_camera_present" value="1">
+            <label class="flex items-center space-x-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" name="require_camera" id="scheduleRequireCameraInput" value="1" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
+                <span class="text-xs font-bold text-slate-700">🔒 Veb-kamera va mikrofon majburiy</span>
+            </label>
             <div class="flex justify-end space-x-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeScheduleExamModal()"
                         class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
@@ -595,14 +628,66 @@
     </div>
 </div>
 
+<!-- Modal: Webcam Snapshots Gallery -->
+<div id="snapshotsModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100">
+        <div class="flex justify-between items-center mb-2">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl" data-no-i18n>📸</span>
+                <h3 class="text-base font-extrabold text-slate-900">Davriy Veb-Kamera Kadrlari (Snapshots)</h3>
+            </div>
+            <button type="button" onclick="closeSnapshotsModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+        </div>
+        <p id="snapshotsStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
+        <div id="snapshotsGridContainer" class="max-h-96 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5 p-1">
+            Yuklanmoqda...
+        </div>
+        <button type="button" onclick="closeSnapshotsModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
+            Yopish
+        </button>
+    </div>
+</div>
+
 <script>
-function openScheduleExamModal(examId, examTitle, startVal, endVal, durationVal) {
+function openScheduleExamModal(examId, examTitle, startVal, endVal, durationVal, requireCam) {
     document.getElementById('scheduleExamId').value = examId;
     document.getElementById('scheduleExamModalTitle').innerText = `Imtihon: ${examTitle}`;
     document.getElementById('scheduleStartInput').value = startVal || '';
     document.getElementById('scheduleEndInput').value = endVal || '';
     document.getElementById('scheduleDurationInput').value = durationVal || 60;
+    const camCb = document.getElementById('scheduleRequireCameraInput');
+    if (camCb) camCb.checked = (String(requireCam) === '1');
     document.getElementById('scheduleExamModal').classList.remove('hidden');
+}
+
+async function viewSessionSnapshots(sessionId, studentName) {
+    document.getElementById('snapshotsStudentLabel').innerText = `Talaba: ${studentName} (Sessiya #${sessionId})`;
+    const grid = document.getElementById('snapshotsGridContainer');
+    grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">Kadrlar yuklanmoqda...</div>';
+    document.getElementById('snapshotsModal').classList.remove('hidden');
+    try {
+        const res = await fetch(`/api/session/${sessionId}/snapshots`);
+        const data = await res.json();
+        if (data.ok && data.snapshots && data.snapshots.length > 0) {
+            grid.innerHTML = data.snapshots.map((sn, i) => `
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
+                    <img src="${sn.url}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
+                    <div class="p-2 text-[10px] font-mono text-slate-600 flex justify-between items-center" data-no-i18n>
+                        <span>#${i+1} • ${sn.captured_at}</span>
+                        <span class="text-emerald-600 font-bold" title="SHA-256: ${sn.sha256_hash}">✓ SHA</span>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">Ushbu sessiya uchun kadrlar mavjud emas.</div>';
+        }
+    } catch (e) {
+        grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-red-500">Kadrlarni yuklashda xatolik yuz berdi.</div>';
+    }
+}
+
+function closeSnapshotsModal() {
+    document.getElementById('snapshotsModal').classList.add('hidden');
 }
 
 function closeScheduleExamModal() {
@@ -713,10 +798,14 @@ async function viewCheatingLogs(sessionId, studentName) {
         const res = await fetch(`/api/session/${sessionId}/cheating-logs`);
         const data = await res.json();
         if (data.ok && data.logs && data.logs.length > 0) {
-            let html = '<table class="w-full text-left text-xs divide-y divide-slate-200"><thead class="text-[10px] text-slate-500 uppercase font-bold"><tr><th class="py-2">Vaqt</th><th class="py-2">Hodisa turi</th><th class="py-2">Tafsilot</th></tr></thead><tbody class="divide-y divide-slate-100">';
+            let html = '<table class="w-full text-left text-xs divide-y divide-slate-200"><thead class="text-[10px] text-slate-500 uppercase font-bold"><tr><th class="py-2">Vaqt</th><th class="py-2">Daraja</th><th class="py-2">Hodisa turi</th><th class="py-2">Tafsilot</th></tr></thead><tbody class="divide-y divide-slate-100">';
             const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             for (const log of data.logs) {
-                html += `<tr class="hover:bg-white transition"><td class="py-2 font-mono text-slate-500">${esc(log.created_at || '-')}</td><td class="py-2 font-bold text-red-600">${esc(log.event_type)}</td><td class="py-2 text-slate-700">${esc(log.details)}</td></tr>`;
+                const isFlag = (log.severity === 'flag');
+                const sevBadge = isFlag
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">📋 Izoh</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">🚨 Qoidabuzarlik</span>';
+                html += `<tr class="hover:bg-white transition"><td class="py-2 font-mono text-slate-500">${esc(log.created_at || '-')}</td><td class="py-2">${sevBadge}</td><td class="py-2 font-bold ${isFlag ? 'text-amber-700' : 'text-red-600'}">${esc(log.event_type)}</td><td class="py-2 text-slate-700">${esc(log.details)}</td></tr>`;
             }
             html += '</tbody></table>';
             container.innerHTML = html;
