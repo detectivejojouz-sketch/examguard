@@ -252,7 +252,10 @@
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <button type="button" onclick="viewCheatingLogs('{{ sub.id }}', '{{ sub.student_name|e }}')"
+                                        <button type="button"
+                                                data-session-id="{{ sub.id }}"
+                                                data-student-name="{{ sub.student_name|e }}"
+                                                onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
                                                 class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg font-bold text-xs transition border shadow-sm {% if sub.warning_count >= 3 %}bg-red-50 border-red-200 text-red-700 hover:bg-red-100{% elif sub.warning_count > 0 %}bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100{% else %}bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100{% endif %}">
                                             <span>{{ sub.warning_count }} ta</span>
                                             {% if sub.flag_count %}
@@ -264,20 +267,29 @@
                                     <td class="px-4 py-3 text-center">
                                         <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
                                             {% if sub.video_file %}
-                                            <button type="button" onclick="playMedia('/video/{{ sub.id }}', '{{ sub.student_name|e }}', 'video')"
+                                            <button type="button"
+                                                    data-media-url="/video/{{ sub.id }}"
+                                                    data-student-name="{{ sub.student_name|e }}"
+                                                    onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')"
                                                     class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm">
                                                 <span>📹</span>
                                                 <span>Video ko‘rish</span>
                                             </button>
                                             {% elif sub.audio_file %}
-                                            <button type="button" onclick="playMedia('/audio/{{ sub.id }}', '{{ sub.student_name|e }}', 'audio')"
+                                            <button type="button"
+                                                    data-media-url="/audio/{{ sub.id }}"
+                                                    data-student-name="{{ sub.student_name|e }}"
+                                                    onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')"
                                                     class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm">
                                                 <span>🎙️</span>
                                                 <span>Eshitish</span>
                                             </button>
                                             {% endif %}
                                             {% if sub.snapshot_count %}
-                                            <button type="button" onclick="viewSessionSnapshots('{{ sub.id }}', '{{ sub.student_name|e }}')"
+                                            <button type="button"
+                                                    data-session-id="{{ sub.id }}"
+                                                    data-student-name="{{ sub.student_name|e }}"
+                                                    onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
                                                     class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl border border-sky-200 transition shadow-sm">
                                                 <span data-no-i18n>📸</span>
                                                 <span>{{ sub.snapshot_count }}</span>
@@ -857,6 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const labelsMap = {
             'window_hidden': 'Vkladkani almashtirish',
             'window_blur': 'Dasturdan chiqish',
+            'brief_blur': 'Qisqa muddatli fokus yo‘qotish',
             'split_screen_detected': 'Ekranni bo‘lish',
             'camera_blocked': 'Kamerani to‘sish',
             'face_missing': 'Kamerada yuz yo‘qligi',
@@ -869,6 +882,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'copy_attempt': 'Nusxa olish (Ctrl+C)',
             'paste_attempt': 'Joylashtirish (Ctrl+V)',
             'cut_attempt': 'Matnni kesish (Ctrl+X)',
+            'select_all_attempt': 'Hammasini belgilash (Ctrl+A)',
             'right_click': 'Sichqoncha o‘ng tugmasi',
             'heartbeat_visibility_hidden': 'Yashirin oyna (Heartbeat)',
             'heartbeat_anomaly': 'Aloqa signali uzilishi (Heartbeat)'

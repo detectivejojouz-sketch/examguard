@@ -373,7 +373,7 @@
                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm font-semibold">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
-                    <button type="button" onclick="toggleAdminSubjChip('newTeacherSubjectInput', 'newUserRoleSelect', '{{ s|e }}')"
+                    <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('newTeacherSubjectInput', 'newUserRoleSelect', this.getAttribute('data-subject'))"
                             class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
                         + {{ s }}
                     </button>
@@ -471,7 +471,7 @@
                 <input type="text" name="assigned_subject" id="editFullUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
-                    <button type="button" onclick="toggleAdminSubjChip('editFullUserSubject', 'editFullUserRole', '{{ s|e }}')"
+                    <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('editFullUserSubject', 'editFullUserRole', this.getAttribute('data-subject'))"
                             class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
                         + {{ s }}
                     </button>
@@ -534,7 +534,7 @@
                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
-                    <button type="button" onclick="toggleAdminSubjChip('groupModalSubjects', null, '{{ s|e }}')"
+                    <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('groupModalSubjects', null, this.getAttribute('data-subject'))"
                             class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
                         + {{ s }}
                     </button>

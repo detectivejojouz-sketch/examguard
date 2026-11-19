@@ -1656,8 +1656,188 @@ Javob: B"""
                 except OSError:
                     pass
 
+    def test_25_bug_hunt_fixes(self):
+        """Regression tests for critical & high bugs found in post-refactor audit"""
+        import io
+        from datetime import datetime, timedelta
+        from app import _safe_inline_json
+
+        # 1. _safe_inline_json escapes </script> to prevent script-tag breakout in cybersecurity questions
+        payload = _safe_inline_json([{"question_text": "What does <script>alert(1)</script> do?"}])
+        self.assertNotIn("</script>", payload)
+        self.assertIn("<\\/script>", payload)
+
+        # Log in as Admin
+        a_client = app.test_client()
+        a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+        conn = get_db()
+        a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+        conn.close()
+        a_client.post('/verify-otp', data={'otp': a_otp})
+
+        created_exam_id = None
+        zero_q_exam_id = None
+        try:
+            # 2. Uploading a binary .xlsx file to bulk CSV import is rejected cleanly
+            fake_xlsx = io.BytesIO(b"PK\x03\x04\x14\x00\x00\x00\x08\x00fake_excel_zip_bytes")
+            r_xlsx = a_client.post(
+                '/admin/users/bulk-import',
+                data={'csv_file': (fake_xlsx, 'students.xlsx')},
+                content_type='multipart/form-data',
+                follow_redirects=True
+            )
+            self.assertEqual(r_xlsx.status_code, 200)
+            self.assertIn("CSV UTF-8", r_xlsx.get_data(as_text=True))
+
+            # 3. Create a teacher with apostrophe subject, create a 0-question exam, and test teacher deletion FK safety
+            r_new_t = a_client.post('/admin/user/new', data={
+                'username': 'fk_teacher_test',
+                'full_name': "O'ktam G'ayratov",
+                'role': 'teacher',
+                'password': 'FkTeacher2026!',
+                'assigned_subject': "Dasturiy ta'minot"
+            }, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(r_new_t.status_code, 200)
+
+            r_new_s = a_client.post('/admin/user/new', data={
+                'username': 'fk_student_test',
+                'full_name': "G'olib O'rinov",
+                'role': 'student',
+                'password': 'FkStudent2026!',
+                'assigned_subject': "Dasturiy ta'minot, Dasturiy vositalar xavfsizligi"
+            }, headers={'X-Requested-With': 'XMLHttpRequest'})
+            self.assertEqual(r_new_s.status_code, 200)
+
+            # Log in as fk_teacher_test and create a 0-question exam
+            t_client = app.test_client()
+            t_client.post('/login', data={'username': 'fk_teacher_test', 'password': 'FkTeacher2026!'})
+            conn = get_db()
+            t_row = conn.execute("SELECT id, otp_code FROM users WHERE username = 'fk_teacher_test';").fetchone()
+            s_row = conn.execute("SELECT id FROM users WHERE username = 'fk_student_test';").fetchone()
+            conn.close()
+            t_id = t_row['id']
+            s_id = s_row['id']
+            t_client.post('/verify-otp', data={'otp': t_row['otp_code']})
+
+            t_client.post('/teacher/exam/new', data={
+                'title': "Bo'sh Imtihon (0 savol)",
+                'subject': "Dasturiy ta'minot",
+                'duration_minutes': 45
+            })
+            conn = get_db()
+            zero_q_exam_id = conn.execute("SELECT id FROM exams WHERE title = \"Bo'sh Imtihon (0 savol)\";").fetchone()['id']
+            conn.close()
+
+            # 4. Student cannot prepare or start a 0-question exam
+            s_client = app.test_client()
+            s_client.post('/login', data={'username': 'fk_student_test', 'password': 'FkStudent2026!'})
+            conn = get_db()
+            s_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'fk_student_test';").fetchone()['otp_code']
+            conn.close()
+            s_client.post('/verify-otp', data={'otp': s_otp})
+
+            r_prep_0 = s_client.get(f'/student/exam/{zero_q_exam_id}/prepare', follow_redirects=True)
+            self.assertIn("hali savollar qo‘shilmagan", r_prep_0.get_data(as_text=True))
+            r_start_0 = s_client.get(f'/student/exam/{zero_q_exam_id}/start', follow_redirects=True)
+            self.assertIn("hali savollar qo‘shilmagan", r_start_0.get_data(as_text=True))
+
+            # Verify student dashboard shows disabled badge for 0-question exam
+            r_sdash = s_client.get('/student/dashboard')
+            self.assertIn("Savollar yuklanmagan", r_sdash.get_data(as_text=True))
+
+            # 5. Heartbeat handles bad seq without 500 & extends users.session_expires_at; original_score & post-completion cheating guard
+            s_client.get('/student/exam/1/start', follow_redirects=True)
+            conn = get_db()
+            old_exp = (datetime.now() + timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S")
+            conn.execute("UPDATE users SET session_expires_at = ? WHERE id = ?;", (old_exp, s_id))
+            q1 = conn.execute("SELECT id, correct_index FROM questions WHERE exam_id = 1 LIMIT 1;").fetchone()
+            conn.commit()
+            conn.close()
+
+            r_hb = s_client.post('/api/exam/1/heartbeat', json={'seq': 'not_a_number', 'visibility': 'visible'})
+            self.assertEqual(r_hb.status_code, 200)
+            self.assertEqual(r_hb.json['status'], 'ok')
+
+            conn = get_db()
+            new_exp = conn.execute("SELECT session_expires_at FROM users WHERE id = ?;", (s_id,)).fetchone()['session_expires_at']
+            conn.close()
+            self.assertGreater(new_exp, old_exp)
+
+            # Answer 1 question correctly and finish exam
+            r_ans = s_client.post('/api/exam/1/save-answer', json={'question_id': q1['id'], 'selected_index': q1['correct_index']})
+            self.assertEqual(r_ans.status_code, 200)
+            r_fin = s_client.post('/student/exam/1/finish', follow_redirects=True)
+            self.assertEqual(r_fin.status_code, 200)
+
+            conn = get_db()
+            fin_sess = conn.execute("SELECT id, status, score, original_score FROM student_exams WHERE exam_id = 1 AND student_id = ?;", (s_id,)).fetchone()
+            conn.close()
+            self.assertEqual(fin_sess['status'], 'completed')
+            self.assertGreater(fin_sess['score'], 0)
+            # Bug fix verification: original_score matches real graded score (not stuck at 0)
+            self.assertEqual(fin_sess['original_score'], fin_sess['score'])
+
+            # Post-completion race condition check: late cheating strikes MUST NOT disqualify completed session!
+            for _ in range(4):
+                r_late = s_client.post('/api/exam/1/log-cheating', json={'event_type': 'devtools_attempt', 'details': 'Late event after submit'})
+                self.assertEqual(r_late.status_code, 200)
+                self.assertEqual(r_late.json['status'], 'inactive')
+                self.assertFalse(r_late.json['disqualified'])
+
+            conn = get_db()
+            after_sess = conn.execute("SELECT status, score FROM student_exams WHERE id = ?;", (fin_sess['id'],)).fetchone()
+            # Simulate teacher editing this score (sets score_edited_by = t_id) to test teacher deletion FK safety
+            conn.execute("UPDATE student_exams SET score_edited_by = ? WHERE id = ?;", (t_id, fin_sess['id']))
+            conn.commit()
+            conn.close()
+            self.assertEqual(after_sess['status'], 'completed')
+            self.assertEqual(after_sess['score'], fin_sess['score'])
+
+            # 6. Admin changing a user's password immediately invalidates their active session token
+            conn = get_db()
+            self.assertIsNotNone(conn.execute("SELECT current_session_token FROM users WHERE id = ?;", (s_id,)).fetchone()['current_session_token'])
+            conn.close()
+            r_edit_pwd = a_client.post('/admin/user/edit', data={
+                'user_id': s_id,
+                'full_name': "G'olib O'rinov",
+                'username': 'fk_student_test',
+                'role': 'student',
+                'assigned_subject': "Dasturiy ta'minot",
+                'password': 'NewFkStudent2026!'
+            }, follow_redirects=True)
+            self.assertEqual(r_edit_pwd.status_code, 200)
+            conn = get_db()
+            self.assertIsNone(conn.execute("SELECT current_session_token FROM users WHERE id = ?;", (s_id,)).fetchone()['current_session_token'])
+            conn.close()
+
+            # 7. Admin dashboard renders apostrophe subject chips safely via data-subject attribute (no broken onclick)
+            r_adash = a_client.get('/admin/dashboard')
+            adash_html = r_adash.get_data(as_text=True)
+            self.assertNotIn("toggleAdminSubjChip('newTeacherSubjectInput', 'newUserRoleSelect', 'Dasturiy", adash_html)
+            self.assertIn("this.getAttribute('data-subject')", adash_html)
+
+            # 8. Deleting teacher who created exams & edited student scores MUST NOT crash with 500 IntegrityError!
+            r_del_t = a_client.post(f'/admin/user/{t_id}/delete', follow_redirects=True)
+            self.assertEqual(r_del_t.status_code, 200)
+            conn = get_db()
+            self.assertIsNone(conn.execute("SELECT id FROM users WHERE id = ?;", (t_id,)).fetchone())
+            # Exam was preserved and reassigned to admin; score_edited_by was nulled safely
+            ex_after = conn.execute("SELECT created_by FROM exams WHERE id = ?;", (zero_q_exam_id,)).fetchone()
+            se_after = conn.execute("SELECT score_edited_by FROM student_exams WHERE id = ?;", (fin_sess['id'],)).fetchone()
+            conn.close()
+            self.assertIsNotNone(ex_after)
+            self.assertIsNone(se_after['score_edited_by'])
+        finally:
+            conn = get_db()
+            if zero_q_exam_id:
+                conn.execute("DELETE FROM exams WHERE id = ?;", (zero_q_exam_id,))
+            conn.execute("DELETE FROM exam_snapshots WHERE student_id IN (SELECT id FROM users WHERE username IN ('fk_student_test', 'fk_teacher_test'));")
+            conn.execute("DELETE FROM student_answers WHERE student_exam_id IN (SELECT id FROM student_exams WHERE student_id IN (SELECT id FROM users WHERE username IN ('fk_student_test', 'fk_teacher_test')));")
+            conn.execute("DELETE FROM cheating_logs WHERE student_id IN (SELECT id FROM users WHERE username IN ('fk_student_test', 'fk_teacher_test'));")
+            conn.execute("DELETE FROM student_exams WHERE student_id IN (SELECT id FROM users WHERE username IN ('fk_student_test', 'fk_teacher_test'));")
+            conn.execute("DELETE FROM users WHERE username IN ('fk_student_test', 'fk_teacher_test');")
+            conn.commit()
+            conn.close()
+
 if __name__ == '__main__':
-
-
-
     unittest.main()

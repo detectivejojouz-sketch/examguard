@@ -3150,6 +3150,41 @@
             kaa: "🔑 Keyingi kiriste paroldi ózgertiwdi talap etiw",
             ru: "🔑 Требовать смену пароля при следующем входе",
             en: "🔑 Require password change on next login"
+        },
+        "📝 Savollar yuklanmagan": {
+            kaa: "📝 Sorawlar júklenbegen",
+            ru: "📝 Вопросы не загружены",
+            en: "📝 No Questions Yet"
+        },
+        "Ushbu imtihonga hali savollar qo‘shilmagan": {
+            kaa: "Bul imtixanǵa ele sorawlar qosılmaǵan",
+            ru: "В этот экзамен ещё не добавлены вопросы",
+            en: "No questions have been added to this exam yet"
+        },
+        "Ushbu imtihonga hali savollar qo‘shilmagan. O‘qituvchi savollarni yuklagach qayta urinib ko‘ring.": {
+            kaa: "Bul imtixanǵa ele sorawlar qosılmaǵan. Oqıtıwshı sorawlardı júklegennen keyin qayta urınıp kóriń.",
+            ru: "В этот экзамен ещё не добавлены вопросы. Повторите попытку после того, как преподаватель загрузит вопросы.",
+            en: "No questions have been added to this exam yet. Please try again after the teacher uploads questions."
+        },
+        "⛔ Imtihondan chetlatildi": {
+            kaa: "⛔ Imtixannan shetletildi",
+            ru: "⛔ Отстранён от экзамена",
+            en: "⛔ Disqualified from Exam"
+        },
+        "Excel (.xlsx/.xls) faylini avval 'CSV UTF-8 (.csv)' formatida saqlab yuklang!": {
+            kaa: "Excel (.xlsx/.xls) faylın dáslep 'CSV UTF-8 (.csv)' formatında saqlap júkleń!",
+            ru: "Сначала сохраните файл Excel (.xlsx/.xls) в формате 'CSV UTF-8 (.csv)' и загрузите его!",
+            en: "Please save your Excel (.xlsx/.xls) file as 'CSV UTF-8 (.csv)' before uploading!"
+        },
+        "Qisqa muddatli fokus yo‘qotish": {
+            kaa: "Qısqa múddetli fokus joǵaltıw",
+            ru: "Кратковременная потеря фокуса",
+            en: "Brief Focus Loss"
+        },
+        "Hammasini belgilash (Ctrl+A)": {
+            kaa: "Bárin belgilew (Ctrl+A)",
+            ru: "Выделение всего (Ctrl+A)",
+            en: "Select All (Ctrl+A)"
         }
     };
 

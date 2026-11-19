@@ -319,9 +319,13 @@ let analyser = null;
 let animationFrameId = null;
 
 function handleStartExamClick(e) {
-    if (REQUIRE_CAMERA && !devicesReady) {
+    if (!devicesReady) {
         e.preventDefault();
+        {% if exam.require_camera %}
         alert("Ushbu imtihon uchun veb-kamera va mikrofonni yoqish majburiy! Avval 'Kamera va Mikrofonni tekshirish' tugmasini bosing.");
+        {% else %}
+        alert("Avval 'Kamera va Mikrofonni tekshirish' tugmasini bosing yoki pastdagi 'Kamerasiz davom etish' havolasini tanlang.");
+        {% endif %}
         return false;
     }
     return true;
@@ -359,6 +363,9 @@ async function requestMediaDevicesAccess() {
                 audio: true
             });
         } catch (mediaErr) {
+            if (REQUIRE_CAMERA) {
+                throw mediaErr;
+            }
             console.warn("Dual stream failed, trying audio only fallback:", mediaErr);
             stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         }

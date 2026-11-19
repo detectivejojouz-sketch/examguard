@@ -144,6 +144,16 @@ def calculate_trust_score(warning_count, cheating_events, is_disqualified=False)
     return max(0.0, round(score, 1))
 
 
+def _safe_inline_json(obj) -> str:
+    """Serializes JSON safely for embedding inside <script> tags (prevents </script> breakout)."""
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace("</", "<\\/")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def _grade_and_complete_session(cursor, exam_id: int, session_id: int, warning_count: int, is_disqualified: bool = False) -> tuple[float, float]:
     """Calculates score and trust_score from saved student_answers and cheating_logs and marks session completed."""
     cursor.execute("SELECT id, correct_index FROM questions WHERE exam_id = ?;", (exam_id,))
@@ -168,7 +178,7 @@ def _grade_and_complete_session(cursor, exam_id: int, session_id: int, warning_c
     UPDATE student_exams
     SET status = 'completed',
         score = ?,
-        original_score = COALESCE(original_score, ?),
+        original_score = ?,
         trust_score = ?
     WHERE id = ? AND status = 'in_progress';
     """, (score, score, final_trust, session_id))
@@ -736,6 +746,10 @@ def prepare_exam(exam_id):
         flash("Ushbu imtihonning topshirish muddati yakunlangan!", "error")
         return redirect(url_for("student_dashboard"))
 
+    if q_count <= 0:
+        flash("Ushbu imtihonga hali savollar qo‘shilmagan. O‘qituvchi savollarni yuklagach qayta urinib ko‘ring.", "warning")
+        return redirect(url_for("student_dashboard"))
+
     exam_dict = dict(exam)
     exam_dict["question_count"] = q_count
     exam_dict.update(sched)
@@ -781,6 +795,11 @@ def start_exam(exam_id):
     if sched["schedule_status"] == "closed":
         log_audit("EXAM_START_BLOCKED_SCHEDULE", f"Talaba muddati tugagan imtihonni boshlashga urindi: '{exam['title']}'", session.get("username", "Talaba"), student_id, request.remote_addr)
         flash("Ushbu imtihonning topshirish muddati yakunlangan!", "error")
+        return redirect(url_for("student_dashboard"))
+
+    cursor.execute("SELECT COUNT(*) as count FROM questions WHERE exam_id = ?;", (exam_id,))
+    if (cursor.fetchone()["count"] or 0) <= 0:
+        flash("Ushbu imtihonga hali savollar qo‘shilmagan. O‘qituvchi savollarni yuklagach qayta urinib ko‘ring.", "warning")
         return redirect(url_for("student_dashboard"))
 
     # Initialize new session with server timer (FSR-08)
@@ -875,8 +894,8 @@ def take_exam(exam_id):
         exam=dict(exam),
         session_row=dict(session_row),
         questions=questions,
-        questions_json=json.dumps(questions, ensure_ascii=False),
-        answers_json=json.dumps(saved_answers),
+        questions_json=_safe_inline_json(questions),
+        answers_json=_safe_inline_json(saved_answers),
         remaining_seconds=remaining_seconds,
         max_warnings=max_warnings
     )
@@ -936,6 +955,11 @@ def save_answer(exam_id):
         saved_at = CURRENT_TIMESTAMP;
     """, (sess["id"], question_id, selected_index))
 
+    # Keep user session lock alive during active long exams
+    timeout_mins = get_system_setting_int("session_timeout_minutes", 15)
+    new_user_exp = (datetime.now() + timedelta(minutes=timeout_mins)).strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute("UPDATE users SET session_expires_at = ? WHERE id = ?;", (new_user_exp, student_id))
+
     conn.commit()
     # conn closed by teardown
     return jsonify({"status": "ok"})
@@ -946,7 +970,10 @@ def exam_heartbeat(exam_id):
     """Server-side anti-tamper proctoring heartbeat (detects silenced scripts or network tampering)"""
     student_id = session["user_id"]
     data = request.get_json(silent=True) or {}
-    seq = int(data.get("seq", 0))
+    try:
+        seq = int(data.get("seq", 0))
+    except (ValueError, TypeError):
+        seq = 0
 
     conn = get_db()
     cursor = conn.cursor()
@@ -998,8 +1025,8 @@ def exam_heartbeat(exam_id):
             gap_sec = (now - prev_hb).total_seconds()
             if gap_sec > 45:
                 cursor.execute("""
-                INSERT INTO cheating_logs (student_exam_id, student_id, event_type, details)
-                VALUES (?, ?, 'heartbeat_anomaly', ?);
+                INSERT INTO cheating_logs (student_exam_id, student_id, event_type, severity, details)
+                VALUES (?, ?, 'heartbeat_anomaly', 'flag', ?);
                 """, (sess["id"], student_id, f"Proktoring aloqa signali {int(gap_sec)} soniya davomida uzilib qoldi (skript to'xtatilgan yoki tarmoq uzilgan)"))
         except Exception:
             pass
@@ -1017,12 +1044,17 @@ def exam_heartbeat(exam_id):
         """, (sess["id"], cutoff_str))
         if cursor.fetchone()["cnt"] == 0:
             cursor.execute("""
-            INSERT INTO cheating_logs (student_exam_id, student_id, event_type, details)
-            VALUES (?, ?, 'heartbeat_visibility_hidden', 'Heartbeat signali orqali imtihon oynasi yashirilganligi aniqlandi');
+            INSERT INTO cheating_logs (student_exam_id, student_id, event_type, severity, details)
+            VALUES (?, ?, 'heartbeat_visibility_hidden', 'flag', 'Heartbeat signali orqali imtihon oynasi yashirilganligi aniqlandi');
             """, (sess["id"], student_id))
             cursor.execute("SELECT event_type FROM cheating_logs WHERE student_exam_id = ?;", (sess["id"],))
             ev_list = [dict(r) for r in cursor.fetchall()]
             current_trust = calculate_trust_score(current_warnings, ev_list, is_disqualified=False)
+
+    # Refresh user session expiry while exam is actively running so single-session lock stays valid
+    timeout_mins = get_system_setting_int("session_timeout_minutes", 15)
+    new_user_exp = (now + timedelta(minutes=timeout_mins)).strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute("UPDATE users SET session_expires_at = ? WHERE id = ?;", (new_user_exp, student_id))
 
     cursor.execute("""
     UPDATE student_exams
@@ -1066,6 +1098,13 @@ def log_cheating(exam_id):
             "disqualified": True,
             "message": "Siz qoidabuzarliklar sababli imtihondan chetlatilgansiz!",
             "redirect_url": url_for("exam_result", exam_id=exam_id)
+        })
+
+    if sess["status"] != "in_progress":
+        return jsonify({
+            "status": "inactive",
+            "warning_count": sess["warning_count"] or 0,
+            "disqualified": False
         })
 
     # Fetch max_cheating_warnings setting (defaults to 3)
@@ -1517,8 +1556,8 @@ def finish_exam(exam_id):
             ext = "." + ext
         if ext not in ALLOWED_MEDIA_EXTENSIONS:
             ext = ".webm"
-        has_video_field = bool(request.files.get("video_file") or request.files.get("video_data"))
-        has_audio_only = bool((request.files.get("audio_file") or request.files.get("audio_data")) and not has_video_field)
+        has_video_field = bool(request.files.get("video_file") or request.files.get("video_data") or request.files.get("video"))
+        has_audio_only = bool((request.files.get("audio_file") or request.files.get("audio_data") or request.files.get("audio")) and not has_video_field)
         is_video = has_video_field or ("video" in (media_file.content_type or ""))
         if has_audio_only:
             is_video = False
@@ -1669,7 +1708,7 @@ def teacher_dashboard():
         exams=exams,
         teacher_subject=teacher_subject,
         analytics=analytics,
-        analytics_json=json.dumps(analytics, ensure_ascii=False)
+        analytics_json=_safe_inline_json(analytics)
     )
 
 @app.route("/teacher/exam/new", methods=["POST"])
@@ -2618,6 +2657,7 @@ def edit_user():
         flash("Ushbu login boshqa foydalanuvchi tomonidan band qilingan.", "error")
         return redirect(url_for("admin_dashboard"))
 
+    should_invalidate_session = bool(new_password) or (new_role != u_row["role"]) or (must_change_password == 1)
     if new_password:
         is_valid, msg = validate_password_complexity(new_password)
         if not is_valid:
@@ -2626,9 +2666,19 @@ def edit_user():
         p_hash = hash_password(new_password)
         cursor.execute("""
         UPDATE users
-        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, group_name = ?, must_change_password = ?, password_hash = ?
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, group_name = ?, must_change_password = ?, password_hash = ?,
+            current_session_token = NULL, pending_2fa_token = NULL, session_device_fp = NULL, session_expires_at = NULL,
+            otp_code = NULL, otp_expires_at = NULL
         WHERE id = ?;
         """, (new_username, new_full_name, new_role, new_subject, new_group, must_change_password, p_hash, user_id))
+    elif should_invalidate_session:
+        cursor.execute("""
+        UPDATE users
+        SET username = ?, full_name = ?, role = ?, assigned_subject = ?, group_name = ?, must_change_password = ?,
+            current_session_token = NULL, pending_2fa_token = NULL, session_device_fp = NULL, session_expires_at = NULL,
+            otp_code = NULL, otp_expires_at = NULL
+        WHERE id = ?;
+        """, (new_username, new_full_name, new_role, new_subject, new_group, must_change_password, user_id))
     else:
         cursor.execute("""
         UPDATE users
@@ -2769,8 +2819,12 @@ def bulk_import_students():
     raw_text = ""
     uploaded = request.files.get("csv_file")
     if uploaded and uploaded.filename:
+        fname_lower = uploaded.filename.lower()
+        raw_bytes = uploaded.read()
+        if fname_lower.endswith((".xlsx", ".xls")) or raw_bytes.startswith(b"PK\x03\x04") or (b"\x00" in raw_bytes[:512]):
+            flash("Excel (.xlsx/.xls) faylini avval 'CSV UTF-8 (.csv)' formatida saqlab yuklang!", "error")
+            return redirect(url_for("admin_dashboard"))
         try:
-            raw_bytes = uploaded.read()
             raw_text = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
             raw_text = raw_bytes.decode("cp1251", errors="ignore")
@@ -2872,12 +2926,41 @@ def delete_user(user_id):
         flash("Xavfsizlik qoidasi: Administrator hisobini o‘chirish qat’iyan taqiqlangan!", "error")
         return redirect(url_for("admin_dashboard"))
 
+    # Clean up saved media/snapshot files on disk for this user's sessions before deleting DB rows
+    cursor.execute("SELECT filename FROM exam_snapshots WHERE student_id = ?;", (user_id,))
+    snap_files = [r["filename"] for r in cursor.fetchall() if r["filename"]]
+    cursor.execute("SELECT video_file, audio_file FROM student_exams WHERE student_id = ?;", (user_id,))
+    media_rows = cursor.fetchall()
+
+    # Preserve exams & student history if deleting a teacher who created exams or edited scores
+    acting_admin_id = session.get("user_id")
+    cursor.execute("UPDATE student_exams SET score_edited_by = NULL WHERE score_edited_by = ?;", (user_id,))
+    cursor.execute("UPDATE exams SET created_by = ? WHERE created_by = ?;", (acting_admin_id, user_id))
+
     cursor.execute("DELETE FROM exam_snapshots WHERE student_id = ?;", (user_id,))
     cursor.execute("DELETE FROM student_answers WHERE student_exam_id IN (SELECT id FROM student_exams WHERE student_id = ?);", (user_id,))
     cursor.execute("DELETE FROM cheating_logs WHERE student_id = ?;", (user_id,))
     cursor.execute("DELETE FROM student_exams WHERE student_id = ?;", (user_id,))
     cursor.execute("DELETE FROM users WHERE id = ?;", (user_id,))
     conn.commit()
+
+    # Best-effort disk cleanup for deleted user's media files
+    for sf in snap_files:
+        try:
+            p = os.path.join(SNAPSHOTS_DIR, sf)
+            if os.path.isfile(p):
+                os.remove(p)
+        except OSError:
+            pass
+    for mr in media_rows:
+        for fname, directory in ((mr["video_file"], VIDEO_RECORDINGS_DIR), (mr["audio_file"], AUDIO_RECORDINGS_DIR)):
+            if fname:
+                try:
+                    p = os.path.join(directory, fname)
+                    if os.path.isfile(p):
+                        os.remove(p)
+                except OSError:
+                    pass
 
     log_audit(
         "USER_DELETED",
@@ -2919,16 +3002,17 @@ def update_teacher_subject():
     cursor.execute("UPDATE users SET assigned_subject = ? WHERE id = ?;", (assigned_subject, user_id))
     conn.commit()
 
+    role_label = "Talaba" if u_row["role"] == "student" else "O‘qituvchi"
     log_audit(
-        "TEACHER_SUBJECT_UPDATED",
-        f"O‘qituvchi '{u_row['username']}' uchun biriktirilgan fan o‘zgartirildi",
+        "USER_SUBJECT_UPDATED" if u_row["role"] == "student" else "TEACHER_SUBJECT_UPDATED",
+        f"{role_label} '{u_row['username']}' uchun biriktirilgan fan o‘zgartirildi",
         session.get("username", "Admin"),
         session.get("user_id"),
         request.remote_addr,
         old_val=old_subj,
         new_val=assigned_subject
     )
-    flash(f"O‘qituvchi '{u_row['full_name']}' uchun biriktirilgan fan '{assigned_subject}' etib belgilandi.", "success")
+    flash(f"{role_label} '{u_row['full_name']}' uchun biriktirilgan fan '{assigned_subject}' etib belgilandi.", "success")
     return redirect(url_for("admin_dashboard"))
 
 @app.route("/admin/user/<int:user_id>/unblock", methods=["POST", "GET"])

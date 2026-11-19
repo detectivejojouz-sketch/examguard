@@ -199,7 +199,7 @@
             Siz imtihon oynasidan tashqariga chiqdingiz. Bu holat nazoratchi monitoring panelida qayd etildi.
         </p>
         <div class="p-4 bg-red-50/80 border border-red-200 rounded-2xl text-xs text-red-900 font-bold mb-6">
-            Jami ogohlantirishlar: <span id="modalWarningCount" class="text-sm font-extrabold text-red-600">1</span> / 3 ta
+            Jami ogohlantirishlar: <span id="modalWarningCount" class="text-sm font-extrabold text-red-600">1</span> / {{ max_warnings|default(3) }} ta
             <div class="text-[11px] font-medium text-red-600 mt-1">Belgilangan me'yordan oshganda proktorga to‘g‘ridan-to‘g‘ri signal uzatiladi.</div>
         </div>
         <button onclick="dismissCheatingModal()" 
@@ -209,7 +209,7 @@
     </div>
 </div>
 
-<!-- Automatic Disqualification Modal (3 Warnings Exceeded) -->
+<!-- Automatic Disqualification Modal (Warnings Exceeded) -->
 <div id="disqualifiedModal" class="fixed inset-0 bg-slate-900/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-2 border-red-200">
         <div class="w-20 h-20 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-4xl border border-red-200">
@@ -217,7 +217,7 @@
         </div>
         <h3 class="text-2xl font-black text-slate-900 mb-2">Imtihondan Chetlatildingiz!</h3>
         <p class="text-xs text-slate-600 mb-5 leading-relaxed font-medium">
-            Imtihon qoidalari buzilganligi sababli <b>3 ta ogohlantirish</b> qayd etildi. Tizim xavfsizlik siyosatiga asosan imtihon avtomatik ravishda to‘xtatildi va natijangiz bekor qilindi.
+            Imtihon qoidalari buzilganligi sababli <b>{{ max_warnings|default(3) }} ta ogohlantirish</b> chegarasi to‘ldi yoki kuzatuvchi qarori qabul qilindi. Imtihon to‘xtatildi va natijangiz bekor qilindi.
         </p>
         <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-800 font-bold mb-6">
             Holat: <span class="text-sm font-extrabold text-red-600">CHETLATILDI (0 BALL)</span>
@@ -286,12 +286,14 @@ async function sendHeartbeat() {
         if (data.status === 'expired' && data.redirect_url) {
             if (heartbeatTimer) clearInterval(heartbeatTimer);
             if (audioSyncTimer) clearInterval(audioSyncTimer);
+            if (snapshotTimer) clearInterval(snapshotTimer);
             window.location.href = data.redirect_url;
             return;
         }
         if (data.disqualified) {
             if (heartbeatTimer) clearInterval(heartbeatTimer);
             if (audioSyncTimer) clearInterval(audioSyncTimer);
+            if (snapshotTimer) clearInterval(snapshotTimer);
             showDisqualifiedModal(data.message || "Imtihondan chetlashtirildingiz!", data.redirect_url);
             return;
         }
@@ -1227,6 +1229,9 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
 }
 
 function showDisqualifiedModal(msg, redirectUrl) {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (audioSyncTimer) clearInterval(audioSyncTimer);
+    if (snapshotTimer) clearInterval(snapshotTimer);
     hideSuspiciousToast();
     const cm = document.getElementById('cheatingModal');
     if (cm) cm.classList.add('hidden');
