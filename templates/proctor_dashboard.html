@@ -1,164 +1,168 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Proktor Paneli — Jonli Kuzatuv — ExamGuard{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-7xl mx-auto">
-    <!-- Header -->
-    <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+<div class="space-y-6">
+    <!-- Clean Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
         <div>
-            <div class="flex items-center space-x-2 mb-1">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                <span class="text-xs font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2.5 py-0.5 rounded-full">Proktor portali</span>
-            </div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Jonli Monitoring Markazi</h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">Imtihon jarayonini real vaqtda kuzatish, audio nazorati va qoidabuzarliklarni qayd etish</p>
+            <h1 class="ui-page-title">Jonli Monitoring Markazi</h1>
+            <p class="ui-helper mt-1">Imtihon jarayonini real vaqtda kuzatish, media nazorati va qoidabuzarliklarni qayd etish</p>
         </div>
-        
-        <div class="flex items-center space-x-3 text-xs">
-            <div class="flex items-center space-x-2 bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-xl text-slate-600 font-medium">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Jonli yangilanish: <b id="proctorSyncClock" class="text-slate-900 font-mono">8 soniya</b></span>
-            </div>
-            <button type="button" onclick="pollProctorLiveData()" 
-                    class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl border border-slate-200 shadow-sm transition cursor-pointer">
-                Yangilash 🔄
+
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="ui-badge ui-badge-success">
+                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                <span>Jonli yangilanish: <strong id="proctorSyncClock" class="ui-mono font-semibold">8s</strong></span>
+            </span>
+            <button type="button" onclick="pollProctorLiveData()" class="ui-btn ui-btn-secondary ui-btn-sm">
+                {{ icon('refresh-cw', 'w-3.5 h-3.5') }}
+                <span>Yangilash</span>
             </button>
         </div>
     </div>
 
-    <!-- Active Metrics Overview -->
+    <!-- Neutral Institutional KPI Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white/90 backdrop-blur-xl p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ayni paytda faol</div>
-            <div id="metricActiveCount" class="text-3xl sm:text-4xl font-extrabold text-brand-600 mt-2">{{ active_sessions|length }}</div>
-            <div class="text-xs text-slate-500 mt-1 font-medium">Hozirda test topshirayotganlar</div>
+        <div class="ui-card p-5">
+            <div class="flex items-center justify-between">
+                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Ayni paytda faol</span>
+                <span style="color: var(--text-muted);">{{ icon('activity', 'w-4 h-4') }}</span>
+            </div>
+            <div id="metricActiveCount" class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ active_sessions|length }}</div>
+            <div class="ui-helper mt-1">Hozirda test topshirayotganlar</div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Xavfli talabalar (1-2 Ogohlantirish)</div>
-            <div id="metricHighRiskCount" class="text-3xl sm:text-4xl font-extrabold {% if high_risk_count > 0 %}text-amber-500{% else %}text-emerald-600{% endif %} mt-2">
+        <div class="ui-card p-5">
+            <div class="flex items-center justify-between">
+                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Xavfli talabalar</span>
+                <span style="color: var(--text-muted);">{{ icon('alert-triangle', 'w-4 h-4') }}</span>
+            </div>
+            <div id="metricHighRiskCount" class="ui-mono text-2xl font-semibold mt-2"
+                 style="color: {% if high_risk_count > 0 %}var(--warning-text){% else %}var(--text-primary){% endif %};">
                 {{ high_risk_count }}
             </div>
-            <div class="text-xs text-slate-500 mt-1 font-medium">Qoidabuzarlikka yaqin talabalar</div>
+            <div class="ui-helper mt-1">1–2 ta ogohlantirish olganlar</div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-6 rounded-3xl border border-red-200/80 bg-red-50/20 shadow-sm">
-            <div class="text-[11px] font-bold text-red-500 uppercase tracking-wider">Chetlatilgan talabalar</div>
-            <div id="metricDisqCount" class="text-3xl sm:text-4xl font-extrabold {% if disqualified_sessions|length > 0 %}text-red-600 animate-pulse{% else %}text-slate-400{% endif %} mt-2">
+        <div class="ui-card p-5">
+            <div class="flex items-center justify-between">
+                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Chetlatilgan talabalar</span>
+                <span style="color: var(--text-muted);">{{ icon('ban', 'w-4 h-4') }}</span>
+            </div>
+            <div id="metricDisqCount" class="ui-mono text-2xl font-semibold mt-2"
+                 style="color: {% if disqualified_sessions|length > 0 %}var(--danger-text){% else %}var(--text-primary){% endif %};">
                 {{ disqualified_sessions|length }}
             </div>
-            <div class="text-xs text-red-600/80 mt-1 font-medium">3 ta ogohlantirish bilan chetlangan</div>
+            <div class="ui-helper mt-1">Qoidabuzarlik bilan chetlatilgan</div>
         </div>
 
-        <div class="bg-white/90 backdrop-blur-xl p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Jami Shubhali Harakatlar</div>
-            <div id="metricEventsCount" class="text-3xl sm:text-4xl font-extrabold text-amber-500 mt-2">{{ cheating_events|length }}</div>
-            <div class="text-xs text-slate-500 mt-1 font-medium">Oynadan chiqish va nusxalash holatlari</div>
+        <div class="ui-card p-5">
+            <div class="flex items-center justify-between">
+                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Shubhali harakatlar</span>
+                <span style="color: var(--text-muted);">{{ icon('shield', 'w-4 h-4') }}</span>
+            </div>
+            <div id="metricEventsCount" class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ cheating_events|length }}</div>
+            <div class="ui-helper mt-1">Oxirgi 50 ta qayd</div>
         </div>
     </div>
 
-    <!-- Active Students Table -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+    <!-- Active Exam Sessions Table -->
+    <section class="ui-card overflow-hidden">
+        <div class="ui-card-header">
             <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Faol Imtihon Sessiyalari</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Hozirda tizimda topshirilayotgan barcha jarayonlar</p>
+                <h2 class="ui-section-title">Faol Imtihon Sessiyalari</h2>
+                <p class="ui-helper">Hozirda tizimda topshirilayotgan barcha jarayonlar</p>
             </div>
-            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
-                Jonli nazorat
+            <span class="ui-badge ui-badge-success">
+                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                <span>Jonli nazorat</span>
             </span>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-xs">
-                <thead class="bg-slate-50 font-bold text-slate-600">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <thead>
                     <tr>
-                        <th class="px-5 py-3 text-left">Talaba F.I.Sh.</th>
-                        <th class="px-5 py-3 text-left">Imtihon nomi</th>
-                        <th class="px-5 py-3 text-center">Aloqa signali</th>
-                        <th class="px-5 py-3 text-center">Qolgan vaqt</th>
-                        <th class="px-5 py-3 text-center">Javob berilgan</th>
-                        <th class="px-5 py-3 text-center">Ogohlantirish holati</th>
-                        <th class="px-5 py-3 text-center">Ishonchlilik</th>
-                        <th class="px-5 py-3 text-right">Amal</th>
+                        <th>Talaba F.I.Sh.</th>
+                        <th>Imtihon nomi</th>
+                        <th>Aloqa signali</th>
+                        <th class="is-num">Qolgan vaqt</th>
+                        <th class="is-num">Javob berilgan</th>
+                        <th>Ogohlantirish</th>
+                        <th class="is-num">Ishonchlilik</th>
+                        <th class="text-right">Amal</th>
                     </tr>
                 </thead>
-                <tbody id="activeSessionsTbody" class="divide-y divide-slate-100">
+                <tbody id="activeSessionsTbody">
                     {% for s in active_sessions %}
-                    <tr class="hover:bg-slate-50/70 transition">
-                        <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center space-x-2.5">
-                            <span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs">👨‍🎓</span>
-                            <div>
-                                <div>{{ s.student_name }}</div>
-                                <div class="text-[10px] text-slate-400 font-mono font-normal">ID: {{ s.student_id }}{% if s.student_group %} • {{ s.student_group }}{% endif %}</div>
+                    <tr>
+                        <td>
+                            <div class="font-medium" data-no-i18n>{{ s.student_name }}</div>
+                            <div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>
+                                ID: {{ s.student_id }}{% if s.student_group %} &middot; {{ s.student_group }}{% endif %}
                             </div>
                         </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>{{ s.exam_title }}</td>
-                        <td class="px-5 py-3.5 text-center">
+                        <td style="color: var(--text-secondary);" data-no-i18n>{{ s.exam_title }}</td>
+                        <td class="whitespace-nowrap">
                             {% if s.heartbeat_online %}
-                            <span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Oxirgi signal: {{ s.heartbeat_age_seconds }}s oldin (Paket #{{ s.heartbeat_seq|default(0) }})">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                            <span class="ui-badge ui-badge-success" title="Oxirgi signal: {{ s.heartbeat_age_seconds }}s oldin">
+                                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
                                 <span>Aloqada (#{{ s.heartbeat_seq|default(0) }})</span>
                             </span>
                             {% else %}
-                            <span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-100 text-red-700 border border-red-300 animate-pulse" title="Oxirgi signal {{ s.heartbeat_age_seconds }} soniya oldin kelgan!">
-                                <span class="w-2 h-2 rounded-full bg-red-600"></span>
+                            <span class="ui-badge ui-badge-danger" title="Oxirgi signal {{ s.heartbeat_age_seconds }} soniya oldin kelgan">
+                                {{ icon('alert-triangle', 'w-3.5 h-3.5') }}
                                 <span>Signal uzilgan ({{ s.heartbeat_age_seconds }}s)</span>
                             </span>
                             {% endif %}
                         </td>
-                        <td class="px-5 py-3.5 text-center font-mono font-extrabold text-brand-600">{{ s.remaining_minutes }} daqiqa</td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-mono font-bold">
-                                {{ s.answered_count }} / {{ s.total_questions }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 text-center">
+                        <td class="is-num ui-mono font-medium">{{ s.remaining_minutes }} daqiqa</td>
+                        <td class="is-num ui-mono" style="color: var(--text-secondary);">{{ s.answered_count }} / {{ s.total_questions }}</td>
+                        <td class="whitespace-nowrap">
                             <button type="button"
                                     data-session-id="{{ s.id }}"
                                     data-student-name="{{ s.student_name|e }}"
                                     onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
-                                    class="inline-flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-bold transition
-                                {% if s.warning_count >= 2 %}bg-amber-100 text-amber-800 hover:bg-amber-200
-                                {% elif s.warning_count == 1 %}bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100
-                                {% else %}bg-emerald-100 text-emerald-800 hover:bg-emerald-200{% endif %}">
-                                {% if s.warning_count > 0 %}⚠️ {{ s.warning_count }} / 3 ta
-                                {% else %}✓ 0 (Toza){% endif %}
-                                {% if s.flag_count %}<span class="text-[10px] text-amber-700">(+{{ s.flag_count }})</span>{% endif %}
-                                <span class="text-[10px] ml-1">📋</span>
+                                    class="ui-btn ui-btn-secondary ui-btn-sm">
+                                {{ icon('clipboard-list', 'w-3.5 h-3.5') }}
+                                <span class="ui-mono">{{ s.warning_count }} / 3</span>
+                                {% if s.flag_count %}<span class="text-[11px]" style="color: var(--warning-text);">(+{{ s.flag_count }})</span>{% endif %}
                             </button>
                         </td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono
-                                {% if s.trust_score|default(100) >= 80 %}bg-emerald-50 text-emerald-700 border border-emerald-200
-                                {% elif s.trust_score|default(100) >= 50 %}bg-amber-50 text-amber-700 border border-amber-200
-                                {% else %}bg-red-50 text-red-700 border border-red-200{% endif %}">
+                        <td class="is-num whitespace-nowrap">
+                            <span class="ui-badge ui-mono {% if s.trust_score|default(100) >= 80 %}ui-badge-success{% elif s.trust_score|default(100) >= 50 %}ui-badge-warning{% else %}ui-badge-danger{% endif %}">
                                 {{ s.trust_score|default(100.0) }}%
                             </span>
                         </td>
-                        <td class="px-5 py-3.5 text-right space-x-1">
-                            {% if s.snapshot_count %}
-                            <button type="button"
-                                    data-session-id="{{ s.id }}"
-                                    data-student-name="{{ s.student_name|e }}"
-                                    onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
-                                    class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg border border-sky-200 transition text-xs shadow-sm">
-                                📸 {{ s.snapshot_count }}
-                            </button>
-                            {% endif %}
-                            <button type="button"
-                                    data-session-id="{{ s.id }}"
-                                    data-student-name="{{ s.student_name|e }}"
-                                    onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
-                                    class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 hover:text-red-900 font-bold rounded-lg border border-red-200 transition text-xs shadow-sm">
-                                Chetlatish 🚫
-                            </button>
+                        <td class="text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5 justify-end">
+                                {% if s.snapshot_count %}
+                                <button type="button"
+                                        data-session-id="{{ s.id }}"
+                                        data-student-name="{{ s.student_name|e }}"
+                                        onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                        class="ui-btn ui-btn-secondary ui-btn-sm">
+                                    {{ icon('camera', 'w-3.5 h-3.5') }}
+                                    <span class="ui-mono">{{ s.snapshot_count }}</span>
+                                </button>
+                                {% endif %}
+                                <button type="button"
+                                        data-session-id="{{ s.id }}"
+                                        data-student-name="{{ s.student_name|e }}"
+                                        onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                        class="ui-btn ui-btn-destructive ui-btn-sm">
+                                    {{ icon('ban', 'w-3.5 h-3.5') }}
+                                    <span>Chetlatish</span>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="8" class="px-5 py-10 text-center text-slate-400">
+                        <td colspan="8" class="text-center py-8" style="color: var(--text-muted);">
                             Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.
                         </td>
                     </tr>
@@ -166,64 +170,50 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     <!-- Disqualified Students Table -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-red-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-red-100 bg-red-50/40 flex justify-between items-center">
-            <div class="flex items-center space-x-3">
-                <span class="text-2xl">🚫</span>
-                <div>
-                    <h2 class="font-extrabold text-red-950 text-base tracking-tight">Chetlashtirilgan Talabalar Ro'yxati</h2>
-                    <p class="text-xs text-red-700 mt-0.5">3 ta qoidabuzarlik sababli avtomatik chetlatilgan imtihon topshiruvchilar</p>
-                </div>
+    <section class="ui-card overflow-hidden">
+        <div class="ui-card-header">
+            <div>
+                <h2 class="ui-section-title">Chetlashtirilgan Talabalar Ro'yxati</h2>
+                <p class="ui-helper">Qoidabuzarlik sababli chetlatilgan imtihon topshiruvchilar</p>
             </div>
-            <span class="text-xs font-extrabold text-red-700 bg-red-100 px-3 py-1 rounded-xl border border-red-300">
-                Avtomatik diskvalifikatsiya
-            </span>
+            <span class="ui-badge ui-badge-danger">Avtomatik diskvalifikatsiya</span>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-xs">
-                <thead class="bg-slate-50 font-bold text-slate-600">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <thead>
                     <tr>
-                        <th class="px-5 py-3 text-left">Talaba</th>
-                        <th class="px-5 py-3 text-left">Imtihon nomi</th>
-                        <th class="px-5 py-3 text-center">Holat</th>
-                        <th class="px-5 py-3 text-center">Ball</th>
-                        <th class="px-5 py-3 text-left">Chetlashtirish Sababi</th>
-                        <th class="px-5 py-3 text-center">Video / Audio Nazorat</th>
-                        <th class="px-5 py-3 text-center">Vaqt</th>
+                        <th>Talaba</th>
+                        <th>Imtihon nomi</th>
+                        <th>Holat</th>
+                        <th class="is-num">Ball</th>
+                        <th>Chetlashtirish Sababi</th>
+                        <th>Video / Audio Nazorat</th>
+                        <th>Vaqt</th>
                     </tr>
                 </thead>
-                <tbody id="disqualifiedSessionsTbody" class="divide-y divide-slate-100">
+                <tbody id="disqualifiedSessionsTbody">
                     {% for d in disqualified_sessions %}
-                    <tr class="bg-red-50/30 hover:bg-red-50/60 transition">
-                        <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center space-x-2">
-                            <span>👨‍🎓</span>
-                            <span data-no-i18n>{{ d.student_name }}</span>
+                    <tr>
+                        <td class="font-medium whitespace-nowrap" data-no-i18n>{{ d.student_name }}</td>
+                        <td style="color: var(--text-secondary);" data-no-i18n>{{ d.exam_title }}</td>
+                        <td><span class="ui-badge ui-badge-danger">CHETLATILDI</span></td>
+                        <td class="is-num ui-mono font-semibold" style="color: var(--danger-text);">0.0</td>
+                        <td class="text-[13px]" style="color: var(--danger-text);">
+                            {{ d.disqualification_reason or '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi' }}
                         </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>{{ d.exam_title }}</td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-red-600 text-white shadow-sm shadow-red-500/20">
-                                CHETLATILDI
-                            </span>
-                        </td>
-                        <td class="px-5 py-3.5 text-center font-black text-red-600 text-sm">
-                            0.0
-                        </td>
-                        <td class="px-5 py-3.5 text-red-700 font-semibold">
-                            ⚠️ {{ d.disqualification_reason or '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi' }}
-                        </td>
-                        <td class="px-5 py-3.5 text-center">
-                            <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                        <td class="whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
                                 {% if d.video_file %}
                                 <button type="button"
                                         data-media-url="/video/{{ d.id }}"
                                         data-student-name="{{ d.student_name|e }}"
                                         onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')"
-                                        class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-900 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm">
-                                    <span>📹</span>
+                                        class="ui-btn ui-btn-secondary ui-btn-sm">
+                                    {{ icon('video', 'w-3.5 h-3.5') }}
                                     <span>Video ko‘rish</span>
                                 </button>
                                 {% elif d.audio_file %}
@@ -231,8 +221,8 @@
                                         data-media-url="/audio/{{ d.id }}"
                                         data-student-name="{{ d.student_name|e }}"
                                         onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')"
-                                        class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm">
-                                    <span>🎙️</span>
+                                        class="ui-btn ui-btn-secondary ui-btn-sm">
+                                    {{ icon('mic', 'w-3.5 h-3.5') }}
                                     <span>Eshitish</span>
                                 </button>
                                 {% endif %}
@@ -241,23 +231,21 @@
                                         data-session-id="{{ d.id }}"
                                         data-student-name="{{ d.student_name|e }}"
                                         onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
-                                        class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl border border-sky-200 transition shadow-sm">
-                                    <span data-no-i18n>📸</span>
-                                    <span>{{ d.snapshot_count }}</span>
+                                        class="ui-btn ui-btn-secondary ui-btn-sm">
+                                    {{ icon('camera', 'w-3.5 h-3.5') }}
+                                    <span class="ui-mono">{{ d.snapshot_count }}</span>
                                 </button>
                                 {% endif %}
                                 {% if not d.video_file and not d.audio_file and not d.snapshot_count %}
-                                <span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>
+                                <span class="ui-helper">Yozuv yo‘q</span>
                                 {% endif %}
                             </div>
                         </td>
-                        <td class="px-5 py-3.5 text-center text-slate-500 font-mono text-[11px]">
-                            {{ d.started_at }}
-                        </td>
+                        <td class="ui-mono text-[12.5px] whitespace-nowrap" style="color: var(--text-muted);">{{ d.started_at }}</td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="7" class="px-5 py-8 text-center text-slate-400">
+                        <td colspan="7" class="text-center py-8" style="color: var(--text-muted);">
                             Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.
                         </td>
                     </tr>
@@ -265,345 +253,292 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <!-- Live Cheating Logs Stream -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+    <!-- Live Cheating Events Timeline -->
+    <section class="ui-card overflow-hidden">
+        <div class="ui-card-header">
             <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Shubhali Harakatlar Xronologiyasi</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Jonli signallar oqimi</p>
+                <h2 class="ui-section-title">Shubhali Harakatlar Xronologiyasi</h2>
+                <p class="ui-helper">Jonli signallar oqimi</p>
             </div>
-            <span class="text-xs font-mono text-slate-400">Oxirgi 50 ta qayd</span>
+            <span class="ui-helper ui-mono">Oxirgi 50 ta qayd</span>
         </div>
 
-        <div id="cheatingEventsStream" class="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+        <div id="cheatingEventsStream" class="divide-y max-h-96 overflow-y-auto" style="--tw-divide-opacity: 1;">
             {% for ev in cheating_events %}
-            <div class="px-6 sm:px-8 py-3.5 text-xs flex items-center justify-between hover:bg-slate-50 transition">
-                <div class="flex items-center space-x-3">
-                    <span class="p-2 rounded-xl bg-slate-100 text-base">
-                        {% if ev.event_type in ('window_blur', 'window_hidden', 'brief_blur') %}🪟
-                        {% elif ev.event_type == 'split_screen_detected' %}🖥️
-                        {% elif ev.event_type == 'camera_blocked' %}📷
-                        {% elif ev.event_type == 'face_missing' %}👤
-                        {% elif ev.event_type == 'voice_detected' %}🎙️
-                        {% elif ev.event_type in ('devtools_opened', 'devtools_attempt') %}🛠️
-                        {% elif ev.event_type == 'extension_detected' %}🧩
-                        {% elif ev.event_type == 'fullscreen_exit' %}🔲
-                        {% elif ev.event_type == 'screenshot_attempt' %}📸
-                        {% elif ev.event_type == 'heartbeat_anomaly' %}📡
-                        {% elif ev.event_type == 'copy_attempt' %}📋
-                        {% elif ev.event_type == 'paste_attempt' %}📥
-                        {% elif ev.event_type == 'right_click' %}🖱️
-                        {% else %}⚠️{% endif %}
+            <div class="px-5 py-3 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-8 h-8 rounded-[6px] flex items-center justify-center flex-shrink-0"
+                          style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+                        {% if ev.event_type in ('window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected') %}{{ icon('monitor', 'w-4 h-4') }}
+                        {% elif ev.event_type in ('camera_blocked', 'face_missing', 'screenshot_attempt') %}{{ icon('camera', 'w-4 h-4') }}
+                        {% elif ev.event_type == 'voice_detected' %}{{ icon('mic', 'w-4 h-4') }}
+                        {% elif ev.event_type in ('devtools_opened', 'devtools_attempt') %}{{ icon('terminal', 'w-4 h-4') }}
+                        {% elif ev.event_type in ('copy_attempt', 'paste_attempt', 'cut_attempt', 'select_all_attempt') %}{{ icon('copy', 'w-4 h-4') }}
+                        {% else %}{{ icon('alert-triangle', 'w-4 h-4') }}{% endif %}
                     </span>
-                    <div>
-                        <span class="font-bold text-slate-900">{{ ev.student_name }}</span>:
+                    <div class="min-w-0">
+                        <span class="font-medium" style="color: var(--text-primary);" data-no-i18n>{{ ev.student_name }}</span>:
                         {% if ev.severity == 'flag' %}
-                        <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold mr-1">📋 Izoh</span>
+                        <span class="ui-badge ui-badge-warning mx-1">Izoh</span>
                         {% else %}
-                        <span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[10px] font-bold mr-1">🚨 Qoidabuzarlik</span>
+                        <span class="ui-badge ui-badge-danger mx-1">Qoidabuzarlik</span>
                         {% endif %}
-                        <span class="text-slate-600 font-medium">{{ ev.details }}</span>
+                        <span style="color: var(--text-secondary);">{{ ev.details }}</span>
                     </div>
                 </div>
-                <div class="text-slate-400 font-mono text-[11px] whitespace-nowrap ml-4">
-                    {{ ev.timestamp }}
-                </div>
+                <span class="ui-mono text-[12px] whitespace-nowrap flex-shrink-0" style="color: var(--text-muted);">{{ ev.timestamp }}</span>
             </div>
             {% else %}
-            <div class="p-8 text-center text-slate-400 text-xs">
-                Hech qanday shubhali harakat qayd etilmagan.
+            <div class="ui-empty">
+                <div class="ui-empty-icon">{{ icon('shield-check', 'w-5 h-5') }}</div>
+                <div class="text-[14px] font-medium" style="color: var(--text-primary);">Hech qanday shubhali harakat qayd etilmagan.</div>
             </div>
             {% endfor %}
         </div>
-    </div>
+    </section>
 </div>
 
-<!-- Media Player Modal (Video & Audio) -->
-<div id="mediaModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
-        <div class="flex justify-between items-center mb-3">
-            <div class="flex items-center space-x-2">
-                <span id="mediaIcon" class="text-2xl">📹</span>
-                <h3 id="mediaTitle" class="text-base font-extrabold text-slate-900">Talaba Imtihon Yozuvi</h3>
-            </div>
-            <button type="button" onclick="closeMediaModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+<!-- MODAL: Media Player -->
+<div id="mediaModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ui-modal max-w-lg p-6 space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 id="mediaTitle" class="ui-section-title text-[16px]">Talaba Imtihon Yozuvi</h3>
+            <button type="button" onclick="closeMediaModal()" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <p id="mediaStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
-        <div class="p-2 sm:p-3 bg-slate-950 rounded-2xl mb-4 border border-slate-800 flex items-center justify-center overflow-hidden">
-            <video id="mediaVideoPlayer" controls playsinline class="w-full max-h-80 rounded-xl bg-black hidden"></video>
+        <p id="mediaStudentLabel" class="ui-helper"></p>
+        <div class="p-2 rounded-[8px] bg-slate-950 flex items-center justify-center overflow-hidden">
+            <video id="mediaVideoPlayer" controls playsinline class="w-full max-h-80 rounded-[6px] bg-black hidden"></video>
             <audio id="mediaAudioPlayer" controls class="w-full hidden p-2"></audio>
         </div>
-        <div id="mediaIntegrityBadge" class="mb-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600">
+        <div id="mediaIntegrityBadge" class="ui-well p-3 ui-mono text-[12px]" style="color: var(--text-secondary);">
             SHA-256 raqamli dalil imzosi tekshirilmoqda...
         </div>
-        <div class="text-[11px] text-slate-400 text-center mb-4 italic">Imtihon paytida veb-kamera va mikrofon orqali yozib olingan proktoring yozuvi.</div>
-        <button type="button" onclick="closeMediaModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
-            Yopish
-        </button>
+        <div class="flex justify-end">
+            <button type="button" onclick="closeMediaModal()" class="ui-btn ui-btn-secondary">Yopish</button>
+        </div>
     </div>
 </div>
 
-<!-- Proctor Disqualification Modal -->
-<div id="disqualifyModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-red-100 animate-in fade-in zoom-in duration-150">
-        <div class="flex justify-between items-center mb-3">
-            <div class="flex items-center space-x-2 text-red-600">
-                <span class="text-2xl">🚫</span>
-                <h3 class="text-base font-extrabold text-slate-900">Talabani Jonli Chetlashtirish</h3>
+<!-- MODAL: Disqualify -->
+<div id="disqualifyModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ui-modal max-w-md p-6 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <span class="w-9 h-9 rounded-[8px] flex items-center justify-center flex-shrink-0"
+                      style="background-color: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);">
+                    {{ icon('ban', 'w-5 h-5') }}
+                </span>
+                <div>
+                    <h3 class="ui-section-title text-[16px]">Talabani Jonli Chetlashtirish</h3>
+                    <p id="disqualifyStudentLabel" class="ui-helper mt-0.5"></p>
+                </div>
             </div>
-            <button type="button" onclick="closeDisqualifyModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+            <button type="button" onclick="closeDisqualifyModal()" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <p id="disqualifyStudentLabel" class="text-xs text-slate-600 mb-4 font-semibold"></p>
-        <p class="text-[11px] text-slate-500 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-            Diqqat: Kuzatuvchi proktor qarori bilan talabaning faol sessiyasi darhol bekor qilinadi, ball <b>0.0</b> qilinadi va audit jurnaliga yoziladi.
-        </p>
-        <form method="POST" action="/proctor/student/disqualify">
+        <div class="ui-alert ui-alert-error text-[13px]">
+            Proktor qarori bilan faol sessiya darhol bekor qilinadi, ball 0.0 qilinadi va audit jurnaliga yoziladi.
+        </div>
+        <form method="POST" action="/proctor/student/disqualify" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" id="disqualifySessionId" name="session_id" value="">
-            <div class="mb-4">
-                <label class="block text-xs font-bold text-slate-700 mb-1">Chetlashtirish sababi (Proktoring tahlil):</label>
-                <textarea name="reason" rows="3" required placeholder="Masalan: Jonli monitoringda brauzerdan tashqariga chiqish va begona shaxslar bilan muloqot kuzatildi"
-                          class="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+            <div>
+                <label for="proctorDisqReason" class="ui-label">Chetlashtirish sababi</label>
+                <textarea id="proctorDisqReason" name="reason" rows="3" required placeholder="Jonli monitoringda aniqlangan qoidabuzarlik sababini yozing" class="ui-textarea"></textarea>
             </div>
-            <div class="flex items-center space-x-3">
-                <button type="button" onclick="closeDisqualifyModal()" class="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">Bekor qilish</button>
-                <button type="submit" class="w-1/2 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-md shadow-red-500/20 transition">Tasdiqlash (Ball: 0)</button>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeDisqualifyModal()" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+                <button type="submit" class="ui-btn ui-btn-destructive-solid">Tasdiqlash (Ball: 0)</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Cheating Logs Modal -->
-<div id="cheatingLogsModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-150">
-        <div class="flex justify-between items-center mb-3">
-            <div class="flex items-center space-x-2">
-                <span class="text-2xl">📋</span>
-                <h3 class="text-base font-extrabold text-slate-900">Qoidabuzarliklar va Sensorlar Jurnali</h3>
-            </div>
-            <button type="button" onclick="closeCheatingLogsModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+<!-- MODAL: Cheating Logs -->
+<div id="cheatingLogsModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ui-modal max-w-xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="ui-section-title text-[16px]">Qoidabuzarliklar va Sensorlar Jurnali</h3>
+            <button type="button" onclick="closeCheatingLogsModal()" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <p id="cheatingLogsStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
-        
-        <div id="cheatingLogsContainer" class="max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50/50 p-3 text-xs mb-4">
+        <p id="cheatingLogsStudentLabel" class="ui-helper"></p>
+        <div id="cheatingLogsContainer" class="max-h-72 overflow-y-auto rounded-[6px] p-3 text-[13px]" style="border: 1px solid var(--border-subtle); background-color: var(--bg-subtle);">
             Yuklanmoqda...
         </div>
-
-        <button type="button" onclick="closeCheatingLogsModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
-            Yopish
-        </button>
+        <div class="flex justify-end">
+            <button type="button" onclick="closeCheatingLogsModal()" class="ui-btn ui-btn-secondary">Yopish</button>
+        </div>
     </div>
 </div>
 
-<!-- Webcam Snapshots Gallery Modal -->
-<div id="snapshotsModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100">
-        <div class="flex justify-between items-center mb-2">
-            <div class="flex items-center space-x-2">
-                <span class="text-2xl" data-no-i18n>📸</span>
-                <h3 class="text-base font-extrabold text-slate-900">Davriy Veb-Kamera Kadrlari (Snapshots)</h3>
-            </div>
-            <button type="button" onclick="closeSnapshotsModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">&times;</button>
+<!-- MODAL: Snapshots -->
+<div id="snapshotsModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ui-modal max-w-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="ui-section-title text-[16px]">Davriy Veb-Kamera Kadrlari (Snapshots)</h3>
+            <button type="button" onclick="closeSnapshotsModal()" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <p id="snapshotsStudentLabel" class="text-xs text-slate-500 mb-4 font-medium"></p>
-        <div id="snapshotsGridContainer" class="max-h-96 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5 p-1">
+        <p id="snapshotsStudentLabel" class="ui-helper"></p>
+        <div id="snapshotsGridContainer" class="max-h-96 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 p-1">
             Yuklanmoqda...
         </div>
-        <button type="button" onclick="closeSnapshotsModal()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-2.5 rounded-xl text-xs transition">
-            Yopish
-        </button>
+        <div class="flex justify-end">
+            <button type="button" onclick="closeSnapshotsModal()" class="ui-btn ui-btn-secondary">Yopish</button>
+        </div>
     </div>
 </div>
 
 <script>
 let isMediaModalOpen = false;
-
-async function verifyMediaIntegrityUI(mediaUrl) {
-    const badge = document.getElementById('mediaIntegrityBadge');
-    if (!badge) return;
-    badge.className = "mb-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600";
-    badge.innerText = "⏳ SHA-256 raqamli dalil nazorat summasi tekshirilmoqda...";
-    const match = (mediaUrl || '').match(/\/(?:video|audio)\/(\d+)/);
-    if (!match) return;
-    const sessionId = match[1];
-    try {
-        const res = await fetch(`/api/session/${sessionId}/verify-media`);
-        const data = await res.json();
-        if (data.ok && data.verified) {
-            badge.className = "mb-3 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900";
-            badge.innerHTML = `<div class="font-bold text-emerald-700 mb-0.5">🛡️ SHA-256 Raqamli Dalil Tasdiqlandi (O‘zgartirilmagan asl nusxa)</div><div class="font-mono text-[10px] text-emerald-800 break-all">SHA-256: ${data.computed_hash}</div>`;
-        } else {
-            badge.className = "mb-3 p-3 rounded-2xl bg-red-50 border border-red-200 text-[11px] text-red-800 font-bold";
-            badge.innerText = `⚠️ ${data.message || 'Media fayl imzosi tasdiqlanmadi!'}`;
-        }
-    } catch (e) {
-        badge.innerText = "SHA-256 tekshiruvida tarmoq xatoligi.";
-    }
-}
-
-function playMedia(mediaUrl, studentName, type) {
-    isMediaModalOpen = true;
-    document.getElementById('mediaStudentLabel').innerText = `Talaba: ${studentName}`;
-    verifyMediaIntegrityUI(mediaUrl);
-    const video = document.getElementById('mediaVideoPlayer');
-    const audio = document.getElementById('mediaAudioPlayer');
-    const icon = document.getElementById('mediaIcon');
-    const title = document.getElementById('mediaTitle');
-
-    video.pause();
-    audio.pause();
-    video.src = '';
-    audio.src = '';
-
-    if (type === 'video') {
-        icon.innerText = '📹';
-        title.innerText = 'Talaba Video / Audio Yozuvi';
-        video.src = mediaUrl;
-        video.classList.remove('hidden');
-        audio.classList.add('hidden');
-        video.play().catch(e => console.log('Autoplay blocked', e));
-    } else {
-        icon.innerText = '🎙️';
-        title.innerText = 'Talaba Audio Yozuvi';
-        audio.src = mediaUrl;
-        audio.classList.remove('hidden');
-        video.classList.add('hidden');
-        audio.play().catch(e => console.log('Autoplay blocked', e));
-    }
-    document.getElementById('mediaModal').classList.remove('hidden');
-}
-
-function closeMediaModal() {
-    isMediaModalOpen = false;
-    const video = document.getElementById('mediaVideoPlayer');
-    const audio = document.getElementById('mediaAudioPlayer');
-    video.pause();
-    video.src = '';
-    audio.pause();
-    audio.src = '';
-    document.getElementById('mediaModal').classList.add('hidden');
-}
-
-
 let isDisqualifyModalOpen = false;
 let isCheatingLogsModalOpen = false;
-
-function openDisqualifyModal(sessionId, studentName) {
-    isDisqualifyModalOpen = true;
-    document.getElementById('disqualifySessionId').value = sessionId;
-    document.getElementById('disqualifyStudentLabel').innerText = `Talaba: ${studentName}`;
-    document.getElementById('disqualifyModal').classList.remove('hidden');
-}
-
-function closeDisqualifyModal() {
-    isDisqualifyModalOpen = false;
-    document.getElementById('disqualifyModal').classList.add('hidden');
-}
-
-async function viewCheatingLogs(sessionId, studentName) {
-    isCheatingLogsModalOpen = true;
-    document.getElementById('cheatingLogsStudentLabel').innerText = `Talaba: ${studentName} (Sessiya #${sessionId})`;
-    const container = document.getElementById('cheatingLogsContainer');
-    container.innerHTML = '<div class="text-center py-6 text-slate-400">Jurnal yuklanmoqda...</div>';
-    document.getElementById('cheatingLogsModal').classList.remove('hidden');
-
-    try {
-        const res = await fetch(`/api/session/${sessionId}/cheating-logs`);
-        const data = await res.json();
-        if (data.ok && data.logs && data.logs.length > 0) {
-            let html = '<table class="w-full text-left text-xs divide-y divide-slate-200"><thead class="text-[10px] text-slate-500 uppercase font-bold"><tr><th class="py-2">Vaqt</th><th class="py-2">Daraja</th><th class="py-2">Hodisa turi</th><th class="py-2">Tafsilot</th></tr></thead><tbody class="divide-y divide-slate-100">';
-            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            for (const log of data.logs) {
-                const isFlag = (log.severity === 'flag');
-                const sevBadge = isFlag
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">📋 Izoh</span>'
-                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">🚨 Qoidabuzarlik</span>';
-                html += `<tr class="hover:bg-white transition"><td class="py-2 font-mono text-slate-500">${esc(log.created_at || '-')}</td><td class="py-2">${sevBadge}</td><td class="py-2 font-bold ${isFlag ? 'text-amber-700' : 'text-red-600'}">${esc(log.event_type)}</td><td class="py-2 text-slate-700">${esc(log.details)}</td></tr>`;
-            }
-            html += '</tbody></table>';
-            container.innerHTML = html;
-        } else {
-            container.innerHTML = '<div class="text-center py-6 text-emerald-600 font-bold">Ushbu sessiya davomida birorta ham qoidabuzarlik qayd etilmagan. Toza o‘tgan! ✓</div>';
-        }
-    } catch (e) {
-        container.innerHTML = '<div class="text-center py-6 text-red-500">Jurnalni yuklashda xatolik yuz berdi.</div>';
-    }
-}
-
-function closeCheatingLogsModal() {
-    isCheatingLogsModalOpen = false;
-    document.getElementById('cheatingLogsModal').classList.add('hidden');
-}
-
 let isSnapshotsModalOpen = false;
-async function viewSessionSnapshots(sessionId, studentName) {
-    isSnapshotsModalOpen = true;
-    document.getElementById('snapshotsStudentLabel').innerText = `Talaba: ${studentName} (Sessiya #${sessionId})`;
-    const grid = document.getElementById('snapshotsGridContainer');
-    grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">Kadrlar yuklanmoqda...</div>';
-    document.getElementById('snapshotsModal').classList.remove('hidden');
-    try {
-        const res = await fetch(`/api/session/${sessionId}/snapshots`);
-        const data = await res.json();
-        if (data.ok && data.snapshots && data.snapshots.length > 0) {
-            grid.innerHTML = data.snapshots.map((sn, i) => `
-                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
-                    <img src="${sn.url}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
-                    <div class="p-2 text-[10px] font-mono text-slate-600 flex justify-between items-center" data-no-i18n>
-                        <span>#${i+1} • ${sn.captured_at}</span>
-                        <span class="text-emerald-600 font-bold" title="SHA-256: ${sn.sha256_hash}">✓ SHA</span>
-                    </div>
-                </div>
-            `).join('');
-        } else {
-            grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">Ushbu sessiya uchun kadrlar mavjud emas.</div>';
-        }
-    } catch (e) {
-        grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-red-500">Kadrlarni yuklashda xatolik yuz berdi.</div>';
-    }
-}
 
-function closeSnapshotsModal() {
-    isSnapshotsModalOpen = false;
-    document.getElementById('snapshotsModal').classList.add('hidden');
-}
+const _SVG_WRAP = (inner, cls = 'w-3.5 h-3.5') => `<svg class="${cls} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+const _ICONS = {
+    monitor: _SVG_WRAP('<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>', 'w-4 h-4'),
+    camera: _SVG_WRAP('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>', 'w-4 h-4'),
+    mic: _SVG_WRAP('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', 'w-4 h-4'),
+    terminal: _SVG_WRAP('<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>', 'w-4 h-4'),
+    copy: _SVG_WRAP('<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>', 'w-4 h-4'),
+    alert: _SVG_WRAP('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/>', 'w-4 h-4'),
+    clip: _SVG_WRAP('<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'),
+    video: _SVG_WRAP('<path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>'),
+    ban: _SVG_WRAP('<circle cx="12" cy="12" r="10"/><line x1="4.93" x2="19.07" y1="4.93" y2="19.07"/>'),
+    camSm: _SVG_WRAP('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>'),
+    micSm: _SVG_WRAP('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>')
+};
 
-function playAudio(audioUrl, studentName) {
-    playMedia(audioUrl, studentName, 'audio');
-}
-function closeAudioModal() {
-    closeMediaModal();
+function _proctorEventSvg(eventType) {
+    if (['window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected'].includes(eventType)) return _ICONS.monitor;
+    if (['camera_blocked', 'face_missing', 'screenshot_attempt'].includes(eventType)) return _ICONS.camera;
+    if (eventType === 'voice_detected') return _ICONS.mic;
+    if (['devtools_opened', 'devtools_attempt'].includes(eventType)) return _ICONS.terminal;
+    if (['copy_attempt', 'paste_attempt', 'cut_attempt', 'select_all_attempt'].includes(eventType)) return _ICONS.copy;
+    return _ICONS.alert;
 }
 
 function _escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function _proctorEventIcon(eventType) {
-    const map = {
-        window_blur: '🪟',
-        window_hidden: '🪟',
-        brief_blur: '🪟',
-        split_screen_detected: '🖥️',
-        camera_blocked: '📷',
-        face_missing: '👤',
-        voice_detected: '🎙️',
-        devtools_opened: '🛠️',
-        devtools_attempt: '🛠️',
-        extension_detected: '🧩',
-        fullscreen_exit: '🔲',
-        screenshot_attempt: '📸',
-        heartbeat_anomaly: '📡',
-        heartbeat_visibility_hidden: '📡',
-        copy_attempt: '📋',
-        paste_attempt: '📥',
-        cut_attempt: '✂️',
-        select_all_attempt: '📋',
-        right_click: '🖱️'
-    };
-    return map[eventType] || '⚠️';
+async function verifyMediaIntegrityUI(mediaUrl) {
+    const badge = document.getElementById('mediaIntegrityBadge');
+    if (!badge) return;
+    badge.className = 'ui-well p-3 ui-mono text-[12px]';
+    badge.textContent = 'SHA-256 raqamli dalil nazorat summasi tekshirilmoqda...';
+    const match = (mediaUrl || '').match(/\/(?:video|audio)\/(\d+)/);
+    if (!match) return;
+    try {
+        const res = await fetch(`/api/session/${match[1]}/verify-media`);
+        const data = await res.json();
+        if (data.ok && data.verified) {
+            badge.className = 'ui-alert ui-alert-success block space-y-1 text-[12.5px]';
+            badge.innerHTML = `<div class="font-semibold">SHA-256 Raqamli Dalil Tasdiqlandi</div><div class="ui-mono text-[11px] break-all opacity-85">SHA-256: ${data.computed_hash}</div>`;
+        } else {
+            badge.className = 'ui-alert ui-alert-error text-[12.5px]';
+            badge.textContent = data.message || 'Media fayl imzosi tasdiqlanmadi!';
+        }
+    } catch (e) {
+        badge.textContent = 'SHA-256 tekshiruvida tarmoq xatoligi.';
+    }
+}
+
+function playMedia(mediaUrl, studentName, type) {
+    isMediaModalOpen = true;
+    document.getElementById('mediaStudentLabel').textContent = `Talaba: ${studentName}`;
+    verifyMediaIntegrityUI(mediaUrl);
+    const video = document.getElementById('mediaVideoPlayer');
+    const audio = document.getElementById('mediaAudioPlayer');
+    const title = document.getElementById('mediaTitle');
+    video.pause(); audio.pause(); video.src = ''; audio.src = '';
+    if (type === 'video') {
+        title.textContent = 'Talaba Video / Audio Yozuvi';
+        video.src = mediaUrl; video.classList.remove('hidden'); audio.classList.add('hidden');
+        video.play().catch(() => {});
+    } else {
+        title.textContent = 'Talaba Audio Yozuvi';
+        audio.src = mediaUrl; audio.classList.remove('hidden'); video.classList.add('hidden');
+        audio.play().catch(() => {});
+    }
+    document.getElementById('mediaModal').classList.remove('hidden');
+}
+function closeMediaModal() {
+    isMediaModalOpen = false;
+    const video = document.getElementById('mediaVideoPlayer');
+    const audio = document.getElementById('mediaAudioPlayer');
+    video.pause(); video.src = ''; audio.pause(); audio.src = '';
+    document.getElementById('mediaModal').classList.add('hidden');
+}
+function openDisqualifyModal(sessionId, studentName) {
+    isDisqualifyModalOpen = true;
+    document.getElementById('disqualifySessionId').value = sessionId;
+    document.getElementById('disqualifyStudentLabel').textContent = `Talaba: ${studentName}`;
+    document.getElementById('disqualifyModal').classList.remove('hidden');
+}
+function closeDisqualifyModal() {
+    isDisqualifyModalOpen = false;
+    document.getElementById('disqualifyModal').classList.add('hidden');
+}
+async function viewCheatingLogs(sessionId, studentName) {
+    isCheatingLogsModalOpen = true;
+    document.getElementById('cheatingLogsStudentLabel').textContent = `Talaba: ${studentName} (Sessiya #${sessionId})`;
+    const container = document.getElementById('cheatingLogsContainer');
+    container.textContent = 'Jurnal yuklanmoqda...';
+    document.getElementById('cheatingLogsModal').classList.remove('hidden');
+    try {
+        const res = await fetch(`/api/session/${sessionId}/cheating-logs`);
+        const data = await res.json();
+        if (data.ok && data.logs && data.logs.length > 0) {
+            let html = '<table class="ui-table text-[12.5px]"><thead><tr><th>Vaqt</th><th>Daraja</th><th>Hodisa</th><th>Tafsilot</th></tr></thead><tbody>';
+            for (const log of data.logs) {
+                const isFlag = (log.severity === 'flag');
+                const sevBadge = isFlag ? '<span class="ui-badge ui-badge-warning">Izoh</span>' : '<span class="ui-badge ui-badge-danger">Qoidabuzarlik</span>';
+                html += `<tr><td class="ui-mono whitespace-nowrap">${_escHtml(log.created_at || '-')}</td><td>${sevBadge}</td><td class="ui-mono">${_escHtml(log.event_type)}</td><td>${_escHtml(log.details)}</td></tr>`;
+            }
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        } else {
+            container.innerHTML = '<div class="text-center py-6 font-medium" style="color: var(--success-text);">Ushbu sessiya davomida birorta ham qoidabuzarlik qayd etilmagan.</div>';
+        }
+    } catch (e) {
+        container.innerHTML = '<div class="text-center py-6" style="color: var(--danger-text);">Jurnalni yuklashda xatolik yuz berdi.</div>';
+    }
+}
+function closeCheatingLogsModal() {
+    isCheatingLogsModalOpen = false;
+    document.getElementById('cheatingLogsModal').classList.add('hidden');
+}
+async function viewSessionSnapshots(sessionId, studentName) {
+    isSnapshotsModalOpen = true;
+    document.getElementById('snapshotsStudentLabel').textContent = `Talaba: ${studentName} (Sessiya #${sessionId})`;
+    const grid = document.getElementById('snapshotsGridContainer');
+    grid.innerHTML = '<div class="col-span-full text-center py-8 ui-helper">Kadrlar yuklanmoqda...</div>';
+    document.getElementById('snapshotsModal').classList.remove('hidden');
+    try {
+        const res = await fetch(`/api/session/${sessionId}/snapshots`);
+        const data = await res.json();
+        if (data.ok && data.snapshots && data.snapshots.length > 0) {
+            grid.innerHTML = data.snapshots.map((sn, i) => `
+                <div class="rounded-[6px] overflow-hidden" style="border: 1px solid var(--border-subtle); background-color: var(--bg-subtle);">
+                    <img src="${sn.url}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
+                    <div class="p-2 ui-mono text-[11px] flex justify-between items-center" style="color: var(--text-secondary);" data-no-i18n>
+                        <span>#${i+1} · ${sn.captured_at}</span>
+                        <span style="color: var(--success-text);" title="SHA-256: ${sn.sha256_hash}">SHA</span>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            grid.innerHTML = '<div class="col-span-full text-center py-8 ui-helper">Ushbu sessiya uchun kadrlar mavjud emas.</div>';
+        }
+    } catch (e) {
+        grid.innerHTML = '<div class="col-span-full text-center py-8" style="color: var(--danger-text);">Kadrlarni yuklashda xatolik yuz berdi.</div>';
+    }
+}
+function closeSnapshotsModal() {
+    isSnapshotsModalOpen = false;
+    document.getElementById('snapshotsModal').classList.add('hidden');
 }
 
 async function pollProctorLiveData() {
@@ -628,36 +563,32 @@ async function pollProctorLiveData() {
         const tbody = document.getElementById('activeSessionsTbody');
         if (tbody) {
             if (!data.active_sessions.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-10 text-center text-slate-400">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8" style="color: var(--text-muted);">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</td></tr>`;
             } else {
                 tbody.innerHTML = data.active_sessions.map(s => {
                     const sNameEsc = _escHtml(s.student_name);
                     const hbHtml = s.heartbeat_online
-                        ? `<span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span><span>Aloqada (#${s.heartbeat_seq || 0})</span></span>`
-                        : `<span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-100 text-red-700 border border-red-300 animate-pulse"><span class="w-2 h-2 rounded-full bg-red-600"></span><span>Signal uzilgan (${s.heartbeat_age_seconds}s)</span></span>`;
+                        ? `<span class="ui-badge ui-badge-success"><span class="ui-status-dot" style="background-color: var(--success-dot);"></span><span>Aloqada (#${s.heartbeat_seq || 0})</span></span>`
+                        : `<span class="ui-badge ui-badge-danger">${_ICONS.alert}<span>Signal uzilgan (${s.heartbeat_age_seconds}s)</span></span>`;
                     const trust = s.trust_score != null ? s.trust_score : 100.0;
-                    const trustCls = trust >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : trust >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200';
-                    const warnCls = s.warning_count >= 2 ? 'bg-amber-100 text-amber-800' : s.warning_count === 1 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-100 text-emerald-800';
-                    return `<tr class="hover:bg-slate-50/70 transition">
-                        <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center space-x-2.5">
-                            <span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs">👨‍🎓</span>
-                            <div><div data-no-i18n>${sNameEsc}</div><div class="text-[10px] text-slate-400 font-mono font-normal">ID: ${s.student_id}${s.student_group ? ' • ' + _escHtml(s.student_group) : ''}</div></div>
-                        </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>${_escHtml(s.exam_title)}</td>
-                        <td class="px-5 py-3.5 text-center">${hbHtml}</td>
-                        <td class="px-5 py-3.5 text-center font-mono font-extrabold text-brand-600">${s.remaining_minutes} daqiqa</td>
-                        <td class="px-5 py-3.5 text-center"><span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-mono font-bold">${s.answered_count} / ${s.total_questions}</span></td>
-                        <td class="px-5 py-3.5 text-center">
-                            <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="inline-flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-bold transition ${warnCls}">
-                                ${s.warning_count > 0 ? `⚠️ ${s.warning_count} / 3 ta` : '✓ 0 (Toza)'}
-                                ${s.flag_count ? `<span class="text-[10px] text-amber-700">(+${s.flag_count})</span>` : ''}
-                                <span class="text-[10px] ml-1">📋</span>
+                    const trustCls = trust >= 80 ? 'ui-badge-success' : trust >= 50 ? 'ui-badge-warning' : 'ui-badge-danger';
+                    return `<tr>
+                        <td><div class="font-medium" data-no-i18n>${sNameEsc}</div><div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>ID: ${s.student_id}${s.student_group ? ' · ' + _escHtml(s.student_group) : ''}</div></td>
+                        <td style="color: var(--text-secondary);" data-no-i18n>${_escHtml(s.exam_title)}</td>
+                        <td class="whitespace-nowrap">${hbHtml}</td>
+                        <td class="is-num ui-mono font-medium">${s.remaining_minutes} daqiqa</td>
+                        <td class="is-num ui-mono" style="color: var(--text-secondary);">${s.answered_count} / ${s.total_questions}</td>
+                        <td class="whitespace-nowrap">
+                            <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">
+                                ${_ICONS.clip}<span class="ui-mono">${s.warning_count} / 3</span>${s.flag_count ? `<span class="text-[11px]" style="color: var(--warning-text);">(+${s.flag_count})</span>` : ''}
                             </button>
                         </td>
-                        <td class="px-5 py-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono border ${trustCls}">${trust}%</span></td>
-                        <td class="px-5 py-3.5 text-right space-x-1">
-                            ${s.snapshot_count ? `<button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg border border-sky-200 transition text-xs shadow-sm">📸 ${s.snapshot_count}</button>` : ''}
-                            <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg border border-red-200 transition text-xs shadow-sm">Chetlatish 🚫</button>
+                        <td class="is-num whitespace-nowrap"><span class="ui-badge ui-mono ${trustCls}">${trust}%</span></td>
+                        <td class="text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5 justify-end">
+                                ${s.snapshot_count ? `<button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.camSm}<span class="ui-mono">${s.snapshot_count}</span></button>` : ''}
+                                <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-destructive ui-btn-sm">${_ICONS.ban}<span>Chetlatish</span></button>
+                            </div>
                         </td>
                     </tr>`;
                 }).join('');
@@ -667,30 +598,28 @@ async function pollProctorLiveData() {
         const disqBody = document.getElementById('disqualifiedSessionsTbody');
         if (disqBody) {
             if (!data.disqualified_sessions.length) {
-                disqBody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.</td></tr>`;
+                disqBody.innerHTML = `<tr><td colspan="7" class="text-center py-8" style="color: var(--text-muted);">Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.</td></tr>`;
             } else {
                 disqBody.innerHTML = data.disqualified_sessions.map(d => {
                     const dNameEsc = _escHtml(d.student_name);
                     let mediaBtns = '';
                     if (d.video_file) {
-                        mediaBtns += `<button type="button" data-media-url="/video/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold rounded-xl border border-purple-200/80 transition shadow-sm"><span>📹</span><span>Video ko‘rish</span></button>`;
+                        mediaBtns += `<button type="button" data-media-url="/video/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.video}<span>Video ko‘rish</span></button>`;
                     } else if (d.audio_file) {
-                        mediaBtns += `<button type="button" data-media-url="/audio/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200/80 transition shadow-sm"><span>🎙️</span><span>Eshitish</span></button>`;
+                        mediaBtns += `<button type="button" data-media-url="/audio/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.micSm}<span>Eshitish</span></button>`;
                     }
                     if (d.snapshot_count) {
-                        mediaBtns += `<button type="button" data-session-id="${d.id}" data-student-name="${dNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl border border-sky-200 transition shadow-sm"><span data-no-i18n>📸</span><span>${d.snapshot_count}</span></button>`;
+                        mediaBtns += `<button type="button" data-session-id="${d.id}" data-student-name="${dNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.camSm}<span class="ui-mono">${d.snapshot_count}</span></button>`;
                     }
-                    if (!mediaBtns) {
-                        mediaBtns = `<span class="text-slate-400 text-[11px] italic">Yozuv yo‘q</span>`;
-                    }
-                    return `<tr class="bg-red-50/30 hover:bg-red-50/60 transition">
-                        <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center space-x-2"><span>👨‍🎓</span><span data-no-i18n>${dNameEsc}</span></td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold" data-no-i18n>${_escHtml(d.exam_title)}</td>
-                        <td class="px-5 py-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-red-600 text-white shadow-sm shadow-red-500/20">CHETLATILDI</span></td>
-                        <td class="px-5 py-3.5 text-center font-black text-red-600 text-sm">0.0</td>
-                        <td class="px-5 py-3.5 text-red-700 font-semibold">⚠️ ${_escHtml(d.disqualification_reason || '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi')}</td>
-                        <td class="px-5 py-3.5 text-center"><div class="inline-flex flex-wrap items-center justify-center gap-1.5">${mediaBtns}</div></td>
-                        <td class="px-5 py-3.5 text-center text-slate-500 font-mono text-[11px]">${_escHtml(d.started_at)}</td>
+                    if (!mediaBtns) mediaBtns = `<span class="ui-helper">Yozuv yo‘q</span>`;
+                    return `<tr>
+                        <td class="font-medium whitespace-nowrap" data-no-i18n>${dNameEsc}</td>
+                        <td style="color: var(--text-secondary);" data-no-i18n>${_escHtml(d.exam_title)}</td>
+                        <td><span class="ui-badge ui-badge-danger">CHETLATILDI</span></td>
+                        <td class="is-num ui-mono font-semibold" style="color: var(--danger-text);">0.0</td>
+                        <td class="text-[13px]" style="color: var(--danger-text);">${_escHtml(d.disqualification_reason || '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi')}</td>
+                        <td class="whitespace-nowrap"><div class="inline-flex items-center gap-1.5">${mediaBtns}</div></td>
+                        <td class="ui-mono text-[12.5px] whitespace-nowrap" style="color: var(--text-muted);">${_escHtml(d.started_at)}</td>
                     </tr>`;
                 }).join('');
             }
@@ -699,19 +628,17 @@ async function pollProctorLiveData() {
         const stream = document.getElementById('cheatingEventsStream');
         if (stream) {
             if (!data.cheating_events.length) {
-                stream.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">Hech qanday shubhali harakat qayd etilmagan.</div>';
+                stream.innerHTML = '<div class="ui-empty"><div class="text-[14px] font-medium" style="color: var(--text-primary);">Hech qanday shubhali harakat qayd etilmagan.</div></div>';
             } else {
                 stream.innerHTML = data.cheating_events.map(ev => {
                     const isFlag = (ev.severity === 'flag');
-                    const badge = isFlag
-                        ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold mr-1">📋 Izoh</span>'
-                        : '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[10px] font-bold mr-1">🚨 Qoidabuzarlik</span>';
-                    return `<div class="px-6 sm:px-8 py-3.5 text-xs flex items-center justify-between hover:bg-slate-50 transition">
-                        <div class="flex items-center space-x-3">
-                            <span class="p-2 rounded-xl bg-slate-100 text-base">${_proctorEventIcon(ev.event_type)}</span>
-                            <div><span class="font-bold text-slate-900" data-no-i18n>${_escHtml(ev.student_name)}</span>: ${badge}<span class="text-slate-600 font-medium">${_escHtml(ev.details)}</span></div>
+                    const badge = isFlag ? '<span class="ui-badge ui-badge-warning mx-1">Izoh</span>' : '<span class="ui-badge ui-badge-danger mx-1">Qoidabuzarlik</span>';
+                    return `<div class="px-5 py-3 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-[6px] flex items-center justify-center flex-shrink-0" style="background-color: var(--bg-subtle); color: var(--text-secondary);">${_proctorEventSvg(ev.event_type)}</span>
+                            <div class="min-w-0"><span class="font-medium" style="color: var(--text-primary);" data-no-i18n>${_escHtml(ev.student_name)}</span>: ${badge}<span style="color: var(--text-secondary);">${_escHtml(ev.details)}</span></div>
                         </div>
-                        <div class="text-slate-400 font-mono text-[11px] whitespace-nowrap ml-4">${_escHtml(ev.timestamp)}</div>
+                        <span class="ui-mono text-[12px] whitespace-nowrap flex-shrink-0" style="color: var(--text-muted);">${_escHtml(ev.timestamp)}</span>
                     </div>`;
                 }).join('');
             }
@@ -719,7 +646,6 @@ async function pollProctorLiveData() {
     } catch (e) {}
 }
 
-// Smooth background live polling every 8 seconds (zero jarring page reloads!)
 setInterval(pollProctorLiveData, 8000);
 </script>
 {% endblock %}

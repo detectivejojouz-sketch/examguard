@@ -3185,6 +3185,231 @@
             kaa: "Bárin belgilew (Ctrl+A)",
             ru: "Выделение всего (Ctrl+A)",
             en: "Select All (Ctrl+A)"
+        },
+        "Umumiy ko‘rinish": {
+            kaa: "Ulıwma kórinis",
+            ru: "Обзор",
+            en: "Overview"
+        },
+        "Boshqaruv": {
+            kaa: "Basqarıw",
+            ru: "Обзор",
+            en: "Dashboard"
+        },
+        "Foydalanuvchilar": {
+            kaa: "Paydalanıwshılar",
+            ru: "Пользователи",
+            en: "Users"
+        },
+        "Guruhlar va Fanlar": {
+            kaa: "Toparlar hám Pánler",
+            ru: "Группы и предметы",
+            en: "Groups & Subjects"
+        },
+        "Imtihonlar": {
+            kaa: "Imtixanlar",
+            ru: "Экзамены",
+            en: "Exams"
+        },
+        "Natijalar": {
+            kaa: "Nátiyjeler",
+            ru: "Результаты",
+            en: "Results"
+        },
+        "Audit jurnali": {
+            kaa: "Audit jurnalı",
+            ru: "Журнал аудита",
+            en: "Audit Log"
+        },
+        "Parolni o‘zgartirish": {
+            kaa: "Paroldi ózgertiw",
+            ru: "Сменить пароль",
+            en: "Change Password"
+        },
+        "Qidirish...": {
+            kaa: "Izlew...",
+            ru: "Поиск...",
+            en: "Search..."
+        },
+        "Barcha rollar": {
+            kaa: "Barlıq roller",
+            ru: "Все роли",
+            en: "All roles"
+        },
+        "Barcha holatlar": {
+            kaa: "Barlıq jaǵdaylar",
+            ru: "Все статусы",
+            en: "All statuses"
+        },
+        "Barcha imtihonlar": {
+            kaa: "Barlıq imtixanlar",
+            ru: "Все экзамены",
+            en: "All exams"
+        },
+        "Imtihon nomi": {
+            kaa: "Imtixan atı",
+            ru: "Экзамен",
+            en: "Exam Title"
+        },
+        "Fan": {
+            kaa: "Pán",
+            ru: "Предмет",
+            en: "Subject"
+        },
+        "Muddat": {
+            kaa: "Múddet",
+            ru: "Длительность",
+            en: "Duration"
+        },
+        "Topshirish oynasi": {
+            kaa: "Tapsırıw waqtı",
+            ru: "Окно сдачи",
+            en: "Window"
+        },
+        "Imtihon ochiq": {
+            kaa: "Imtixan ashıq",
+            ru: "Открыт",
+            en: "Open"
+        },
+        "Vaqti kelmagan": {
+            kaa: "Waqtı kelmegen",
+            ru: "Запланирован",
+            en: "Scheduled"
+        },
+        "Muddati tugagan": {
+            kaa: "Múddeti tamamlanǵan",
+            ru: "Срок истёк",
+            en: "Expired"
+        },
+        "Hali boshlanmagan": {
+            kaa: "Ele baslanmaǵan",
+            ru: "Ещё не начат",
+            en: "Not started"
+        },
+        "Muddati yakunlangan": {
+            kaa: "Múddeti juwmaqlanǵan",
+            ru: "Закрыт",
+            en: "Closed"
+        },
+        "Savollar yuklanmagan": {
+            kaa: "Sorawlar júklenbegen",
+            ru: "Нет вопросов",
+            en: "No questions"
+        },
+        "Kamera majburiy": {
+            kaa: "Kamera májbúriy",
+            ru: "Камера обязательна",
+            en: "Camera required"
+        },
+        "Chetlatilgan": {
+            kaa: "Shetletilgen",
+            ru: "Отстранён",
+            en: "Disqualified"
+        },
+        "Boshlanishi": {
+            kaa: "Baslanıwı",
+            ru: "Начало",
+            en: "Starts"
+        },
+        "Tugashi": {
+            kaa: "Tamamlanıwı",
+            ru: "Окончание",
+            en: "Ends"
+        },
+        "Doimiy ochiq": {
+            kaa: "Turaqlı ashıq",
+            ru: "Открыт постоянно",
+            en: "Always open"
+        },
+        "Biriktirilgan fanlar": {
+            kaa: "Biriktirilgen pánler",
+            ru: "Назначенные предметы",
+            en: "Assigned subjects"
+        },
+        "Oldingi": {
+            kaa: "Aldınǵı",
+            ru: "Назад",
+            en: "Previous"
+        },
+        "Keyingi": {
+            kaa: "Keyingi",
+            ru: "Вперёд",
+            en: "Next"
+        },
+        "Saqlanmoqda": {
+            kaa: "Saqlanbaqta",
+            ru: "Сохранение",
+            en: "Saving"
+        },
+        "Guruhni O‘chirishni Tasdiqlang": {
+            kaa: "Topardı Óshiriwdi Tastıyıqlań",
+            ru: "Подтвердите удаление группы",
+            en: "Confirm Group Deletion"
+        },
+        "Guruh o‘chiriladi, lekin talabalar hisoblari saqlanib qoladi.": {
+            kaa: "Topar óshiriledi, biraq student esapları saqlanıp qaladı.",
+            ru: "Группа будет удалена, но учётные записи студентов сохранятся.",
+            en: "The group will be deleted, while student accounts remain intact."
+        },
+        "Qoidabuzarliklar yo‘q": {
+            kaa: "Qaǵıydabuzarlıqlar joq",
+            ru: "Нарушений не зафиксировано",
+            en: "No incidents recorded"
+        },
+        "Natijalar mavjud emas": {
+            kaa: "Nátiyjeler joq",
+            ru: "Результатов пока нет",
+            en: "No submissions yet"
+        },
+        "Talabalar imtihon topshirgach, bu yerda ball va ishonchlilik taqqoslami paydo bo‘ladi.": {
+            kaa: "Studentler imtixan tapsırǵannan keyin, bul jerde ball hám isenimlilik salıstırıwı kórinip turadı.",
+            ru: "После сдачи экзаменов здесь появится сравнение баллов и индекса доверия.",
+            en: "Score vs. trust analytics will appear here once students submit exams."
+        },
+        "Proktorlik sensorlari hali hech qanday shubhali harakat aniqlamagan.": {
+            kaa: "Proktorlıq sensorları ele hesh qanday gúmanlı háreket anıqlamaǵan.",
+            ru: "Датчики прокторинга пока не зафиксировали подозрительной активности.",
+            en: "Proctoring sensors have not flagged any suspicious activity yet."
+        },
+        "Ta'lim muassasasi nazorat portali": {
+            kaa: "Bilimlendiriw mákemesi baqlaw portalı",
+            ru: "Портал академического оценивания",
+            en: "University Assessment Portal"
+        },
+        "Tashkilot: Oliy Ta'lim Onlayn Imtihon Tizimi": {
+            kaa: "Mákeme: Joqarı Bilimlendiriw Onlayn Imtixan Sisteması",
+            ru: "Учреждение: Университетская система онлайн-экзаменов",
+            en: "University Online Examination System"
+        },
+        "Savollar navigatori": {
+            kaa: "Sorawlar navigatorı",
+            ru: "Навигатор вопросов",
+            en: "Question Navigator"
+        },
+        "Javob berilgan": {
+            kaa: "Juwap berilgen",
+            ru: "Отвечено",
+            en: "Answered"
+        },
+        "Qolgan": {
+            kaa: "Qalǵan",
+            ru: "Осталось",
+            en: "Remaining"
+        },
+        "Joriy": {
+            kaa: "Ámeldegi",
+            ru: "Текущий",
+            en: "Current"
+        },
+        "Joriy sahifa": {
+            kaa: "Ámeldegi bet",
+            ru: "Страница",
+            en: "Page"
+        },
+        "Imtihondan chetlatildi": {
+            kaa: "Imtixannan shetletildi",
+            ru: "Отстранён от экзамена",
+            en: "Disqualified"
         }
     };
 
@@ -3685,6 +3910,9 @@
         return localStorage.getItem(STORAGE_THEME_KEY) || 'light';
     }
 
+    const THEME_SUN_SVG = '<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const THEME_MOON_SVG = '<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
     function applyTheme(theme) {
         const isDark = theme === 'dark';
         document.documentElement.classList.toggle('dark', isDark);
@@ -3694,7 +3922,7 @@
         const textEl = document.getElementById('themeToggleText');
         const lang = getSavedLang();
         if (iconEl) {
-            iconEl.textContent = isDark ? '☀️' : '🌙';
+            iconEl.innerHTML = isDark ? THEME_SUN_SVG : THEME_MOON_SVG;
         }
         if (textEl) {
             const uzLabel = isDark ? 'Oq rejim' : 'Qora rejim';
@@ -3791,9 +4019,11 @@
         document.querySelectorAll('[data-lang-option]').forEach(el => {
             const code = el.getAttribute('data-lang-option');
             const isAct = code === activeLang;
+            el.style.backgroundColor = isAct ? 'var(--accent-soft)' : 'transparent';
+            el.style.color = isAct ? 'var(--accent-text)' : 'var(--text-primary)';
             el.className = isAct
-                ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 text-white border border-indigo-500/40 transition cursor-pointer'
-                : 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/90 border border-transparent transition cursor-pointer';
+                ? 'w-full flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] font-semibold transition cursor-pointer'
+                : 'w-full flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] font-medium hover:opacity-90 transition cursor-pointer';
             const check = el.querySelector('.lang-check-icon');
             if (check) check.style.opacity = isAct ? '1' : '0';
         });
@@ -3814,34 +4044,34 @@
         wrap.setAttribute('data-no-i18n', '');
 
         const current = LANG_OPTIONS.find(l => l.code === initialLang) || LANG_OPTIONS[0];
+        const checkSvg = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
         const itemsHtml = LANG_OPTIONS.map(item => `
             <button type="button" data-lang-option="${item.code}"
-                    class="${item.code === initialLang ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 text-white border border-indigo-500/40 transition cursor-pointer' : 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/90 border border-transparent transition cursor-pointer'}">
-                <div class="flex items-center space-x-2.5">
+                    style="${item.code === initialLang ? 'background-color:var(--accent-soft);color:var(--accent-text);' : 'color:var(--text-primary);'}"
+                    class="w-full flex items-center justify-between px-2.5 py-2 rounded-[6px] text-[13px] ${item.code === initialLang ? 'font-semibold' : 'font-medium'} transition cursor-pointer">
+                <div class="flex items-center space-x-2">
                     ${item.flagSvg}
-                    <div class="text-left leading-tight">
-                        <div class="text-xs font-bold">${item.label}</div>
-                    </div>
+                    <span>${item.label}</span>
                 </div>
                 <div class="flex items-center space-x-1.5">
-                    <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${item.short}</span>
-                    <span class="lang-check-icon text-emerald-400 font-extrabold text-xs" style="opacity:${item.code === initialLang ? '1' : '0'}">✓</span>
+                    <span class="ui-mono text-[11px]" style="color:var(--text-muted);">${item.short}</span>
+                    <span class="lang-check-icon" style="color:var(--accent);opacity:${item.code === initialLang ? '1' : '0'}">${checkSvg}</span>
                 </div>
             </button>
         `).join('');
 
         wrap.innerHTML = `
-            <button type="button" id="customLangTriggerBtn"
-                    class="inline-flex items-center space-x-2 text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-slate-700/80 hover:border-indigo-500/50 shadow-sm transition duration-150 cursor-pointer">
+            <button type="button" id="customLangTriggerBtn" aria-haspopup="listbox" aria-expanded="false"
+                    class="ui-btn ui-btn-secondary ui-btn-sm">
                 <span id="customLangBtnFlag" class="flex items-center">${current.flagSvg}</span>
-                <span id="customLangBtnShort" class="font-mono text-[11px] text-indigo-300 font-extrabold">${current.short}</span>
-                <span id="customLangBtnLabel" class="hidden sm:inline text-slate-200">${current.label}</span>
-                <svg id="customLangChevron" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"></path>
+                <span id="customLangBtnShort" class="ui-mono text-[11px] font-semibold" style="color:var(--text-secondary);">${current.short}</span>
+                <span id="customLangBtnLabel" class="hidden sm:inline">${current.label}</span>
+                <svg id="customLangChevron" class="w-3.5 h-3.5 transition-transform duration-150" style="color:var(--text-muted);" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <polyline points="6 9 12 15 18 9"/>
                 </svg>
             </button>
             <div id="customLangDropdownMenu"
-                 class="hidden absolute right-0 mt-2 w-52 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 shadow-2xl p-1.5 space-y-1 z-50">
+                 class="hidden ui-dropdown absolute right-0 mt-1.5 w-48 p-1 space-y-0.5 z-50">
                 ${itemsHtml}
             </div>
         `;

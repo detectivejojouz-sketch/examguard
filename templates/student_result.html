@@ -1,57 +1,57 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Imtihon Natijasi — ExamGuard{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto my-6 sm:my-10">
-    <div class="bg-white/90 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200/80 text-center relative overflow-hidden">
-        <!-- Top accent gradient -->
-        <div class="absolute top-0 left-0 right-0 h-1.5 {% if session_row.status == 'disqualified' %}bg-gradient-to-r from-red-500 via-rose-500 to-amber-500{% else %}bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500{% endif %}"></div>
-
+<div class="max-w-xl mx-auto my-6">
+    <div class="ui-card p-6 sm:p-8 space-y-6">
         {% if session_row.status == 'disqualified' %}
-        <div class="w-20 h-20 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-4xl shadow-sm border border-red-200">
-            🚫
-        </div>
-        <h1 class="text-2xl font-black text-red-600 tracking-tight mb-1">Imtihondan Chetlatildingiz!</h1>
-        <p class="text-xs text-slate-500 mb-6 font-medium" data-no-i18n>{{ exam.title }} &bull; {{ exam.subject }}</p>
-
-        <!-- Disqualified Card -->
-        <div class="bg-red-50/80 border-2 border-red-200 rounded-3xl p-6 sm:p-8 mb-6 text-center">
-            <div class="text-[11px] font-bold text-red-500 uppercase tracking-wider mb-1">Natija bekor qilindi</div>
-            <div class="text-5xl font-black text-red-600 tracking-tight my-2">
-                0.0 <span class="text-2xl text-slate-400 font-normal">/ 100</span>
+        <div class="text-center space-y-2">
+            <div class="w-12 h-12 rounded-[8px] mx-auto flex items-center justify-center"
+                 style="background-color: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);">
+                {{ icon('ban', 'w-6 h-6') }}
             </div>
-            <div class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-full text-xs font-extrabold bg-red-600 text-white shadow-sm mt-2">
-                {% if session_row.warning_count >= 3 %}
-                <span>⛔ 3 ta ogohlantirish tufayli chetlatildi</span>
-                {% else %}
-                <span>⛔ Imtihondan chetlatildi</span>
-                {% endif %}
+            <h1 class="ui-page-title" style="color: var(--danger-text);">Imtihondan Chetlatildingiz!</h1>
+            <p class="ui-helper" data-no-i18n>{{ exam.title }} &middot; {{ exam.subject }}</p>
+        </div>
+
+        <div class="p-6 rounded-[8px] text-center space-y-2"
+             style="background-color: var(--danger-bg); border: 1px solid var(--danger-border);">
+            <div class="text-[12px] font-medium uppercase tracking-wide" style="color: var(--danger-text);">Natija bekor qilindi</div>
+            <div class="ui-mono text-4xl font-semibold" style="color: var(--danger-text);">
+                0.0 <span class="text-xl font-normal" style="color: var(--text-muted);">/ 100</span>
+            </div>
+            <div>
+                <span class="ui-badge ui-badge-danger">
+                    {% if session_row.warning_count >= 3 %}
+                    3 ta ogohlantirish tufayli chetlatildi
+                    {% else %}
+                    Imtihondan chetlatildi
+                    {% endif %}
+                </span>
             </div>
             {% if session_row.disqualification_reason %}
-            <p class="text-xs text-red-700 mt-3 font-medium bg-white/80 p-3 rounded-xl border border-red-200">
-                {{ session_row.disqualification_reason }}
-            </p>
+            <p class="text-[13px] pt-2" style="color: var(--danger-text);">{{ session_row.disqualification_reason }}</p>
             {% endif %}
         </div>
         {% else %}
-        <div class="w-20 h-20 bg-gradient-to-tr from-emerald-50 to-teal-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl shadow-sm border border-emerald-200/50">
-            🎓
-        </div>
-        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight mb-1">Imtihon Muvaffaqiyatli Yakunlandi</h1>
-        <p class="text-xs text-slate-500 mb-6 font-medium" data-no-i18n>{{ exam.title }} &bull; {{ exam.subject }}</p>
-
-        <!-- Big Score Card -->
-        <div class="bg-slate-50/70 border border-slate-200/80 rounded-3xl p-6 sm:p-8 mb-6">
-            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sizning Yakuniy Natijangiz</div>
-            <div class="text-5xl font-black text-slate-900 tracking-tight my-2">
-                {{ session_row.score }} <span class="text-2xl text-slate-400 font-normal">/ 100</span>
+        <div class="text-center space-y-2">
+            <div class="w-12 h-12 rounded-[8px] mx-auto flex items-center justify-center"
+                 style="background-color: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border);">
+                {{ icon('award', 'w-6 h-6') }}
             </div>
-            
-            <div class="inline-flex items-center space-x-1 px-4 py-1.5 rounded-full text-xs font-bold mt-2
-                {% if session_row.score >= 60 %}bg-emerald-100 text-emerald-800
-                {% else %}bg-amber-100 text-amber-800{% endif %}">
-                <span>
+            <h1 class="ui-page-title">Imtihon Muvaffaqiyatli Yakunlandi</h1>
+            <p class="ui-helper" data-no-i18n>{{ exam.title }} &middot; {{ exam.subject }}</p>
+        </div>
+
+        <div class="ui-well p-6 text-center space-y-2">
+            <div class="text-[12px] font-medium uppercase tracking-wide" style="color: var(--text-muted);">Sizning Yakuniy Natijangiz</div>
+            <div class="ui-mono text-4xl font-semibold" style="color: var(--text-primary);">
+                {{ session_row.score }} <span class="text-xl font-normal" style="color: var(--text-muted);">/ 100</span>
+            </div>
+            <div>
+                <span class="ui-badge {% if session_row.score >= 60 %}ui-badge-success{% else %}ui-badge-warning{% endif %}">
                     {% if session_row.score >= 86 %}A'lo natija!
                     {% elif session_row.score >= 71 %}Yaxshi natija!
                     {% elif session_row.score >= 60 %}Qoniqarli
@@ -61,78 +61,61 @@
         </div>
         {% endif %}
 
-                <!-- Trust & Integrity Score Card (BMI Scientific Model) -->
-        <div class="bg-white border-2 {% if session_row.trust_score|default(100) >= 80 %}border-emerald-200 bg-emerald-50/30{% elif session_row.trust_score|default(100) >= 50 %}border-amber-200 bg-amber-50/30{% else %}border-red-200 bg-red-50/30{% endif %} rounded-3xl p-5 mb-6 text-left shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-2">
-                    <span class="text-xl">🛡️</span>
-                    <div>
-                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">Imtihon Ishonchlilik Indeksi</h3>
-                        <p class="text-[10px] text-slate-500 font-medium">Proktorlik sensorlari va qoidabuzarliklar tahlili</p>
-                    </div>
+        <!-- Trust Score Block -->
+        <div class="p-4 rounded-[8px] space-y-2.5" style="border: 1px solid var(--border-subtle);">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span style="color: var(--accent);">{{ icon('shield-check', 'w-4 h-4') }}</span>
+                    <span class="text-[13px] font-semibold" style="color: var(--text-primary);">Imtihon Ishonchlilik Indeksi</span>
                 </div>
-                <span class="text-base font-black font-mono {% if session_row.trust_score|default(100) >= 80 %}text-emerald-700{% elif session_row.trust_score|default(100) >= 50 %}text-amber-600{% else %}text-red-600{% endif %}">
+                <span class="ui-mono font-semibold text-[14px]"
+                      style="color: {% if session_row.trust_score|default(100) >= 80 %}var(--success-text){% elif session_row.trust_score|default(100) >= 50 %}var(--warning-text){% else %}var(--danger-text){% endif %};">
                     {{ session_row.trust_score|default(100.0) }}%
                 </span>
             </div>
-            <!-- Progress Bar -->
-            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden my-2">
-                <div class="h-2 rounded-full transition-all duration-500 {% if session_row.trust_score|default(100) >= 80 %}bg-emerald-500{% elif session_row.trust_score|default(100) >= 50 %}bg-amber-500{% else %}bg-red-500{% endif %}" 
-                     style="width: {{ session_row.trust_score|default(100) }}%"></div>
+            <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div class="h-full rounded-full"
+                     style="width: {{ session_row.trust_score|default(100) }}%; background-color: {% if session_row.trust_score|default(100) >= 80 %}var(--success-dot){% elif session_row.trust_score|default(100) >= 50 %}var(--warning-dot){% else %}var(--danger-solid){% endif %};"></div>
             </div>
-            <div class="flex items-center justify-between text-[11px] font-semibold mt-1">
-                <span class="text-slate-500">Shaffoflik holati:</span>
-                <span class="{% if session_row.trust_score|default(100) >= 80 %}text-emerald-700 font-bold{% elif session_row.trust_score|default(100) >= 50 %}text-amber-700 font-bold{% else %}text-red-700 font-bold{% endif %}">
-                    {% if session_row.trust_score|default(100) >= 85 %}✓ Yuqori ishonch (Toza topshirilgan)
-                    {% elif session_row.trust_score|default(100) >= 60 %}⚠️ O‘rtacha ishonch (Kichik shubhalar qayd etilgan)
-                    {% else %}🚫 Past ishonch (Jiddiy shubhali harakatlar mavjud){% endif %}
-                </span>
+            <div class="text-[12.5px]" style="color: var(--text-muted);">
+                {% if session_row.trust_score|default(100) >= 85 %}Yuqori ishonch (Toza topshirilgan)
+                {% elif session_row.trust_score|default(100) >= 60 %}O‘rtacha ishonch (Kichik shubhalar qayd etilgan)
+                {% else %}Past ishonch (Jiddiy shubhali harakatlar mavjud){% endif %}
             </div>
         </div>
 
-        <!-- Exam Session Summary details -->
-        <div class="text-left bg-slate-50 border border-slate-200/80 rounded-2xl p-5 text-xs space-y-3 mb-6 font-medium">
-            <div class="font-bold text-slate-800 border-b border-slate-200/80 pb-2 flex items-center justify-between">
-                <span>Imtihon tafsilotlari</span>
-                <span class="text-emerald-600 font-semibold flex items-center space-x-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>Tasdiqlangan</span>
-                </span>
+        <!-- Session Details -->
+        <dl class="divide-y text-[13px]" style="border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); --tw-divide-opacity: 1;">
+            <div class="py-2.5 flex justify-between gap-4" style="border-color: var(--border-subtle);">
+                <dt style="color: var(--text-muted);">Boshlangan vaqt</dt>
+                <dd class="ui-mono font-medium" style="color: var(--text-primary);">{{ session_row.started_at }}</dd>
             </div>
-            
-            <div class="flex justify-between text-slate-600">
-                <span>Boshlangan vaqt:</span>
-                <span class="font-mono text-slate-900 font-semibold">{{ session_row.started_at }}</span>
+            <div class="py-2.5 flex justify-between gap-4" style="border-color: var(--border-subtle);">
+                <dt style="color: var(--text-muted);">Qoidabuzarliklar soni</dt>
+                <dd class="ui-mono font-medium" style="color: {% if session_row.warning_count >= 3 %}var(--danger-text){% else %}var(--text-primary){% endif %};">{{ session_row.warning_count }} ta</dd>
             </div>
+            <div class="py-2.5 flex justify-between gap-4" style="border-color: var(--border-subtle);">
+                <dt style="color: var(--text-muted);">Natija holati</dt>
+                <dd class="font-medium" style="color: var(--success-text);">Avtomatik hisoblandi va saqlandi</dd>
+            </div>
+        </dl>
 
-            <div class="flex justify-between text-slate-600">
-                <span>Qoidabuzarliklar soni:</span>
-                <span class="font-bold {% if session_row.warning_count >= 3 %}text-red-600{% else %}text-slate-900{% endif %}">
-                    {{ session_row.warning_count }} ta
-                </span>
+        {% if session_row.score_edit_reason %}
+        <div class="ui-alert ui-alert-warning">
+            <div class="space-y-0.5 text-[13px]">
+                <div class="font-semibold">O‘qituvchi tomonidan tuzatish kiritilgan</div>
+                <div>"{{ session_row.score_edit_reason }}"</div>
+                <div class="text-[12px] opacity-85">Dastlabki baho: {{ session_row.original_score }} ball</div>
             </div>
-
-            <div class="flex justify-between text-slate-600">
-                <span>Natija holati:</span>
-                <span class="text-emerald-700 font-bold">Avtomatik hisoblandi va saqlandi</span>
-            </div>
-
-            {% if session_row.score_edit_reason %}
-            <div class="mt-3 pt-3 border-t border-slate-200/80 text-amber-900 bg-amber-50/80 p-3 rounded-xl border border-amber-200/60">
-                <div class="font-bold text-[11px] uppercase tracking-wider mb-0.5">O‘qituvchi tomonidan tuzatish kiritilgan:</div>
-                <div class="italic">"{{ session_row.score_edit_reason }}"</div>
-                <div class="text-[10px] text-amber-700 mt-1 font-semibold">Dastlabki baho: {{ session_row.original_score }} ball</div>
-            </div>
-            {% endif %}
         </div>
+        {% endif %}
 
-        <a href="/student/dashboard"
-           class="inline-flex items-center justify-center space-x-2 w-full bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-semibold py-3 px-4 rounded-xl text-sm shadow-md shadow-brand-500/20 transition duration-150">
-            <span>Bosh sahifaga qaytish</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-            </svg>
-        </a>
+        <div class="pt-1">
+            <a href="/student/dashboard" class="ui-btn ui-btn-secondary w-full">
+                {{ icon('arrow-left', 'w-4 h-4') }}
+                <span>Talaba paneliga qaytish</span>
+            </a>
+        </div>
     </div>
 </div>
 {% endblock %}

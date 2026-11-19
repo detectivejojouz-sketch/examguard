@@ -1,355 +1,549 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Administrator Paneli — ExamGuard{% endblock %}
 
-{% block content %}
-<div class="space-y-6 max-w-7xl mx-auto">
-    <!-- Header -->
-    <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <div class="flex items-center space-x-2 mb-1">
-                <span class="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full">Administrator portali</span>
-            </div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Tizim Ma'muriyati Paneli</h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">Foydalanuvchilar hisoblari, xavfsizlik konfiguratsiyasi va tizim audit jurnali</p>
-        </div>
-        
-        <div class="flex flex-wrap items-center gap-2.5">
-            <form method="POST" action="/admin/backup" class="inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit"
-                        class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-md transition duration-150 cursor-pointer">
-                    <span>💾</span>
-                    <span>Zaxira nusxa olish</span>
-                </button>
-            </form>
-            <button type="button" onclick="openBulkStudentsModal()"
-                    class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-500/20 transition duration-150 cursor-pointer">
-                <span data-no-i18n>📥</span>
-                <span>Ommaviy talaba yuklash (CSV)</span>
-            </button>
-            <button type="button" onclick="openNewUserModal()"
-                    class="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition duration-150 cursor-pointer">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                </svg>
-                <span>Yangi foydalanuvchi</span>
-            </button>
-        </div>
+{% block sidebar %}
+<nav class="flex flex-col h-full justify-between" aria-label="Administrator bo‘limlari">
+    <div class="space-y-1">
+        <div class="ui-sidebar-section-label">Boshqaruv paneli</div>
+
+        <button type="button" data-admin-tab="overview" onclick="switchAdminTab('overview')" class="ui-sidebar-link is-active">
+            {{ icon('layout-dashboard', 'w-4 h-4') }}
+            <span>Boshqaruv</span>
+        </button>
+
+        <button type="button" data-admin-tab="users" onclick="switchAdminTab('users')" class="ui-sidebar-link">
+            {{ icon('users', 'w-4 h-4') }}
+            <span class="flex-1">Foydalanuvchilar</span>
+            <span class="ui-mono text-[11px] px-1.5 py-0.5 rounded-[4px]" style="background-color: var(--bg-subtle); color: var(--text-muted);">{{ users|length }}</span>
+        </button>
+
+        <button type="button" data-admin-tab="groups" onclick="switchAdminTab('groups')" class="ui-sidebar-link">
+            {{ icon('layers', 'w-4 h-4') }}
+            <span class="flex-1">Guruhlar va Fanlar</span>
+            <span class="ui-mono text-[11px] px-1.5 py-0.5 rounded-[4px]" style="background-color: var(--bg-subtle); color: var(--text-muted);">{{ groups|length }}</span>
+        </button>
+
+        <div class="ui-sidebar-section-label pt-4">Xavfsizlik</div>
+
+        <button type="button" data-admin-tab="settings" onclick="switchAdminTab('settings')" class="ui-sidebar-link">
+            {{ icon('sliders', 'w-4 h-4') }}
+            <span>Xavfsizlik Sozlamalari</span>
+        </button>
+
+        <button type="button" data-admin-tab="audit" onclick="switchAdminTab('audit')" class="ui-sidebar-link">
+            {{ icon('scroll-text', 'w-4 h-4') }}
+            <span>Audit jurnali</span>
+        </button>
     </div>
 
-    <!-- Student Groups Management Card -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+    <div class="pt-4 mt-4" style="border-top: 1px solid var(--border-subtle);">
+        <form method="POST" action="/admin/backup">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="ui-btn ui-btn-secondary ui-btn-sm w-full justify-start">
+                {{ icon('database', 'w-4 h-4') }}
+                <span>Zaxira nusxa olish</span>
+            </button>
+        </form>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- SECTION 1: OVERVIEW -->
+    <section id="adminSection-overview" data-admin-section="overview" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
             <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Talaba Guruhlari va Fanlarni Biriktirish</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Bir guruhga fan biriktirsangiz, ushbu guruhdagi barcha talabalar avtomatik shu fan imtihonlarini ko‘radi</p>
+                <h1 class="ui-page-title">Tizim Ma'muriyati Paneli</h1>
+                <p class="ui-helper mt-1">Foydalanuvchilar hisoblari, xavfsizlik konfiguratsiyasi va tizim audit jurnali</p>
             </div>
-            <button type="button" onclick="openCreateGroupModal()"
-                    class="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition cursor-pointer">
-                <span data-no-i18n>+</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openBulkStudentsModal()" class="ui-btn ui-btn-secondary">
+                    {{ icon('upload', 'w-4 h-4') }}
+                    <span>Ommaviy talaba yuklash (CSV)</span>
+                </button>
+                <button type="button" onclick="openNewUserModal()" class="ui-btn ui-btn-primary">
+                    {{ icon('plus', 'w-4 h-4') }}
+                    <span>Yangi foydalanuvchi</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Neutral Institutional KPI Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="ui-card p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Jami foydalanuvchilar</span>
+                    <span style="color: var(--text-muted);">{{ icon('users', 'w-4 h-4') }}</span>
+                </div>
+                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ users|length }}</div>
+                <div class="ui-helper mt-1">Ro‘yxatga olingan hisoblar</div>
+            </div>
+
+            <div class="ui-card p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Talaba guruhlari</span>
+                    <span style="color: var(--text-muted);">{{ icon('layers', 'w-4 h-4') }}</span>
+                </div>
+                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ groups|length }}</div>
+                <div class="ui-helper mt-1">Fanlar biriktirilgan guruhlar</div>
+            </div>
+
+            <div class="ui-card p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Fanlar soni</span>
+                    <span style="color: var(--text-muted);">{{ icon('book-open', 'w-4 h-4') }}</span>
+                </div>
+                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ known_subjects|length }}</div>
+                <div class="ui-helper mt-1">Tizimdagi faol fanlar</div>
+            </div>
+
+            <div class="ui-card p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Audit zanjiri</span>
+                    <span style="color: {% if audit_chain and audit_chain.valid %}var(--success-dot){% else %}var(--danger-solid){% endif %};">{{ icon('shield-check', 'w-4 h-4') }}</span>
+                </div>
+                <div class="mt-2">
+                    {% if audit_chain and audit_chain.valid %}
+                    <span class="ui-badge ui-badge-success">Tasdiqlangan</span>
+                    {% else %}
+                    <span class="ui-badge ui-badge-danger">Tekshirish zarur</span>
+                    {% endif %}
+                </div>
+                <div class="ui-helper mt-1.5">{{ audit_logs|length }} ta oxirgi yozuv</div>
+            </div>
+        </div>
+
+        <!-- Quick Navigation Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button type="button" onclick="switchAdminTab('users')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="ui-section-title">Foydalanuvchilar</span>
+                    <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
+                </div>
+                <p class="ui-helper">Hisoblarni qidirish, tahrirlash, blokdan chiqarish va CSV orqali ommaviy qo‘shish.</p>
+            </button>
+
+            <button type="button" onclick="switchAdminTab('groups')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="ui-section-title">Guruhlar va Fanlar</span>
+                    <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
+                </div>
+                <p class="ui-helper">Talaba guruhlariga fan biriktirish orqali imtihonlarga kirishni boshqarish.</p>
+            </button>
+
+            <button type="button" onclick="switchAdminTab('audit')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="ui-section-title">Audit jurnali</span>
+                    <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
+                </div>
+                <p class="ui-helper">SHA-256 xesh zanjiri bilan himoyalangan xavfsizlik hodisalarini tekshirish.</p>
+            </button>
+        </div>
+    </section>
+
+    <!-- SECTION 2: USERS MANAGEMENT -->
+    <section id="adminSection-users" data-admin-section="users" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
+            <div>
+                <h1 class="ui-page-title">Foydalanuvchilar Ro‘yxati</h1>
+                <p class="ui-helper mt-1">Barcha ro‘yxatga olingan hisoblarni boshqarish</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openBulkStudentsModal()" class="ui-btn ui-btn-secondary">
+                    {{ icon('upload', 'w-4 h-4') }}
+                    <span>Ommaviy talaba yuklash (CSV)</span>
+                </button>
+                <button type="button" onclick="openNewUserModal()" class="ui-btn ui-btn-primary">
+                    {{ icon('plus', 'w-4 h-4') }}
+                    <span>Yangi foydalanuvchi</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="ui-card overflow-hidden">
+            <div class="ui-card-header">
+                <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                    <div class="relative flex-1 min-w-[200px] max-w-xs">
+                        <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                            {{ icon('search', 'w-4 h-4') }}
+                        </span>
+                        <input type="search" id="usersSearchInput" oninput="filterUsersTable()"
+                               placeholder="Qidirish..."
+                               aria-label="Foydalanuvchilarni qidirish"
+                               class="ui-input !h-9 !pl-8 text-[13px]">
+                    </div>
+                    <select id="usersRoleFilter" onchange="filterUsersTable()" aria-label="Rol bo‘yicha filtrlash"
+                            class="ui-select !w-auto !h-9 text-[13px]">
+                        <option value="">Barcha rollar</option>
+                        <option value="student">Talaba</option>
+                        <option value="teacher">O‘qituvchi</option>
+                        <option value="proctor">Proktor</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+                <span class="ui-helper ui-mono" id="usersTotalLabel">Jami: {{ users|length }} ta hisob</span>
+            </div>
+
+            <div class="ui-table-wrap max-h-[560px]">
+                <table class="ui-table" id="adminUsersTable">
+                    <thead>
+                        <tr>
+                            <th>Foydalanuvchi / Login</th>
+                            <th>To‘liq F.I.Sh.</th>
+                            <th>Roli va Biriktirish</th>
+                            <th class="is-num">Xato urinishlar</th>
+                            <th>Blok holati</th>
+                            <th class="text-right">Amal</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUsersTbody">
+                        {% for u in users %}
+                        <tr data-user-row
+                            data-role="{{ u.role }}"
+                            data-search="{{ (u.username ~ ' ' ~ u.full_name ~ ' ' ~ (u.group_name or '') ~ ' ' ~ (u.assigned_subject or ''))|lower }}">
+                            <td class="ui-mono text-[13px] font-medium whitespace-nowrap" data-no-i18n>
+                                <span style="color: var(--text-muted);">#{{ u.id }}</span> {{ u.username }}
+                            </td>
+                            <td class="font-medium" data-no-i18n>{{ u.full_name }}</td>
+                            <td>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="ui-badge {% if u.role == 'admin' %}ui-badge-warning{% elif u.role == 'teacher' %}ui-badge-success{% elif u.role == 'proctor' %}ui-badge-accent{% else %}ui-badge-neutral{% endif %}">
+                                        {% if u.role == 'student' %}Talaba
+                                        {% elif u.role == 'teacher' %}O‘qituvchi
+                                        {% elif u.role == 'proctor' %}Proktor
+                                        {% elif u.role == 'admin' %}Administrator{% endif %}
+                                    </span>
+                                    {% if u.role == 'student' and u.group_name %}
+                                    <span class="ui-badge ui-badge-neutral" data-no-i18n>{{ u.group_name }}</span>
+                                    {% endif %}
+                                    {% if u.assigned_subject %}
+                                    <span class="text-[12px] max-w-[220px] truncate" style="color: var(--text-secondary);" title="{{ u.assigned_subject }}" data-no-i18n>{{ u.assigned_subject }}</span>
+                                    {% elif u.role == 'student' and u.group_name %}
+                                    <span class="text-[12px]" style="color: var(--text-muted);">Guruh fanlari</span>
+                                    {% elif u.role in ('teacher', 'student') %}
+                                    <span class="text-[12px]" style="color: var(--text-muted);">Fan biriktirilmagan</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="is-num ui-mono">{{ u.failed_attempts }}</td>
+                            <td class="whitespace-nowrap">
+                                {% if u.blocked_until %}
+                                <span class="ui-badge ui-badge-danger">Bloklangan ({{ u.blocked_until }})</span>
+                                {% else %}
+                                <span class="ui-badge ui-badge-success">Faol</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5 justify-end">
+                                    {% if u.blocked_until %}
+                                    <form method="POST" action="/admin/user/{{ u.id }}/unblock" class="inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="ui-btn ui-btn-secondary ui-btn-sm">
+                                            Blokdan chiqarish
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                    {% if u.role != 'admin' %}
+                                    <button type="button"
+                                            data-user-id="{{ u.id }}"
+                                            data-username="{{ u.username|e }}"
+                                            data-full-name="{{ u.full_name|e }}"
+                                            data-role="{{ u.role|e }}"
+                                            data-subject="{{ (u.assigned_subject or '')|e }}"
+                                            data-group="{{ (u.group_name or '')|e }}"
+                                            data-must-change="{{ 1 if u.must_change_password else 0 }}"
+                                            onclick="openEditUserModal(this)"
+                                            class="ui-btn ui-btn-secondary ui-btn-sm">
+                                        {{ icon('edit', 'w-3.5 h-3.5') }}
+                                        <span>Tahrirlash</span>
+                                    </button>
+                                    <button type="button"
+                                            data-user-id="{{ u.id }}"
+                                            data-username="{{ u.username|e }}"
+                                            data-full-name="{{ u.full_name|e }}"
+                                            data-role="{{ u.role|e }}"
+                                            onclick="openDeleteUserModal(this)"
+                                            class="ui-btn ui-btn-destructive ui-btn-sm">
+                                        {{ icon('trash', 'w-3.5 h-3.5') }}
+                                        <span>O‘chirish</span>
+                                    </button>
+                                    {% else %}
+                                    <span class="ui-badge ui-badge-neutral">
+                                        {{ icon('shield', 'w-3.5 h-3.5') }}
+                                        <span>Himoyalangan</span>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Users Pagination Bar -->
+            <div class="px-4 py-3 flex items-center justify-between gap-3 text-[13px]" style="border-top: 1px solid var(--border-subtle); color: var(--text-muted);">
+                <span id="usersPageInfo" class="ui-mono"></span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="usersPrevBtn" onclick="changeUsersPage(-1)" class="ui-btn ui-btn-secondary ui-btn-sm">
+                        {{ icon('chevron-left', 'w-4 h-4') }}
+                        <span>Oldingi</span>
+                    </button>
+                    <button type="button" id="usersNextBtn" onclick="changeUsersPage(1)" class="ui-btn ui-btn-secondary ui-btn-sm">
+                        <span>Keyingi</span>
+                        {{ icon('chevron-right', 'w-4 h-4') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 3: GROUPS & SUBJECTS -->
+    <section id="adminSection-groups" data-admin-section="groups" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
+            <div>
+                <h1 class="ui-page-title">Talaba Guruhlari va Fanlarni Biriktirish</h1>
+                <p class="ui-helper mt-1">Bir guruhga fan biriktirsangiz, ushbu guruhdagi barcha talabalar avtomatik shu fan imtihonlarini ko‘radi</p>
+            </div>
+            <button type="button" onclick="openCreateGroupModal()" class="ui-btn ui-btn-primary">
+                {{ icon('plus', 'w-4 h-4') }}
                 <span>Yangi guruh</span>
             </button>
         </div>
-        <div class="p-6 sm:p-7">
-            {% if groups %}
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {% for g in groups %}
-                <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between gap-3">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="inline-flex items-center space-x-1.5 text-sm font-extrabold text-slate-900" data-no-i18n>
-                                <span>👥</span>
-                                <span>{{ g.name }}</span>
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">{{ g.student_count }} nafar</span>
+
+        {% if groups %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for g in groups %}
+            <div class="ui-card p-5 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 font-semibold text-[15px]" style="color: var(--text-primary);" data-no-i18n>
+                            <span style="color: var(--accent);">{{ icon('layers', 'w-4 h-4') }}</span>
+                            <span>{{ g.name }}</span>
                         </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            {% for subj in g.subjects.split(',') %}
-                                {% if subj.strip() %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80" data-no-i18n>
-                                    📚 {{ subj.strip() }}
-                                </span>
-                                {% endif %}
-                            {% endfor %}
-                        </div>
+                        <span class="ui-badge ui-badge-neutral ui-mono">{{ g.student_count }} nafar</span>
                     </div>
-                    <div class="flex items-center justify-end space-x-1.5 pt-2 border-t border-slate-200/60">
-                        <button type="button"
-                                data-group-id="{{ g.id }}"
-                                data-group-name="{{ g.name|e }}"
-                                data-group-subjects="{{ g.subjects|e }}"
-                                onclick="openEditGroupModal(this)"
-                                class="px-2.5 py-1 bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-[11px] transition cursor-pointer">
-                            ✏️ Tahrirlash
-                        </button>
-                        <form method="POST" action="/admin/group/{{ g.id }}/delete" class="inline" onsubmit="return confirm('Ushbu guruhni o‘chirishni tasdiqlaysizmi? (Talabalar o‘chirilmaydi)');">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-[11px] transition cursor-pointer">
-                                🗑️ O‘chirish
-                            </button>
-                        </form>
+                    <div class="flex flex-wrap gap-1.5">
+                        {% for subj in g.subjects.split(',') %}
+                            {% if subj.strip() %}
+                            <span class="ui-badge ui-badge-accent" data-no-i18n>{{ subj.strip() }}</span>
+                            {% endif %}
+                        {% endfor %}
                     </div>
                 </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <p class="text-xs text-slate-400 text-center py-4">Hozircha talaba guruhlari yaratilmagan.</p>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- Security Configuration Settings -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
-        <div class="mb-4">
-            <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Xavfsizlik Sozlamalari</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Tizim xavfsizlik chegaralari va sessiya muddatlari konfiguratsiyasi</p>
-        </div>
-
-        <form method="POST" action="/admin/settings/update" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            {% for s in settings %}
-            <div class="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl">
-                <label class="block font-bold text-slate-700 mb-1.5">{{ s.description }}</label>
-                <input type="number" name="{{ s.key }}" value="{{ s.value }}" required
-                       class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-sm font-bold focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+                <div class="flex items-center justify-end gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+                    <button type="button"
+                            data-group-id="{{ g.id }}"
+                            data-group-name="{{ g.name|e }}"
+                            data-group-subjects="{{ g.subjects|e }}"
+                            onclick="openEditGroupModal(this)"
+                            class="ui-btn ui-btn-secondary ui-btn-sm">
+                        {{ icon('edit', 'w-3.5 h-3.5') }}
+                        <span>Tahrirlash</span>
+                    </button>
+                    <button type="button"
+                            data-group-id="{{ g.id }}"
+                            data-group-name="{{ g.name|e }}"
+                            onclick="openDeleteGroupModal(this)"
+                            class="ui-btn ui-btn-destructive ui-btn-sm">
+                        {{ icon('trash', 'w-3.5 h-3.5') }}
+                        <span>O‘chirish</span>
+                    </button>
+                </div>
             </div>
             {% endfor %}
-            <div class="flex items-end">
-                <button type="submit" 
-                        class="w-full bg-slate-900 hover:bg-black text-white font-bold py-3 px-4 rounded-xl transition duration-150 shadow-md">
-                    Sozlamalarni Saqlash 💾
-                </button>
-            </div>
-        </form>
-    </div>
+        </div>
+        {% else %}
+        <div class="ui-card ui-empty">
+            <div class="ui-empty-icon">{{ icon('layers', 'w-5 h-5') }}</div>
+            <div class="text-[14px] font-medium" style="color: var(--text-primary);">Hozircha talaba guruhlari yaratilmagan.</div>
+            <p class="ui-helper">Yangi guruh yaratib fanlarni biriktiring — talabalar avtomatik imtihonlarni ko‘radi.</p>
+        </div>
+        {% endif %}
+    </section>
 
-    <!-- Users Management Table -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-            <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Foydalanuvchilar Ro‘yxati</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Barcha ro‘yxatga olingan hisoblar</p>
-            </div>
-            <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200 shadow-sm">
-                Jami: {{ users|length }} ta hisob
-            </span>
+    <!-- SECTION 4: SECURITY SETTINGS -->
+    <section id="adminSection-settings" data-admin-section="settings" class="hidden space-y-5">
+        <div class="pb-5" style="border-bottom: 1px solid var(--border-subtle);">
+            <h1 class="ui-page-title">Xavfsizlik Sozlamalari</h1>
+            <p class="ui-helper mt-1">Tizim xavfsizlik chegaralari va sessiya muddatlari konfiguratsiyasi</p>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-xs">
-                <thead class="bg-slate-50 font-bold text-slate-600">
-                    <tr>
-                        <th class="px-5 py-3 text-left">Foydalanuvchi / Login</th>
-                        <th class="px-5 py-3 text-left">To‘liq F.I.Sh.</th>
-                        <th class="px-5 py-3 text-center">Roli</th>
-                        <th class="px-5 py-3 text-center">Xato urinishlar</th>
-                        <th class="px-5 py-3 text-center">Blok holati</th>
-                        <th class="px-5 py-3 text-right">Amal</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    {% for u in users %}
-                    <tr class="hover:bg-slate-50/70 transition">
-                        <td class="px-5 py-3.5 font-mono font-bold text-slate-900">
-                            #{{ u.id }} &bull; {{ u.username }}
-                        </td>
-                        <td class="px-5 py-3.5 text-slate-700 font-semibold">{{ u.full_name }}</td>
-                        <td class="px-5 py-3.5 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide
-                                {% if u.role == 'student' %}bg-sky-100 text-sky-800
-                                {% elif u.role == 'teacher' %}bg-emerald-100 text-emerald-800
-                                {% elif u.role == 'proctor' %}bg-purple-100 text-purple-800
-                                {% elif u.role == 'admin' %}bg-amber-100 text-amber-800{% endif %}">
-                                {{ u.role }}
-                            </span>
-                            {% if u.role == 'teacher' or u.role == 'student' %}
-                            <div class="mt-1 flex flex-wrap items-center justify-center gap-1">
-                                {% if u.role == 'student' and u.group_name %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80" data-no-i18n>
-                                    👥 {{ u.group_name }}
-                                </span>
+        <div class="ui-card max-w-2xl">
+            <form method="POST" action="/admin/settings/update" id="securitySettingsForm" onsubmit="handleSettingsSave(this)" class="divide-y" style="--tw-divide-opacity: 1;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="p-5 sm:p-6 space-y-5">
+                    {% for s in settings %}
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:items-center">
+                        <div class="sm:col-span-8">
+                            <label for="setting_{{ s.key }}" class="ui-label !mb-0.5">{{ s.description }}</label>
+                            <p class="ui-helper">
+                                {% if s.key == 'max_failed_attempts' %}
+                                    Ketma-ket noto‘g‘ri parol kiritilganda hisob vaqtinchalik bloklanadi.
+                                {% elif s.key == 'lockout_duration_minutes' %}
+                                    Bloklangan foydalanuvchi qayta urinishdan oldin kutadigan vaqt.
+                                {% elif s.key == 'session_timeout_minutes' %}
+                                    Faoliyatsizlik holatida foydalanuvchi sessiyasi avtomatik yopiladi.
+                                {% elif s.key == 'max_cheating_warnings' %}
+                                    Jiddiy qoidabuzarliklar chegarasiga yetganda imtihon to‘xtatiladi.
+                                {% else %}
+                                    Tizim xavfsizlik parametri.
                                 {% endif %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200/80">
-                                    {% if u.assigned_subject %}
-                                    <span>📚</span>&nbsp;<span data-no-i18n>{{ u.assigned_subject }}</span>
-                                    {% elif u.role == 'student' and u.group_name %}
-                                    📚 Guruh fanlari
-                                    {% else %}
-                                    📚 Fan biriktirilmagan
-                                    {% endif %}
+                            </p>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <div class="relative flex items-center">
+                                <input type="number" id="setting_{{ s.key }}" name="{{ s.key }}" value="{{ s.value }}" min="1" required
+                                       class="ui-input ui-mono font-medium !pr-16">
+                                <span class="absolute right-3 text-[12px] pointer-events-none" style="color: var(--text-muted);">
+                                    {% if 'minutes' in s.key %}daqiqa{% elif 'attempts' in s.key %}marta{% else %}ta{% endif %}
                                 </span>
                             </div>
-                            {% endif %}
-                        </td>
-                        <td class="px-5 py-3.5 text-center font-mono font-bold">{{ u.failed_attempts }}</td>
-                        <td class="px-5 py-3.5 text-center font-mono text-[11px]">
-                            {% if u.blocked_until %}
-                                <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold">Bloklangan ({{ u.blocked_until }})</span>
-                            {% else %}
-                                <span class="text-slate-400">Faol</span>
-                            {% endif %}
-                        </td>
-                        <td class="px-5 py-3.5 text-right space-x-1">
-                            {% if u.blocked_until %}
-                            <form method="POST" action="/admin/user/{{ u.id }}/unblock" class="inline">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit"
-                                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition shadow-sm">
-                                    Blokdan chiqarish
-                                </button>
-                            </form>
-                            {% endif %}
-                            {% if u.role != 'admin' %}
-                            <button type="button"
-                                    data-user-id="{{ u.id }}"
-                                    data-username="{{ u.username|e }}"
-                                    data-full-name="{{ u.full_name|e }}"
-                                    data-role="{{ u.role|e }}"
-                                    data-subject="{{ (u.assigned_subject or '')|e }}"
-                                    data-group="{{ (u.group_name or '')|e }}"
-                                    data-must-change="{{ 1 if u.must_change_password else 0 }}"
-                                    onclick="openEditUserModal(this)"
-                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-lg border border-slate-200 font-bold text-xs transition cursor-pointer">
-                                <span>✏️</span><span>Tahrirlash</span>
-                            </button>
-                            <button type="button"
-                                    data-user-id="{{ u.id }}"
-                                    data-username="{{ u.username|e }}"
-                                    data-full-name="{{ u.full_name|e }}"
-                                    data-role="{{ u.role|e }}"
-                                    onclick="openDeleteUserModal(this)"
-                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg border border-red-200 font-bold text-xs transition cursor-pointer">
-                                <span>🗑️</span><span>O‘chirish</span>
-                            </button>
-                            {% else %}
-                            <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 text-[11px] font-bold">
-                                <span>🛡️</span><span>Himoyalangan</span>
-                            </span>
-                            {% endif %}
-                        </td>
-                    </tr>
+                        </div>
+                    </div>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+                </div>
 
-    <!-- Immutable Audit Logs Viewer with Cryptographic SHA-256 Hash Chain -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div class="px-5 sm:px-6 py-4 flex items-center justify-end gap-3" style="border-color: var(--border-subtle); background-color: var(--bg-subtle);">
+                    <button type="submit" id="btnSaveSettings" class="ui-btn ui-btn-primary">
+                        {{ icon('save', 'w-4 h-4') }}
+                        <span id="btnSaveSettingsLabel">Sozlamalarni Saqlash</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- SECTION 5: AUDIT LOG -->
+    <section id="adminSection-audit" data-admin-section="audit" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
             <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Xavfsizlik Jurnali</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Barcha xavfsizlik harakatlari xronologik tartibda himoyalangan holda saqlanadi</p>
+                <h1 class="ui-page-title">Xavfsizlik Jurnali</h1>
+                <p class="ui-helper mt-1">Barcha xavfsizlik harakatlari xronologik tartibda SHA-256 xesh zanjiri bilan saqlanadi</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="verifyAuditChainLive()"
-                        class="inline-flex items-center space-x-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-bold shadow-sm transition">
-                    <span>🛡️</span>
-                    <span>Jurnal butunligini tekshirish</span>
-                </button>
-                <span class="text-xs bg-brand-50 text-brand-700 px-3 py-1.5 rounded-xl font-bold border border-brand-200/60">
-                    Himoyalangan arxiv
-                </span>
-            </div>
+            <button type="button" onclick="verifyAuditChainLive()" class="ui-btn ui-btn-secondary">
+                {{ icon('shield-check', 'w-4 h-4') }}
+                <span>Jurnal butunligini tekshirish</span>
+            </button>
         </div>
 
         <!-- Audit Chain Integrity Banner -->
-        <div id="auditChainBanner" class="px-6 sm:px-8 py-3 border-b {% if audit_chain and audit_chain.valid %}bg-emerald-50/70 border-emerald-200 text-emerald-900{% else %}bg-red-50 border-red-200 text-red-800{% endif %} text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            {% if audit_chain and audit_chain.valid %}
-            <div class="font-bold flex items-center space-x-2">
-                <span>🛡️</span>
-                <span>{{ audit_chain.message }}</span>
+        <div id="auditChainBanner" class="ui-alert {% if audit_chain and audit_chain.valid %}ui-alert-success{% else %}ui-alert-error{% endif %}">
+            <div class="flex items-center gap-2 min-w-0">
+                {% if audit_chain and audit_chain.valid %}{{ icon('shield-check', 'w-4 h-4') }}{% else %}{{ icon('alert-triangle', 'w-4 h-4') }}{% endif %}
+                <span>{{ audit_chain.message if audit_chain else 'Audit zanjiri holati tekshirilmadi' }}</span>
             </div>
-            <div class="font-mono text-[11px] text-emerald-700">
-                Oxirgi blok imzosi: {{ (audit_chain.latest_hash or '')[:20] }}...
-            </div>
-            {% else %}
-            <div class="font-bold">⚠️ {{ audit_chain.message if audit_chain else 'Audit zanjiri holati tekshirilmadi' }}</div>
+            {% if audit_chain and audit_chain.latest_hash %}
+            <span class="ui-mono text-[12px] opacity-85 hidden md:inline">
+                Oxirgi blok imzosi: {{ audit_chain.latest_hash[:20] }}...
+            </span>
             {% endif %}
         </div>
 
-        <div class="overflow-x-auto max-h-[500px]">
-            <table class="min-w-full divide-y divide-slate-100 text-xs">
-                <thead class="bg-slate-50 sticky top-0 shadow-sm font-bold text-slate-600">
-                    <tr>
-                        <th class="px-5 py-3 text-left">Vaqt</th>
-                        <th class="px-5 py-3 text-left">Foydalanuvchi</th>
-                        <th class="px-5 py-3 text-center">IP Manzil</th>
-                        <th class="px-5 py-3 text-left">Harakat</th>
-                        <th class="px-5 py-3 text-left">Tafsilotlar</th>
-                        <th class="px-5 py-3 text-left">Raqamli Imzo</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    {% for log in audit_logs %}
-                    <tr class="hover:bg-slate-50/70 transition">
-                        <td class="px-5 py-3 text-slate-500 font-mono whitespace-nowrap">{{ log.timestamp }}</td>
-                        <td class="px-5 py-3 font-bold text-slate-900">{{ log.username }}</td>
-                        <td class="px-5 py-3 text-center font-mono text-slate-500">{{ log.ip_address }}</td>
-                        <td class="px-5 py-3">
-                            <span class="px-2.5 py-1 rounded-full font-mono font-bold text-[10px] uppercase
-                                {% if 'LOCK' in log.action or 'FAIL' in log.action %}bg-red-100 text-red-800
-                                {% elif 'LOGIN' in log.action or 'SUCCESS' in log.action %}bg-emerald-100 text-emerald-800
-                                {% elif 'EDIT' in log.action or 'MODIFY' in log.action %}bg-amber-100 text-amber-800
-                                {% else %}bg-slate-100 text-slate-800{% endif %}">
-                                {{ log.action }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-3 text-slate-700 font-medium">
-                            {{ log.details }}
-                            {% if log.old_value and log.new_value %}
-                            <div class="text-[10px] text-slate-400 font-mono mt-0.5">
-                                Dastlabki: {{ log.old_value }} &rarr; Yangi: {{ log.new_value }}
-                            </div>
-                            {% endif %}
-                        </td>
-                        <td class="px-5 py-3 font-mono text-[10px] text-slate-500 whitespace-nowrap" title="Joriy xesh: {{ log.row_hash }}&#10;Oldingi xesh: {{ log.prev_hash }}">
-                            {% if log.row_hash %}
-                            <span class="px-2 py-0.5 bg-slate-100 rounded border border-slate-200 text-slate-700">🔗 {{ log.row_hash[:14] }}...</span>
-                            {% else %}
-                            <span class="text-slate-400">-</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="6" class="px-5 py-8 text-center text-slate-400">Audit yozuvlari mavjud emas.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="ui-card overflow-hidden">
+            <div class="ui-card-header">
+                <div class="relative flex-1 min-w-[200px] max-w-sm">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                        {{ icon('search', 'w-4 h-4') }}
+                    </span>
+                    <input type="search" id="auditSearchInput" oninput="filterAuditTable()"
+                           placeholder="Qidirish..."
+                           aria-label="Audit jurnalida qidirish"
+                           class="ui-input !h-9 !pl-8 text-[13px]">
+                </div>
+                <span class="ui-helper ui-mono" id="auditCountLabel">Jami: {{ audit_logs|length }} ta</span>
+            </div>
+
+            <div class="ui-table-wrap max-h-[540px]">
+                <table class="ui-table" id="adminAuditTable">
+                    <thead>
+                        <tr>
+                            <th>Vaqt</th>
+                            <th>Foydalanuvchi</th>
+                            <th>IP Manzil</th>
+                            <th>Harakat</th>
+                            <th>Tafsilotlar</th>
+                            <th>Raqamli Imzo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminAuditTbody">
+                        {% for log in audit_logs %}
+                        <tr data-audit-row data-search="{{ (log.username ~ ' ' ~ log.action ~ ' ' ~ log.details ~ ' ' ~ log.ip_address)|lower }}">
+                            <td class="ui-mono text-[12.5px] whitespace-nowrap" style="color: var(--text-muted);">{{ log.timestamp }}</td>
+                            <td class="font-medium whitespace-nowrap" data-no-i18n>{{ log.username }}</td>
+                            <td class="ui-mono text-[12.5px] whitespace-nowrap" style="color: var(--text-muted);">{{ log.ip_address }}</td>
+                            <td class="whitespace-nowrap">
+                                <span class="ui-badge ui-mono text-[11px] {% if 'LOCK' in log.action or 'FAIL' in log.action or 'DENIED' in log.action or 'BLOCKED' in log.action %}ui-badge-danger{% elif 'LOGIN' in log.action or 'SUCCESS' in log.action or 'CREATED' in log.action %}ui-badge-success{% elif 'EDIT' in log.action or 'UPDATED' in log.action %}ui-badge-warning{% else %}ui-badge-neutral{% endif %}" data-no-i18n>
+                                    {{ log.action }}
+                                </span>
+                            </td>
+                            <td class="text-[13px]" style="color: var(--text-secondary);">
+                                <div>{{ log.details }}</div>
+                                {% if log.old_value and log.new_value %}
+                                <div class="ui-mono text-[11.5px] mt-0.5" style="color: var(--text-muted);">
+                                    Dastlabki: {{ log.old_value }} &rarr; Yangi: {{ log.new_value }}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="ui-mono text-[12px] whitespace-nowrap" title="Joriy xesh: {{ log.row_hash }}">
+                                {% if log.row_hash %}
+                                <span class="ui-badge ui-badge-neutral ui-mono" data-no-i18n>{{ log.row_hash[:12] }}...</span>
+                                {% else %}-{% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-8" style="color: var(--text-muted);">Audit yozuvlari mavjud emas.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-4 py-3 flex items-center justify-between gap-3 text-[13px]" style="border-top: 1px solid var(--border-subtle); color: var(--text-muted);">
+                <span id="auditPageInfo" class="ui-mono"></span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="auditPrevBtn" onclick="changeAuditPage(-1)" class="ui-btn ui-btn-secondary ui-btn-sm">
+                        {{ icon('chevron-left', 'w-4 h-4') }}
+                        <span>Oldingi</span>
+                    </button>
+                    <button type="button" id="auditNextBtn" onclick="changeAuditPage(1)" class="ui-btn ui-btn-secondary ui-btn-sm">
+                        <span>Keyingi</span>
+                        {{ icon('chevron-right', 'w-4 h-4') }}
+                    </button>
+                </div>
+            </div>
         </div>
-    </div>
+    </section>
 </div>
 
-<!-- Modal: New User -->
-<div id="newUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
+<!-- MODAL: New User -->
+<div id="newUserModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newUserModalTitle">
+    <div class="ui-modal max-w-md p-6">
         <div class="flex items-center justify-between mb-4">
-            <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Yangi Foydalanuvchi Qo‘shish</h3>
-            <button type="button" onclick="closeNewUserModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <h3 id="newUserModalTitle" class="ui-section-title text-[16px]">Yangi Foydalanuvchi Qo‘shish</h3>
+            <button type="button" onclick="closeNewUserModal()" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
 
-        <!-- In-Modal Alert Box for Instant Feedback -->
-        <div id="newUserAlert" class="hidden mb-4 p-3.5 rounded-2xl text-xs font-semibold"></div>
+        <div id="newUserAlert" class="hidden mb-4"></div>
 
-        <form method="POST" action="/admin/user/new" onsubmit="return handleNewUserSubmit(event)" id="newUserForm" class="space-y-4 text-xs">
+        <form method="POST" action="/admin/user/new" onsubmit="return handleNewUserSubmit(event)" id="newUserForm" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Login</label>
-                <input type="text" name="username" id="newUsernameInput" required placeholder="Masalan: talaba3"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm">
+                <label for="newUsernameInput" class="ui-label">Login</label>
+                <input type="text" name="username" id="newUsernameInput" required placeholder="Masalan: talaba3" class="ui-input">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">To‘liq F.I.Sh.</label>
-                <input type="text" name="full_name" id="newFullNameInput" required placeholder="Masalan: Otabek Hasanov"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm">
+                <label for="newFullNameInput" class="ui-label">To‘liq F.I.Sh.</label>
+                <input type="text" name="full_name" id="newFullNameInput" required placeholder="Masalan: Otabek Hasanov" class="ui-input">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Foydalanuvchi Roli</label>
-                <select name="role" id="newUserRoleSelect" onchange="toggleTeacherSubjectField(this.value)"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm font-semibold">
+                <label for="newUserRoleSelect" class="ui-label">Foydalanuvchi Roli</label>
+                <select name="role" id="newUserRoleSelect" onchange="toggleTeacherSubjectField(this.value)" class="ui-select">
                     <option value="student">Talaba</option>
                     <option value="teacher">O‘qituvchi</option>
                     <option value="proctor">Proktor</option>
@@ -357,9 +551,8 @@
                 </select>
             </div>
             <div id="newStudentGroupWrap">
-                <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">👥 Talaba Guruhi (ixtiyoriy)</label>
-                <select name="group_name" id="newUserGroupSelect"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-semibold">
+                <label for="newUserGroupSelect" class="ui-label">Talaba Guruhi (ixtiyoriy)</label>
+                <select name="group_name" id="newUserGroupSelect" class="ui-select">
                     <option value="">— Guruh tanlanmagan —</option>
                     {% for g in groups %}
                     <option value="{{ g.name }}">{{ g.name }} ({{ g.subjects }})</option>
@@ -367,99 +560,73 @@
                 </select>
             </div>
             <div id="teacherSubjectGroup" class="hidden">
-                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan(lar) Nomi</label>
-                <input type="text" name="assigned_subject" id="newTeacherSubjectInput"
-                       placeholder="Masalan: Dasturiy vositalar xavfsizligi"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 text-sm font-semibold">
+                <label for="newTeacherSubjectInput" class="ui-label">Biriktirilgan Fan(lar) Nomi</label>
+                <input type="text" name="assigned_subject" id="newTeacherSubjectInput" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="ui-input">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
                     <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('newTeacherSubjectInput', 'newUserRoleSelect', this.getAttribute('data-subject'))"
-                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
-                        + {{ s }}
-                    </button>
+                            class="ui-badge ui-badge-accent cursor-pointer" data-no-i18n>+ {{ s }}</button>
                     {% endfor %}
                 </div>
-                <p id="newSubjHintText" class="text-[11px] text-slate-500 mt-1">Talabaga guruh orqali yoki qo‘lda vergul bilan ajratib fan biriktiring.</p>
+                <p id="newSubjHintText" class="ui-helper mt-1">Talabaga guruh orqali yoki qo‘lda vergul bilan ajratib fan biriktiring.</p>
             </div>
             <div>
-                <div class="flex items-center justify-between mb-1.5">
-                    <label class="font-bold text-slate-700 uppercase tracking-wider">Boshlang‘ich Parol</label>
-                    <button type="button" onclick="toggleNewUserPassword()" class="text-[11px] text-brand-600 hover:text-brand-700 font-semibold">
+                <div class="flex items-center justify-between mb-1">
+                    <label for="newPasswordInput" class="ui-label !mb-0">Boshlang‘ich Parol</label>
+                    <button type="button" onclick="toggleNewUserPassword()" class="text-[12px] font-medium cursor-pointer" style="color: var(--accent-text);">
                         <span id="pwdToggleLabel">Ko‘rsatish</span>
                     </button>
                 </div>
-                <div class="relative">
-                    <input type="password" name="password" id="newPasswordInput" required 
-                           placeholder="Murakkab parol kiriting"
-                           oninput="checkPasswordLive(this.value)"
-                           class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 text-sm">
-                </div>
-
-                <!-- Live Password Complexity Checklist -->
-                <div class="mt-2.5 p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1.5 text-[11px]">
-                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Parol xavfsizlik talablari:</div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <div id="reqLen" class="flex items-center space-x-1.5 text-slate-400 font-medium transition">
-                            <span class="icon text-xs">○</span>
-                            <span>Kamida 8 belgi</span>
-                        </div>
-                        <div id="reqUpper" class="flex items-center space-x-1.5 text-slate-400 font-medium transition">
-                            <span class="icon text-xs">○</span>
-                            <span>Katta harf (A-Z)</span>
-                        </div>
-                        <div id="reqLower" class="flex items-center space-x-1.5 text-slate-400 font-medium transition">
-                            <span class="icon text-xs">○</span>
-                            <span>Kichik harf (a-z)</span>
-                        </div>
-                        <div id="reqDigit" class="flex items-center space-x-1.5 text-slate-400 font-medium transition">
-                            <span class="icon text-xs">○</span>
-                            <span>Raqam (0-9)</span>
-                        </div>
-                    </div>
+                <input type="password" name="password" id="newPasswordInput" required placeholder="Murakkab parol kiriting"
+                       oninput="checkPasswordLive(this.value)" class="ui-input">
+                <div class="mt-2 ui-well p-2.5 grid grid-cols-2 gap-1.5 text-[12px]">
+                    <div id="reqLen" class="flex items-center gap-1.5" style="color: var(--text-muted);"><span class="icon">○</span><span>Kamida 8 belgi</span></div>
+                    <div id="reqUpper" class="flex items-center gap-1.5" style="color: var(--text-muted);"><span class="icon">○</span><span>Katta harf (A-Z)</span></div>
+                    <div id="reqLower" class="flex items-center gap-1.5" style="color: var(--text-muted);"><span class="icon">○</span><span>Kichik harf (a-z)</span></div>
+                    <div id="reqDigit" class="flex items-center gap-1.5" style="color: var(--text-muted);"><span class="icon">○</span><span>Raqam (0-9)</span></div>
                 </div>
             </div>
-            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded text-brand-600">
-                <span class="text-[11px] font-semibold text-slate-700">🔑 Birinchi kirishda parolni o‘zgartirishni talab qilish</span>
+            <label class="flex items-center gap-2 text-[13px] cursor-pointer" style="color: var(--text-secondary);">
+                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded">
+                <span>Birinchi kirishda parolni o‘zgartirishni talab qilish</span>
             </label>
-            <div class="flex justify-end space-x-2 pt-3 border-t">
-                <button type="button" onclick="closeNewUserModal()"
-                        class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
-                <button type="submit" id="btnSubmitUser" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">Yaratish</button>
+            <div class="flex justify-end gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+                <button type="button" onclick="closeNewUserModal()" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+                <button type="submit" id="btnSubmitUser" class="ui-btn ui-btn-primary">Yaratish</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal: Edit User (Non-Admin) -->
-<div id="editUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+<!-- MODAL: Edit User -->
+<div id="editUserModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editUserModalTitle">
+    <div class="ui-modal max-w-md p-6">
         <div class="flex items-center justify-between mb-4">
-            <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Foydalanuvchini Tahrirlash</h3>
-            <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <h3 id="editUserModalTitle" class="ui-section-title text-[16px]">Foydalanuvchini Tahrirlash</h3>
+            <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <form method="POST" action="/admin/user/edit" class="space-y-4 text-xs">
+        <form method="POST" action="/admin/user/edit" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="user_id" id="editFullUserId">
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">To‘liq F.I.Sh. (Ism va familiya)</label>
-                <input type="text" name="full_name" id="editFullUserName" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                <label for="editFullUserName" class="ui-label">To‘liq F.I.Sh. (Ism va familiya)</label>
+                <input type="text" name="full_name" id="editFullUserName" required class="ui-input">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Login</label>
-                <input type="text" name="username" id="editFullUsername" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold">
+                <label for="editFullUsername" class="ui-label">Login</label>
+                <input type="text" name="username" id="editFullUsername" required class="ui-input ui-mono">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Foydalanuvchi Roli</label>
-                <select name="role" id="editFullUserRole" onchange="toggleEditUserFields(this.value)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold">
+                <label for="editFullUserRole" class="ui-label">Foydalanuvchi Roli</label>
+                <select name="role" id="editFullUserRole" onchange="toggleEditUserFields(this.value)" class="ui-select">
                     <option value="student">Talaba</option>
                     <option value="teacher">O‘qituvchi</option>
                     <option value="proctor">Proktor</option>
                 </select>
             </div>
             <div id="editStudentGroupWrap">
-                <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">👥 Talaba Guruhi</label>
-                <select name="group_name" id="editFullUserGroup" class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-semibold">
+                <label for="editFullUserGroup" class="ui-label">Talaba Guruhi</label>
+                <select name="group_name" id="editFullUserGroup" class="ui-select">
                     <option value="">— Guruh tanlanmagan —</option>
                     {% for g in groups %}
                     <option value="{{ g.name }}">{{ g.name }} ({{ g.subjects }})</option>
@@ -467,115 +634,139 @@
                 </select>
             </div>
             <div id="editSubjectWrap">
-                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Biriktirilgan Fan(lar) Nomi</label>
-                <input type="text" name="assigned_subject" id="editFullUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                <label for="editFullUserSubject" class="ui-label">Biriktirilgan Fan(lar) Nomi</label>
+                <input type="text" name="assigned_subject" id="editFullUserSubject" placeholder="Masalan: Dasturiy vositalar xavfsizligi" class="ui-input">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
                     <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('editFullUserSubject', 'editFullUserRole', this.getAttribute('data-subject'))"
-                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
-                        + {{ s }}
-                    </button>
+                            class="ui-badge ui-badge-accent cursor-pointer" data-no-i18n>+ {{ s }}</button>
                     {% endfor %}
                 </div>
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yangi Parol (ixtiyoriy)</label>
-                <input type="password" name="password" placeholder="O‘zgartirmaslik uchun bo‘sh qoldiring" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm">
+                <label for="editNewPassword" class="ui-label">Yangi Parol (ixtiyoriy)</label>
+                <input type="password" id="editNewPassword" name="password" placeholder="O‘zgartirmaslik uchun bo‘sh qoldiring" class="ui-input">
             </div>
-            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-                <input type="checkbox" name="must_change_password" id="editFullMustChange" value="1" class="w-4 h-4 rounded text-brand-600">
-                <span class="text-[11px] font-semibold text-slate-700">🔑 Keyingi kirishda parolni o‘zgartirishni talab qilish</span>
+            <label class="flex items-center gap-2 text-[13px] cursor-pointer" style="color: var(--text-secondary);">
+                <input type="checkbox" name="must_change_password" id="editFullMustChange" value="1" class="w-4 h-4 rounded">
+                <span>Keyingi kirishda parolni o‘zgartirishni talab qilish</span>
             </label>
-            <div class="flex justify-end space-x-2 pt-3 border-t">
-                <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 font-bold">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md transition">O‘zgarishlarni saqlash</button>
+            <div class="flex justify-end gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+                <button type="button" onclick="document.getElementById('editUserModal').classList.add('hidden')" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+                <button type="submit" class="ui-btn ui-btn-primary">O‘zgarishlarni saqlash</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal: Delete User Confirmation -->
-<div id="deleteUserModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-red-200 text-center space-y-4">
-        <div class="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-2xl mx-auto" data-no-i18n>
-            🗑️
+<!-- MODAL: Confirm Delete User -->
+<div id="deleteUserModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteUserTitle">
+    <div class="ui-modal max-w-md p-6 space-y-4">
+        <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-[8px] flex items-center justify-center flex-shrink-0"
+                  style="background-color: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);">
+                {{ icon('trash', 'w-5 h-5') }}
+            </span>
+            <div>
+                <h3 id="deleteUserTitle" class="ui-section-title text-[16px]">Foydalanuvchini O‘chirishni Tasdiqlang</h3>
+                <p class="ui-helper mt-1">Haqiqatan ham ushbu foydalanuvchini tizimdan butunlay o‘chirib tashlamoqchimisiz?</p>
+            </div>
         </div>
-        <div>
-            <h3 class="text-lg font-extrabold text-slate-900">Foydalanuvchini O‘chirishni Tasdiqlang</h3>
-            <p class="text-xs text-slate-500 mt-1">Haqiqatan ham ushbu foydalanuvchini tizimdan butunlay o‘chirib tashlamoqchimisiz?</p>
-            <div id="deleteUserInfoBox" class="mt-3 p-3.5 rounded-2xl bg-red-50/80 border border-red-200 text-xs font-bold text-red-900" data-no-i18n></div>
-        </div>
-        <form id="deleteUserForm" method="POST" action="" class="flex justify-center space-x-2.5 pt-2">
+        <div id="deleteUserInfoBox" class="p-3 rounded-[6px] text-[13px] font-medium"
+             style="background-color: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text);" data-no-i18n></div>
+        <form id="deleteUserForm" method="POST" action="" class="flex justify-end gap-2 pt-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="button" onclick="document.getElementById('deleteUserModal').classList.add('hidden')" class="px-5 py-2.5 border border-slate-300 rounded-xl text-slate-700 font-bold text-xs cursor-pointer">Bekor qilish</button>
-            <button type="submit" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md text-xs cursor-pointer">Ha, o‘chirilsin</button>
+            <button type="button" onclick="document.getElementById('deleteUserModal').classList.add('hidden')" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+            <button type="submit" class="ui-btn ui-btn-destructive-solid">Ha, o‘chirilsin</button>
         </form>
     </div>
 </div>
 
-<!-- Modal: Create / Edit Student Group -->
-<div id="groupModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100">
-        <div class="flex items-center justify-between mb-4">
-            <h3 id="groupModalHeading" class="text-lg font-extrabold text-slate-900">Yangi Talaba Guruhi</h3>
-            <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+<!-- MODAL: Confirm Delete Group -->
+<div id="deleteGroupModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteGroupTitle">
+    <div class="ui-modal max-w-md p-6 space-y-4">
+        <div class="flex items-start gap-3">
+            <span class="w-10 h-10 rounded-[8px] flex items-center justify-center flex-shrink-0"
+                  style="background-color: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);">
+                {{ icon('trash', 'w-5 h-5') }}
+            </span>
+            <div>
+                <h3 id="deleteGroupTitle" class="ui-section-title text-[16px]">Guruhni O‘chirishni Tasdiqlang</h3>
+                <p class="ui-helper mt-1">Guruh o‘chiriladi, lekin talabalar hisoblari saqlanib qoladi.</p>
+            </div>
         </div>
-        <form id="groupModalForm" method="POST" action="/admin/group/new" class="space-y-4 text-xs">
+        <div id="deleteGroupInfoBox" class="p-3 rounded-[6px] text-[13px] font-medium"
+             style="background-color: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text);" data-no-i18n></div>
+        <form id="deleteGroupForm" method="POST" action="" class="flex justify-end gap-2 pt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="button" onclick="document.getElementById('deleteGroupModal').classList.add('hidden')" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+            <button type="submit" class="ui-btn ui-btn-destructive-solid">Ha, o‘chirilsin</button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: Create / Edit Group -->
+<div id="groupModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="groupModalHeading">
+    <div class="ui-modal max-w-md p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="groupModalHeading" class="ui-section-title text-[16px]">Yangi Talaba Guruhi</h3>
+            <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
+        </div>
+        <form id="groupModalForm" method="POST" action="/admin/group/new" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="group_id" id="groupModalId">
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Guruh Nomi</label>
-                <input type="text" name="name" id="groupModalName" required placeholder="Masalan: KI-301 yoki AX-202"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold">
+                <label for="groupModalName" class="ui-label">Guruh Nomi</label>
+                <input type="text" name="name" id="groupModalName" required placeholder="Masalan: KI-301 yoki AX-202" class="ui-input">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">📚 Guruhga Biriktirilgan Fan(lar)</label>
-                <input type="text" name="subjects" id="groupModalSubjects" required placeholder="Dasturiy vositalar xavfsizligi, Operatsion tizimlar bilimlari"
-                       class="w-full px-3.5 py-2.5 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-semibold">
+                <label for="groupModalSubjects" class="ui-label">Guruhga Biriktirilgan Fan(lar)</label>
+                <input type="text" name="subjects" id="groupModalSubjects" required placeholder="Dasturiy vositalar xavfsizligi" class="ui-input">
                 <div class="flex flex-wrap gap-1.5 mt-2">
                     {% for s in known_subjects %}
                     <button type="button" data-subject="{{ s|e }}" onclick="toggleAdminSubjChip('groupModalSubjects', null, this.getAttribute('data-subject'))"
-                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 cursor-pointer" data-no-i18n>
-                        + {{ s }}
-                    </button>
+                            class="ui-badge ui-badge-accent cursor-pointer" data-no-i18n>+ {{ s }}</button>
                     {% endfor %}
                 </div>
             </div>
-            <div class="flex justify-end space-x-2 pt-3 border-t">
-                <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md">Saqlash</button>
+            <div class="flex justify-end gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+                <button type="button" onclick="document.getElementById('groupModal').classList.add('hidden')" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+                <button type="submit" class="ui-btn ui-btn-primary">Saqlash</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal: Bulk Import Students (CSV / Excel) -->
-<div id="bulkStudentsModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+<!-- MODAL: Bulk Import Students -->
+<div id="bulkStudentsModal" class="ui-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bulkStudentsTitle">
+    <div class="ui-modal max-w-lg p-6">
         <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-extrabold text-slate-900">📥 Talabalarni Ommaviy Yuklash (CSV / Excel)</h3>
-            <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+            <h3 id="bulkStudentsTitle" class="ui-section-title text-[16px]">Talabalarni Ommaviy Yuklash (CSV / Excel)</h3>
+            <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="ui-btn ui-btn-ghost ui-btn-sm !px-1.5" aria-label="Yopish">{{ icon('x', 'w-4 h-4') }}</button>
         </div>
-        <div class="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-center justify-between gap-2">
-            <span>Excel’dan saqlangan <b>.csv</b> faylni yuklang yoki qatorlarni quyiga nusxalang.</span>
-            <a href="/admin/users/import-template" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold whitespace-nowrap">📄 Shablon (.csv)</a>
+        <div class="ui-well p-3 mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            <span style="color: var(--text-secondary);">Excel’dan saqlangan <strong>.csv</strong> faylni yuklang yoki qatorlarni quyiga nusxalang.</span>
+            <a href="/admin/users/import-template" class="ui-btn ui-btn-secondary ui-btn-sm">
+                {{ icon('download', 'w-3.5 h-3.5') }}
+                <span>Shablon (.csv)</span>
+            </a>
         </div>
-        <form method="POST" action="/admin/users/bulk-import" enctype="multipart/form-data" class="space-y-4 text-xs">
+        <form method="POST" action="/admin/users/bulk-import" enctype="multipart/form-data" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">CSV Fayl Yuklash</label>
-                <input type="file" name="csv_file" accept=".csv,.txt"
-                       class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs">
+                <label for="bulkCsvFile" class="ui-label">CSV Fayl Yuklash</label>
+                <input type="file" id="bulkCsvFile" name="csv_file" accept=".csv,.txt" class="ui-input !py-1.5">
             </div>
             <div>
-                <label class="block font-bold mb-1.5 text-slate-700 uppercase tracking-wider">Yoki CSV Matn Kiriting (F.I.Sh., Login, Parol, Guruh, Fanlar)</label>
-                <textarea name="csv_text" rows="5" placeholder="Alisher Navoiy, anavoiy, Talaba2026!, KI-301, Dasturiy vositalar xavfsizligi&#10;Dilnoza Karimova, dkarimova, Student2026!, KI-301,"
-                          class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"></textarea>
+                <label for="bulkCsvText" class="ui-label">Yoki CSV Matn Kiriting (F.I.Sh., Login, Parol, Guruh, Fanlar)</label>
+                <textarea id="bulkCsvText" name="csv_text" rows="4"
+                          placeholder="Alisher Navoiy, anavoiy, Talaba2026!, KI-301, Dasturiy vositalar xavfsizligi"
+                          class="ui-textarea ui-mono text-[12.5px]"></textarea>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-bold mb-1.5 text-indigo-700 uppercase tracking-wider">Standart Guruh (ixtiyoriy)</label>
-                    <select name="default_group" class="w-full px-3 py-2 bg-slate-50 border border-indigo-300 rounded-xl text-xs font-semibold">
+                    <label for="bulkDefaultGroup" class="ui-label">Standart Guruh (ixtiyoriy)</label>
+                    <select id="bulkDefaultGroup" name="default_group" class="ui-select">
                         <option value="">— CSV’dagidek —</option>
                         {% for g in groups %}
                         <option value="{{ g.name }}">{{ g.name }}</option>
@@ -583,24 +774,122 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block font-bold mb-1.5 text-emerald-700 uppercase tracking-wider">Standart Fanlar (ixtiyoriy)</label>
-                    <input type="text" name="default_subjects" placeholder="Dasturiy vositalar xavfsizligi"
-                           class="w-full px-3 py-2 bg-slate-50 border border-emerald-300 rounded-xl text-xs font-semibold">
+                    <label for="bulkDefaultSubjects" class="ui-label">Standart Fanlar (ixtiyoriy)</label>
+                    <input type="text" id="bulkDefaultSubjects" name="default_subjects" placeholder="Dasturiy vositalar xavfsizligi" class="ui-input">
                 </div>
             </div>
-            <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded text-emerald-600">
-                <span class="text-[11px] font-semibold text-slate-700">🔑 Birinchi kirishda barcha yangi talabalardan parolni almashtirishni talab qilish</span>
+            <label class="flex items-center gap-2 text-[13px] cursor-pointer" style="color: var(--text-secondary);">
+                <input type="checkbox" name="must_change_password" value="1" class="w-4 h-4 rounded">
+                <span>Birinchi kirishda barcha yangi talabalardan parolni almashtirishni talab qilish</span>
             </label>
-            <div class="flex justify-end space-x-2 pt-3 border-t">
-                <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl text-slate-600 font-bold">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md">Yuklashni boshlash</button>
+            <div class="flex justify-end gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+                <button type="button" onclick="document.getElementById('bulkStudentsModal').classList.add('hidden')" class="ui-btn ui-btn-secondary">Bekor qilish</button>
+                <button type="submit" class="ui-btn ui-btn-primary">Yuklashni boshlash</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
+// Sidebar section switching (persisted across reloads/POST redirects)
+function switchAdminTab(tabName) {
+    const valid = ['overview', 'users', 'groups', 'settings', 'audit'];
+    const target = valid.includes(tabName) ? tabName : 'overview';
+    document.querySelectorAll('[data-admin-section]').forEach(sec => {
+        sec.classList.toggle('hidden', sec.getAttribute('data-admin-section') !== target);
+    });
+    document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-admin-tab') === target);
+    });
+    try { sessionStorage.setItem('eg_admin_tab', target); } catch (e) {}
+    if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
+}
+
+// Pagination + Search/Filter for Users Table
+const USERS_PER_PAGE = 10;
+let usersCurrentPage = 1;
+
+function filterUsersTable() {
+    usersCurrentPage = 1;
+    renderUsersPage();
+}
+
+function changeUsersPage(delta) {
+    usersCurrentPage += delta;
+    renderUsersPage();
+}
+
+function renderUsersPage() {
+    const q = (document.getElementById('usersSearchInput')?.value || '').trim().toLowerCase();
+    const role = document.getElementById('usersRoleFilter')?.value || '';
+    const allRows = Array.from(document.querySelectorAll('[data-user-row]'));
+    const matched = allRows.filter(tr => {
+        const hay = tr.getAttribute('data-search') || '';
+        const r = tr.getAttribute('data-role') || '';
+        return (!q || hay.includes(q)) && (!role || r === role);
+    });
+    const totalPages = Math.max(1, Math.ceil(matched.length / USERS_PER_PAGE));
+    if (usersCurrentPage < 1) usersCurrentPage = 1;
+    if (usersCurrentPage > totalPages) usersCurrentPage = totalPages;
+
+    const start = (usersCurrentPage - 1) * USERS_PER_PAGE;
+    const end = start + USERS_PER_PAGE;
+    allRows.forEach(tr => tr.classList.add('hidden'));
+    matched.slice(start, end).forEach(tr => tr.classList.remove('hidden'));
+
+    const info = document.getElementById('usersPageInfo');
+    if (info) info.textContent = `${matched.length} / ${allRows.length} · ${usersCurrentPage} / ${totalPages}`;
+    const prevBtn = document.getElementById('usersPrevBtn');
+    const nextBtn = document.getElementById('usersNextBtn');
+    if (prevBtn) prevBtn.disabled = (usersCurrentPage <= 1);
+    if (nextBtn) nextBtn.disabled = (usersCurrentPage >= totalPages);
+}
+
+// Pagination + Search for Audit Table
+const AUDIT_PER_PAGE = 15;
+let auditCurrentPage = 1;
+
+function filterAuditTable() {
+    auditCurrentPage = 1;
+    renderAuditPage();
+}
+
+function changeAuditPage(delta) {
+    auditCurrentPage += delta;
+    renderAuditPage();
+}
+
+function renderAuditPage() {
+    const q = (document.getElementById('auditSearchInput')?.value || '').trim().toLowerCase();
+    const allRows = Array.from(document.querySelectorAll('[data-audit-row]'));
+    const matched = allRows.filter(tr => !q || (tr.getAttribute('data-search') || '').includes(q));
+    const totalPages = Math.max(1, Math.ceil(matched.length / AUDIT_PER_PAGE));
+    if (auditCurrentPage < 1) auditCurrentPage = 1;
+    if (auditCurrentPage > totalPages) auditCurrentPage = totalPages;
+
+    const start = (auditCurrentPage - 1) * AUDIT_PER_PAGE;
+    const end = start + AUDIT_PER_PAGE;
+    allRows.forEach(tr => tr.classList.add('hidden'));
+    matched.slice(start, end).forEach(tr => tr.classList.remove('hidden'));
+
+    const info = document.getElementById('auditPageInfo');
+    if (info) info.textContent = `${matched.length} / ${allRows.length} · ${auditCurrentPage} / ${totalPages}`;
+    const prevBtn = document.getElementById('auditPrevBtn');
+    const nextBtn = document.getElementById('auditNextBtn');
+    if (prevBtn) prevBtn.disabled = (auditCurrentPage <= 1);
+    if (nextBtn) nextBtn.disabled = (auditCurrentPage >= totalPages);
+}
+
+function handleSettingsSave(form) {
+    const btn = document.getElementById('btnSaveSettings');
+    const lbl = document.getElementById('btnSaveSettingsLabel');
+    if (btn && lbl) {
+        btn.disabled = true;
+        lbl.textContent = 'Saqlanmoqda...';
+    }
+    return true;
+}
+
 function toggleAdminSubjChip(inputId, roleSelectId, subjName) {
     const inp = document.getElementById(inputId);
     const roleEl = roleSelectId ? document.getElementById(roleSelectId) : null;
@@ -625,11 +914,8 @@ function toggleTeacherSubjectField(roleVal) {
     if (!group || !input) return;
     if (roleVal === 'teacher' || roleVal === 'student') {
         group.classList.remove('hidden');
-        if (roleVal === 'teacher') {
-            input.setAttribute('required', 'required');
-        } else {
-            input.removeAttribute('required');
-        }
+        if (roleVal === 'teacher') input.setAttribute('required', 'required');
+        else input.removeAttribute('required');
     } else {
         group.classList.add('hidden');
         input.removeAttribute('required');
@@ -665,12 +951,20 @@ function openDeleteUserModal(btnEl) {
     const fname = btnEl.getAttribute('data-full-name') || '';
     const role = (btnEl.getAttribute('data-role') || '').toUpperCase();
     document.getElementById('deleteUserForm').action = `/admin/user/${uid}/delete`;
-    document.getElementById('deleteUserInfoBox').textContent = `${fname} (@${uname} • ${role})`;
+    document.getElementById('deleteUserInfoBox').textContent = `${fname} (@${uname} · ${role})`;
     document.getElementById('deleteUserModal').classList.remove('hidden');
 }
 
+function openDeleteGroupModal(btnEl) {
+    const gid = btnEl.getAttribute('data-group-id');
+    const gname = btnEl.getAttribute('data-group-name') || '';
+    document.getElementById('deleteGroupForm').action = `/admin/group/${gid}/delete`;
+    document.getElementById('deleteGroupInfoBox').textContent = gname;
+    document.getElementById('deleteGroupModal').classList.remove('hidden');
+}
+
 function openCreateGroupModal() {
-    document.getElementById('groupModalHeading').innerText = 'Yangi Talaba Guruhi';
+    document.getElementById('groupModalHeading').textContent = 'Yangi Talaba Guruhi';
     document.getElementById('groupModalForm').action = '/admin/group/new';
     document.getElementById('groupModalId').value = '';
     document.getElementById('groupModalName').value = '';
@@ -679,7 +973,7 @@ function openCreateGroupModal() {
 }
 
 function openEditGroupModal(btnEl) {
-    document.getElementById('groupModalHeading').innerText = 'Talaba Guruhini Tahrirlash';
+    document.getElementById('groupModalHeading').textContent = 'Talaba Guruhini Tahrirlash';
     document.getElementById('groupModalForm').action = '/admin/group/edit';
     document.getElementById('groupModalId').value = btnEl.getAttribute('data-group-id') || '';
     document.getElementById('groupModalName').value = btnEl.getAttribute('data-group-name') || '';
@@ -694,21 +988,15 @@ function openBulkStudentsModal() {
 function openNewUserModal() {
     const modal = document.getElementById('newUserModal');
     const roleSelect = document.getElementById('newUserRoleSelect');
-    if (roleSelect) {
-        toggleTeacherSubjectField(roleSelect.value);
-    }
+    if (roleSelect) toggleTeacherSubjectField(roleSelect.value);
     if (modal) modal.classList.remove('hidden');
 }
 
 function closeNewUserModal() {
     document.getElementById('newUserModal').classList.add('hidden');
     const alertBox = document.getElementById('newUserAlert');
-    alertBox.className = "hidden mb-4 p-3.5 rounded-2xl text-xs font-semibold";
-    alertBox.innerHTML = "";
-    ['newPasswordInput', 'newTeacherSubjectInput', 'newUsernameInput'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
-    });
+    alertBox.className = 'hidden mb-4';
+    alertBox.textContent = '';
 }
 
 function toggleNewUserPassword() {
@@ -716,10 +1004,10 @@ function toggleNewUserPassword() {
     const label = document.getElementById('pwdToggleLabel');
     if (input.type === 'password') {
         input.type = 'text';
-        label.innerText = "Yashirish";
+        label.textContent = 'Yashirish';
     } else {
         input.type = 'password';
-        label.innerText = "Ko‘rsatish";
+        label.textContent = 'Ko‘rsatish';
     }
 }
 
@@ -727,18 +1015,23 @@ function checkPasswordLive(val) {
     const setReq = (id, ok) => {
         const el = document.getElementById(id);
         if (!el) return;
-        if (ok) {
-            el.className = "flex items-center space-x-1.5 text-emerald-600 font-bold";
-            el.querySelector('.icon').innerText = "✓";
-        } else {
-            el.className = "flex items-center space-x-1.5 text-slate-400 font-medium";
-            el.querySelector('.icon').innerText = "○";
-        }
+        el.style.color = ok ? 'var(--success-text)' : 'var(--text-muted)';
+        el.style.fontWeight = ok ? '600' : '400';
+        const ic = el.querySelector('.icon');
+        if (ic) ic.textContent = ok ? '✓' : '○';
     };
     setReq('reqLen', val.length >= 8);
     setReq('reqUpper', /[A-Z]/.test(val));
     setReq('reqLower', /[a-z]/.test(val));
     setReq('reqDigit', /[0-9]/.test(val));
+}
+
+function showModalError(msg, targetInput) {
+    const alertBox = document.getElementById('newUserAlert');
+    alertBox.className = 'ui-alert ui-alert-error mb-4';
+    alertBox.textContent = msg;
+    const el = (targetInput === undefined) ? document.getElementById('newPasswordInput') : targetInput;
+    if (el) el.focus();
 }
 
 async function handleNewUserSubmit(e) {
@@ -752,54 +1045,29 @@ async function handleNewUserSubmit(e) {
     const pwd = pwdInput.value;
     const btn = document.getElementById('btnSubmitUser');
 
-    alertBox.className = "hidden mb-4 p-3.5 rounded-2xl text-xs font-semibold";
-    alertBox.innerHTML = "";
-    [pwdInput, subjInput, unameInput].forEach(el => {
-        if (el) el.classList.remove('ring-2', 'ring-red-500', 'border-red-500');
-    });
+    alertBox.className = 'hidden mb-4';
+    alertBox.textContent = '';
 
     if (roleSelect && roleSelect.value === 'teacher') {
-        const subjVal = (subjInput ? subjInput.value : '').trim();
-        if (!subjVal) {
+        if (!(subjInput ? subjInput.value : '').trim()) {
             showModalError("O‘qituvchi uchun biriktiriladigan fan nomini kiriting.", subjInput);
-            if (subjInput) subjInput.focus();
             return false;
         }
     }
-
-    // 1. Client-side complexity validation
-    if (pwd.length < 8) {
-        showModalError("Parol uzunligi kamida 8 ta belgidan iborat bo‘lishi shart.");
-        pwdInput.focus();
-        return false;
-    }
-    if (!/[A-Z]/.test(pwd)) {
-        showModalError("Parolda kamida bitta katta harf (A-Z) qatnashishi shart.");
-        pwdInput.focus();
-        return false;
-    }
-    if (!/[a-z]/.test(pwd)) {
-        showModalError("Parolda kamida bitta kichik harf (a-z) qatnashishi shart.");
-        pwdInput.focus();
-        return false;
-    }
-    if (!/[0-9]/.test(pwd)) {
-        showModalError("Parolda kamida bitta raqam (0-9) qatnashishi shart.");
-        pwdInput.focus();
-        return false;
-    }
+    if (pwd.length < 8) { showModalError("Parol uzunligi kamida 8 ta belgidan iborat bo‘lishi shart.", pwdInput); return false; }
+    if (!/[A-Z]/.test(pwd)) { showModalError("Parolda kamida bitta katta harf (A-Z) qatnashishi shart.", pwdInput); return false; }
+    if (!/[a-z]/.test(pwd)) { showModalError("Parolda kamida bitta kichik harf (a-z) qatnashishi shart.", pwdInput); return false; }
+    if (!/[0-9]/.test(pwd)) { showModalError("Parolda kamida bitta raqam (0-9) qatnashishi shart.", pwdInput); return false; }
 
     const commonWeak = ["12345678", "password", "password123", "admin123", "qwerty123", "student123", "teacher123", "proctor123", "administrator", "iloveyou"];
     if (commonWeak.includes(pwd.toLowerCase())) {
-        showModalError("Ushbu parol keng tarqalgan zaif parollar ro‘yxatida mavjud. Boshqa parol tanlang.");
-        pwdInput.focus();
+        showModalError("Ushbu parol keng tarqalgan zaif parollar ro‘yxatida mavjud. Boshqa parol tanlang.", pwdInput);
         return false;
     }
 
-    // 2. Submit via AJAX so modal stays open with clear feedback
     const formData = new FormData(form);
     btn.disabled = true;
-    btn.innerText = "Yaratilmoqda...";
+    btn.textContent = "Yaratilmoqda...";
 
     try {
         const res = await fetch('/admin/user/new', {
@@ -812,11 +1080,9 @@ async function handleNewUserSubmit(e) {
         });
         const data = await res.json();
         if (res.ok && data.status === 'ok') {
-            alertBox.className = "mb-4 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center space-x-2";
-            alertBox.innerHTML = `<span>✅</span><span>${data.message || 'Foydalanuvchi hisobi muvaffaqiyatli yaratildi!'}</span>`;
-            setTimeout(() => {
-                window.location.reload();
-            }, 800);
+            alertBox.className = 'ui-alert ui-alert-success mb-4';
+            alertBox.textContent = data.message || 'Foydalanuvchi hisobi muvaffaqiyatli yaratildi!';
+            setTimeout(() => { window.location.reload(); }, 700);
         } else {
             const errMsg = data.message || "Foydalanuvchi qo‘shishda xatolik yuz berdi.";
             let targetField = pwdInput;
@@ -824,12 +1090,12 @@ async function handleNewUserSubmit(e) {
             else if (errMsg.toLowerCase().includes('login band')) targetField = unameInput;
             showModalError(errMsg, targetField);
             btn.disabled = false;
-            btn.innerText = "Yaratish";
+            btn.textContent = "Yaratish";
         }
     } catch (err) {
         showModalError("Server bilan bog‘lanishda xatolik yuz berdi.", null);
         btn.disabled = false;
-        btn.innerText = "Yaratish";
+        btn.textContent = "Yaratish";
     }
     return false;
 }
@@ -837,31 +1103,30 @@ async function handleNewUserSubmit(e) {
 async function verifyAuditChainLive() {
     const banner = document.getElementById('auditChainBanner');
     if (!banner) return;
-    banner.className = "px-6 sm:px-8 py-3 border-b bg-slate-100 border-slate-200 text-slate-700 text-xs font-bold";
-    banner.innerText = "⏳ Barcha audit yozuvlarining SHA-256 kriptografik zanjiri tekshirilmoqda...";
+    banner.className = 'ui-alert ui-alert-info';
+    banner.textContent = "Barcha audit yozuvlarining SHA-256 kriptografik zanjiri tekshirilmoqda...";
     try {
         const res = await fetch('/api/admin/verify-audit-chain');
         const data = await res.json();
         if (data.valid) {
-            banner.className = "px-6 sm:px-8 py-3 border-b bg-emerald-50 border-emerald-200 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2";
-            banner.innerHTML = `<div class="font-bold flex items-center space-x-2"><span>✅</span><span>${data.message}</span></div><div class="font-mono text-[11px] text-emerald-700">Oxirgi blok imzosi: ${(data.latest_hash || '').substring(0, 20)}...</div>`;
+            banner.className = 'ui-alert ui-alert-success';
+            banner.innerHTML = `<span>${data.message}</span><span class="ui-mono text-[12px] opacity-85">Oxirgi blok imzosi: ${(data.latest_hash || '').substring(0, 20)}...</span>`;
         } else {
-            banner.className = "px-6 sm:px-8 py-3 border-b bg-red-50 border-red-200 text-red-800 text-xs font-bold";
-            banner.innerText = `⛔ ${data.message}`;
+            banner.className = 'ui-alert ui-alert-error';
+            banner.textContent = data.message;
         }
     } catch (e) {
-        banner.innerText = "Tekshiruv vaqtida server xatoligi yuz berdi.";
+        banner.className = 'ui-alert ui-alert-error';
+        banner.textContent = "Tekshiruv vaqtida server xatoligi yuz berdi.";
     }
 }
 
-function showModalError(msg, targetInput) {
-    const alertBox = document.getElementById('newUserAlert');
-    const el = (targetInput === undefined) ? document.getElementById('newPasswordInput') : targetInput;
-    alertBox.className = "mb-4 p-3.5 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-xs font-bold flex items-center space-x-2";
-    alertBox.innerHTML = `<span>⛔</span><span>${msg}</span>`;
-    if (el) {
-        el.classList.add('ring-2', 'ring-red-500', 'border-red-500');
-    }
-}
+document.addEventListener('DOMContentLoaded', () => {
+    let savedTab = 'overview';
+    try { savedTab = sessionStorage.getItem('eg_admin_tab') || 'overview'; } catch (e) {}
+    switchAdminTab(savedTab);
+    renderUsersPage();
+    renderAuditPage();
+});
 </script>
 {% endblock %}

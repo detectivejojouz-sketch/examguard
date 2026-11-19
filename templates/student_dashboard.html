@@ -1,199 +1,289 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Talaba Paneli — ExamGuard{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-5xl mx-auto">
-    <!-- Welcome Header Card -->
-    <div class="bg-white/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <div class="flex flex-wrap items-center gap-2 mb-1">
-                <span class="text-xs font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">Talaba portali</span>
+<div class="space-y-6">
+    <!-- Clean Page Header (No stacked welcome card, compact single-line group & subjects) -->
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
+        <div class="space-y-1.5 min-w-0">
+            <h1 class="ui-page-title">Imtihonlar ro‘yxati</h1>
+            <p class="ui-helper">Sizga biriktirilgan onlayn nazorat imtihonlari ro‘yxati</p>
+
+            {% if student_group or student_subjects %}
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[13px]" style="color: var(--text-secondary);">
                 {% if student_group %}
-                <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-0.5 rounded-full border border-indigo-200/80">
-                    <span>👥 Guruh:</span> <span data-no-i18n>{{ student_group }}</span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span style="color: var(--text-muted);">{{ icon('users', 'w-4 h-4') }}</span>
+                    <span>Guruh:</span>
+                    <strong class="font-semibold" style="color: var(--text-primary);" data-no-i18n>{{ student_group }}</strong>
                 </span>
                 {% endif %}
+
                 {% if student_subjects %}
-                    {% for subj in student_subjects %}
-                    <span class="text-xs font-extrabold text-brand-700 bg-brand-50 px-3 py-0.5 rounded-full border border-brand-200/80">
-                        <span>📚 Fan:</span> <span data-no-i18n>{{ subj }}</span>
-                    </span>
-                    {% endfor %}
-                {% endif %}
-            </div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Xush kelibsiz, {{ current_user.full_name }}!</h1>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">Sizga biriktirilgan onlayn nazorat imtihonlari ro‘yxati</p>
-        </div>
-        
-        <div class="flex items-center space-x-2 bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-2xl">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-xs font-bold text-slate-700">Faol sessiya</span>
-        </div>
-    </div>
-
-    <!-- Available Exams List -->
-    <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div class="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <div>
-                <h2 class="font-extrabold text-slate-900 text-base tracking-tight">Imtihonlar ro‘yxati</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Mavjud test sinovlari</p>
-            </div>
-            <span class="text-xs font-bold text-slate-500 bg-white px-3 py-1 rounded-xl border border-slate-200 shadow-sm">
-                Jami: {{ exams|length }} ta
-            </span>
-        </div>
-
-        <div class="divide-y divide-slate-100">
-            {% for exam in exams %}
-            <div class="p-6 sm:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center hover:bg-slate-50/70 transition duration-150 gap-4">
-                <div class="space-y-2.5">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="font-bold text-slate-900 text-lg tracking-tight" data-no-i18n>{{ exam.title }}</h3>
-                        <span class="text-xs bg-brand-50 text-brand-700 px-3 py-1 rounded-lg font-semibold border border-brand-200/60" data-no-i18n>
-                            {{ exam.subject }}
-                        </span>
-                        {% if exam.schedule_status == 'upcoming' %}
-                        <span class="text-[11px] bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-lg font-bold border border-amber-200">
-                            ⏳ Vaqti kelmagan
-                        </span>
-                        {% elif exam.schedule_status == 'closed' %}
-                        <span class="text-[11px] bg-red-50 text-red-700 px-2.5 py-0.5 rounded-lg font-bold border border-red-200">
-                            ⌛ Muddati tugagan
-                        </span>
-                        {% else %}
-                        <span class="text-[11px] bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-lg font-bold border border-emerald-200">
-                            🟢 Imtihon ochiq
-                        </span>
-                        {% endif %}
-                    </div>
-                    <div class="text-xs text-slate-500 flex flex-wrap items-center gap-4 font-medium">
-                        <span class="flex items-center space-x-1">
-                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            <span>Davomiyligi: <b class="text-slate-700">{{ exam.duration_minutes }} daqiqa</b></span>
-                        </span>
-                        <span class="flex items-center space-x-1">
-                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                            </svg>
-                            <span>Savollar soni: <b class="text-slate-700">{{ exam.question_count }} ta</b></span>
-                        </span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                        {% if exam.scheduled_start_display %}
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200/80 font-mono">
-                            📅 Boshlanishi: {{ exam.scheduled_start_display }}
-                        </span>
-                        {% endif %}
-                        {% if exam.scheduled_end_display %}
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200/80 font-mono">
-                            🏁 Tugashi: {{ exam.scheduled_end_display }}
-                        </span>
-                        {% endif %}
-                        {% if not exam.scheduled_start_display and not exam.scheduled_end_display %}
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium border border-slate-200/80">
-                            Doimiy ochiq (vaqt chegaralanmagan)
-                        </span>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div class="w-full sm:w-auto text-right">
-                    {% if exam.student_session %}
-                        {% if exam.student_session.status == 'in_progress' %}
-                            <a href="/student/exam/{{ exam.id }}"
-                               class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 transition duration-150">
-                                <span>Davom ettirish</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-                                </svg>
-                            </a>
-                        {% elif exam.student_session.status == 'disqualified' %}
-                            <div class="sm:text-right">
-                                <a href="/student/exam/{{ exam.id }}/result"
-                                   class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition">
-                                    <span>🚫 Chetlatilgan:</span>
-                                    <span class="text-sm font-extrabold">0.0</span>
-                                    <span class="text-red-400">/ 100 ball</span>
-                                </a>
-                            </div>
-                        {% else %}
-                            <div class="sm:text-right">
-                                <a href="/student/exam/{{ exam.id }}/result"
-                                   class="inline-flex items-center space-x-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
-                                    <span>Natija:</span>
-                                    <span class="text-sm font-extrabold">{{ exam.student_session.score }}</span>
-                                    <span class="text-slate-400">/ 100 ball</span>
-                                </a>
-                                {% if exam.student_session.score_edit_reason %}
-                                <div class="text-[11px] text-amber-700 mt-1 italic max-w-xs">
-                                    Izoh: "{{ exam.student_session.score_edit_reason }}"
-                                </div>
-                                {% endif %}
-                            </div>
-                        {% endif %}
+                <div class="inline-flex items-center gap-1.5 min-w-0">
+                    <span style="color: var(--text-muted);">{{ icon('book-open', 'w-4 h-4') }}</span>
+                    {% if student_subjects|length <= 2 %}
+                        <span>Biriktirilgan fanlar:</span>
+                        <span class="font-medium" style="color: var(--text-primary);" data-no-i18n>{{ student_subjects|join(', ') }}</span>
                     {% else %}
-                        {% if exam.schedule_status == 'upcoming' %}
-                            <span class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold rounded-xl cursor-not-allowed select-none"
-                                  title="Ushbu imtihon belgilangan vaqtda ochiladi">
-                                <span>⏳ Hali boshlanmagan</span>
-                            </span>
-                        {% elif exam.schedule_status == 'closed' %}
-                            <span class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold rounded-xl cursor-not-allowed select-none"
-                                  title="Imtihon topshirish muddati yakunlangan">
-                                <span>🔒 Muddati yakunlangan</span>
-                            </span>
-                        {% elif exam.question_count == 0 %}
-                            <span class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold rounded-xl cursor-not-allowed select-none"
-                                  title="Ushbu imtihonga hali savollar qo‘shilmagan">
-                                <span>📝 Savollar yuklanmagan</span>
-                            </span>
-                        {% else %}
-                            <a href="/student/exam/{{ exam.id }}/prepare"
-                               class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-brand-500/20 transition duration-150">
-                                <span>Imtihonni boshlash</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-                                </svg>
-                            </a>
-                        {% endif %}
+                        <details class="group relative">
+                            <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1 font-medium hover:underline" style="color: var(--accent-text);">
+                                <span>Biriktirilgan fanlar</span>
+                                <span class="ui-mono text-[12px]" data-no-i18n>({{ student_subjects|length }})</span>
+                                {{ icon('chevron-down', 'w-3.5 h-3.5 transition-transform group-open:rotate-180') }}
+                            </summary>
+                            <div class="mt-2 p-2.5 ui-dropdown absolute left-0 z-20 min-w-[260px] max-w-sm">
+                                <ul class="space-y-1 text-[13px]" style="color: var(--text-primary);" data-no-i18n>
+                                    {% for subj in student_subjects %}
+                                    <li class="px-2 py-1 rounded-[4px]" style="background-color: var(--bg-subtle);">{{ subj }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </details>
                     {% endif %}
                 </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="p-12 text-center text-slate-400 text-sm">
-                Hozircha faol imtihonlar mavjud emas.
-            </div>
-            {% endfor %}
+            {% endif %}
+        </div>
+
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="ui-badge ui-badge-success">
+                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                <span>Faol sessiya</span>
+            </span>
         </div>
     </div>
 
-    <!-- Clean Rules & Guidelines Card -->
-    <div class="bg-white/80 backdrop-blur-xl border border-slate-200/80 rounded-3xl p-6 sm:p-7 shadow-sm">
-        <div class="flex items-center space-x-2.5 mb-3">
-            <span class="text-lg">📌</span>
-            <h4 class="font-extrabold text-slate-900 text-sm tracking-tight">Imtihon qoidalari va eslatmalar:</h4>
+    <!-- Exams Table Card -->
+    <section class="ui-card overflow-hidden" aria-label="Imtihonlar jadvali">
+        <!-- Toolbar: Search & Status Filter -->
+        <div class="ui-card-header">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[220px]">
+                <div class="relative flex-1 max-w-xs">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                        {{ icon('search', 'w-4 h-4') }}
+                    </span>
+                    <input type="search" id="studentExamSearch" oninput="filterStudentExams()"
+                           placeholder="Qidirish..."
+                           aria-label="Imtihonlarni qidirish"
+                           class="ui-input !h-9 !pl-8 text-[13px]">
+                </div>
+                <select id="studentStatusFilter" onchange="filterStudentExams()"
+                        aria-label="Holat bo‘yicha filtrlash"
+                        class="ui-select !w-auto !h-9 text-[13px]">
+                    <option value="">Barcha holatlar</option>
+                    <option value="open">Imtihon ochiq</option>
+                    <option value="upcoming">Vaqti kelmagan</option>
+                    <option value="closed">Muddati tugagan</option>
+                </select>
+            </div>
+            <span class="ui-helper ui-mono" id="studentExamCountLabel">Jami: {{ exams|length }} ta</span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600 font-medium">
-            <div class="flex items-start space-x-2 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <span class="text-brand-600 font-bold">•</span>
-                <span><b>Vaqt nazorati:</b> Imtihon davomiyligi server tomonidan aniq hisoblanadi va vaqt tugaganda avtomatik yakunlanadi.</span>
+
+        {% if exams %}
+        <div class="ui-table-wrap">
+            <table class="ui-table" id="studentExamsTable">
+                <thead>
+                    <tr>
+                        <th>Imtihon nomi</th>
+                        <th>Fan</th>
+                        <th class="is-num">Muddat</th>
+                        <th class="is-num">Savollar</th>
+                        <th>Topshirish oynasi</th>
+                        <th>Holat</th>
+                        <th class="text-right">Amal</th>
+                    </tr>
+                </thead>
+                <tbody id="studentExamsTbody">
+                    {% for exam in exams %}
+                    <tr data-exam-row
+                        data-status="{{ exam.schedule_status }}"
+                        data-search="{{ (exam.title ~ ' ' ~ exam.subject)|lower }}">
+                        <td class="font-medium max-w-[280px]">
+                            <div class="truncate" title="{{ exam.title }}" data-no-i18n>{{ exam.title }}</div>
+                            {% if exam.student_session and exam.student_session.score_edit_reason %}
+                            <div class="text-[12px] mt-0.5 truncate" style="color: var(--warning-text);" title="{{ exam.student_session.score_edit_reason }}">
+                                Izoh: "{{ exam.student_session.score_edit_reason }}"
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td style="color: var(--text-secondary);">
+                            <span data-no-i18n>{{ exam.subject }}</span>
+                        </td>
+                        <td class="is-num ui-mono" style="color: var(--text-secondary);">
+                            {{ exam.duration_minutes }} daqiqa
+                        </td>
+                        <td class="is-num ui-mono" style="color: var(--text-secondary);">
+                            {{ exam.question_count }} ta
+                        </td>
+                        <td class="text-[13px] whitespace-nowrap" style="color: var(--text-secondary);">
+                            {% if exam.scheduled_start_display or exam.scheduled_end_display %}
+                                {% if exam.scheduled_start_display %}
+                                <div><span style="color: var(--text-muted);">Boshlanishi:</span> {{ exam.scheduled_start_display }}</div>
+                                {% endif %}
+                                {% if exam.scheduled_end_display %}
+                                <div><span style="color: var(--text-muted);">Tugashi:</span> {{ exam.scheduled_end_display }}</div>
+                                {% endif %}
+                            {% else %}
+                                <span style="color: var(--text-muted);">Doimiy ochiq</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if exam.student_session %}
+                                {% if exam.student_session.status == 'in_progress' %}
+                                <span class="ui-badge ui-badge-warning">
+                                    <span class="ui-status-dot" style="background-color: var(--warning-dot);"></span>
+                                    <span>Davom etmoqda</span>
+                                </span>
+                                {% elif exam.student_session.status == 'disqualified' %}
+                                <span class="ui-badge ui-badge-danger">
+                                    {{ icon('ban', 'w-3.5 h-3.5') }}
+                                    <span>Chetlatilgan</span>
+                                </span>
+                                {% else %}
+                                <span class="ui-badge ui-badge-success">
+                                    {{ icon('check-circle', 'w-3.5 h-3.5') }}
+                                    <span>Yakunlangan</span>
+                                </span>
+                                {% endif %}
+                            {% elif exam.schedule_status == 'upcoming' %}
+                                <span class="ui-badge ui-badge-warning">
+                                    {{ icon('clock', 'w-3.5 h-3.5') }}
+                                    <span>Vaqti kelmagan</span>
+                                </span>
+                            {% elif exam.schedule_status == 'closed' %}
+                                <span class="ui-badge ui-badge-danger">
+                                    {{ icon('lock', 'w-3.5 h-3.5') }}
+                                    <span>Muddati tugagan</span>
+                                </span>
+                            {% else %}
+                                <span class="ui-badge ui-badge-success">
+                                    <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                                    <span>Imtihon ochiq</span>
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            {% if exam.student_session %}
+                                {% if exam.student_session.status == 'in_progress' %}
+                                    <a href="/student/exam/{{ exam.id }}" class="ui-btn ui-btn-primary ui-btn-sm">
+                                        <span>Davom ettirish</span>
+                                        {{ icon('arrow-right', 'w-3.5 h-3.5') }}
+                                    </a>
+                                {% elif exam.student_session.status == 'disqualified' %}
+                                    <a href="/student/exam/{{ exam.id }}/result" class="ui-btn ui-btn-destructive ui-btn-sm">
+                                        <span>Chetlatilgan:</span>
+                                        <span class="ui-mono font-semibold">0.0 / 100</span>
+                                    </a>
+                                {% else %}
+                                    <a href="/student/exam/{{ exam.id }}/result" class="ui-btn ui-btn-secondary ui-btn-sm">
+                                        <span>Natija:</span>
+                                        <span class="ui-mono font-semibold">{{ exam.student_session.score }} / 100</span>
+                                    </a>
+                                {% endif %}
+                            {% else %}
+                                {% if exam.schedule_status == 'upcoming' %}
+                                    <button type="button" disabled class="ui-btn ui-btn-secondary ui-btn-sm"
+                                            title="Ushbu imtihon belgilangan vaqtda ochiladi">
+                                        {{ icon('clock', 'w-3.5 h-3.5') }}
+                                        <span>Hali boshlanmagan</span>
+                                    </button>
+                                {% elif exam.schedule_status == 'closed' %}
+                                    <button type="button" disabled class="ui-btn ui-btn-secondary ui-btn-sm"
+                                            title="Imtihon topshirish muddati yakunlangan">
+                                        {{ icon('lock', 'w-3.5 h-3.5') }}
+                                        <span>Muddati yakunlangan</span>
+                                    </button>
+                                {% elif exam.question_count == 0 %}
+                                    <button type="button" disabled class="ui-btn ui-btn-secondary ui-btn-sm"
+                                            title="Ushbu imtihonga hali savollar qo‘shilmagan">
+                                        {{ icon('file-text', 'w-3.5 h-3.5') }}
+                                        <span>Savollar yuklanmagan</span>
+                                    </button>
+                                {% else %}
+                                    <a href="/student/exam/{{ exam.id }}/prepare" class="ui-btn ui-btn-primary ui-btn-sm">
+                                        <span>Imtihonni boshlash</span>
+                                        {{ icon('arrow-right', 'w-3.5 h-3.5') }}
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div id="studentEmptyFilter" class="hidden ui-empty">
+            <div class="ui-empty-icon">{{ icon('search', 'w-5 h-5') }}</div>
+            <div class="text-[14px] font-medium" style="color: var(--text-primary);">Mos imtihon topilmadi</div>
+            <p class="ui-helper">Qidiruv matni yoki holat filtrini o‘zgartirib ko‘ring.</p>
+        </div>
+        {% else %}
+        <div class="ui-empty">
+            <div class="ui-empty-icon">{{ icon('clipboard-list', 'w-5 h-5') }}</div>
+            <div class="text-[14px] font-medium" style="color: var(--text-primary);">Hozircha faol imtihonlar mavjud emas.</div>
+            <p class="ui-helper">O‘qituvchi fanga imtihon qo‘shganda u shu jadvalda ko‘rinadi.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Calm Institutional Rules Strip -->
+    <section class="ui-card p-5" aria-label="Imtihon qoidalari">
+        <div class="flex items-center gap-2 mb-3.5">
+            <span style="color: var(--accent);">{{ icon('info', 'w-4 h-4') }}</span>
+            <h2 class="ui-section-title">Imtihon qoidalari va eslatmalar</h2>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-[13px]" style="color: var(--text-secondary);">
+            <div class="space-y-1">
+                <div class="font-medium flex items-center gap-1.5" style="color: var(--text-primary);">
+                    <span style="color: var(--text-muted);">{{ icon('clock', 'w-4 h-4') }}</span>
+                    <span>Vaqt nazorati</span>
+                </div>
+                <p class="ui-helper">Imtihon davomiyligi server tomonidan aniq hisoblanadi va vaqt tugaganda avtomatik yakunlanadi.</p>
             </div>
-            <div class="flex items-start space-x-2 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <span class="text-brand-600 font-bold">•</span>
-                <span><b>Oynani tark etmaslik:</b> Imtihon vaqtida boshqa dasturlarga yoki brauzer sahifasiga o‘tish cheklangan.</span>
+            <div class="space-y-1">
+                <div class="font-medium flex items-center gap-1.5" style="color: var(--text-primary);">
+                    <span style="color: var(--text-muted);">{{ icon('monitor', 'w-4 h-4') }}</span>
+                    <span>Oynani tark etmaslik</span>
+                </div>
+                <p class="ui-helper">Imtihon vaqtida boshqa dasturlarga yoki brauzer sahifasiga o‘tish cheklangan.</p>
             </div>
-            <div class="flex items-start space-x-2 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <span class="text-brand-600 font-bold">•</span>
-                <span><b>Avtosaqlash:</b> Belgilagan har bir javobingiz serverga bir zumda avtomatik tarzda xavfsiz saqlanadi.</span>
+            <div class="space-y-1">
+                <div class="font-medium flex items-center gap-1.5" style="color: var(--text-primary);">
+                    <span style="color: var(--text-muted);">{{ icon('check-circle', 'w-4 h-4') }}</span>
+                    <span>Avtosaqlash</span>
+                </div>
+                <p class="ui-helper">Belgilagan har bir javobingiz serverga bir zumda avtomatik tarzda xavfsiz saqlanadi.</p>
             </div>
-            <div class="flex items-start space-x-2 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                <span class="text-brand-600 font-bold">•</span>
-                <span><b>Qoidabuzarlik signallari:</b> Imtihon oynasidan chiqish holatlari nazoratchi monitoring panelida aks etadi.</span>
+            <div class="space-y-1">
+                <div class="font-medium flex items-center gap-1.5" style="color: var(--text-primary);">
+                    <span style="color: var(--text-muted);">{{ icon('shield', 'w-4 h-4') }}</span>
+                    <span>Qoidabuzarlik signallari</span>
+                </div>
+                <p class="ui-helper">Imtihon oynasidan chiqish holatlari nazoratchi monitoring panelida aks etadi.</p>
             </div>
         </div>
-    </div>
+    </section>
 </div>
+
+<script>
+function filterStudentExams() {
+    const q = (document.getElementById('studentExamSearch')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('studentStatusFilter')?.value || '';
+    const rows = document.querySelectorAll('[data-exam-row]');
+    let visible = 0;
+    rows.forEach(tr => {
+        const hay = tr.getAttribute('data-search') || '';
+        const rowSt = tr.getAttribute('data-status') || '';
+        const match = (!q || hay.includes(q)) && (!st || rowSt === st);
+        tr.classList.toggle('hidden', !match);
+        if (match) visible++;
+    });
+    const emptyEl = document.getElementById('studentEmptyFilter');
+    if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0 || rows.length === 0);
+}
+</script>
 {% endblock %}
