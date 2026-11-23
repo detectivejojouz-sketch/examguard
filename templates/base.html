@@ -54,7 +54,7 @@
 
     <!-- Institutional Top Bar -->
     <header class="ui-topbar" role="banner">
-        <div class="{% if has_sidebar %}w-full px-4 lg:px-6{% else %}max-w-[1200px] mx-auto px-4 sm:px-6{% endif %} h-full flex items-center justify-between gap-3">
+        <div class="{% block topbar_container_class %}{% if has_sidebar %}w-full px-4 lg:px-6{% else %}max-w-[1200px] mx-auto px-4 sm:px-6{% endif %}{% endblock %} h-full flex items-center justify-between gap-3">
             <!-- Left: Mobile Drawer Trigger + Brand -->
             <div class="flex items-center gap-2.5 min-w-0">
                 {% if has_sidebar %}
@@ -210,10 +210,11 @@
             {% endwith %}
 
             <!-- Main Content -->
-            <main class="flex-1 max-w-[1200px] mx-auto px-4 sm:px-6 py-6 w-full" role="main">
+            <main class="flex-1 {% block main_container_class %}max-w-[1200px] mx-auto px-4 sm:px-6 py-6 w-full{% endblock %}" role="main">
                 {% block content %}{% endblock %}
             </main>
 
+            {% block footer %}
             <!-- Quiet Institutional Footer -->
             <footer class="mt-auto py-4" style="border-top: 1px solid var(--border-subtle); background-color: var(--bg-surface);">
                 <div class="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row justify-between items-center gap-2 text-[12.5px]" style="color: var(--text-muted);">
@@ -225,6 +226,7 @@
                     <p>&copy; 2026 Barcha huquqlar himoyalangan.</p>
                 </div>
             </footer>
+            {% endblock %}
         </div>
     </div>
 

@@ -52,7 +52,6 @@ AUDIO_UPLOAD_DIR = AUDIO_RECORDINGS_DIR
 # without pushing honest students toward automatic disqualification.
 SOFT_FLAG_EVENTS = {
     "brief_blur",
-    "fullscreen_exit",
     "split_screen_detected",
     "select_all_attempt",
     "face_missing",

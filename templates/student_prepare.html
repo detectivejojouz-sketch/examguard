@@ -233,12 +233,16 @@
             {% endif %}
 
             <a id="btnStartExam" href="/student/exam/{{ exam.id }}/start"
+               target="_blank" rel="noopener"
                onclick="return handleStartExamClick(event)"
                class="ui-btn ui-btn-primary ui-btn-lg is-disabled w-full sm:w-auto">
                 <span>Imtihonni boshlash</span>
                 {{ icon('arrow-right', 'w-4 h-4') }}
             </a>
         </div>
+        <p class="ui-helper text-right pt-2">
+            Imtihon yangi oynada majburiy to‘liq ekran (Fullscreen) rejimida ochiladi. To‘liq ekrandan chiqish qoidabuzarlik sifatida qayd etiladi.
+        </p>
     </div>
 </div>
 
@@ -250,6 +254,30 @@ let audioContext = null;
 let analyser = null;
 let animationFrameId = null;
 
+function releasePreviewDevices() {
+    if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+    if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+    }
+    if (audioContext && audioContext.state !== 'closed') {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+    }
+}
+
+function openExamInNewTab(url) {
+    releasePreviewDevices();
+    const w = window.open(url, '_blank', 'noopener');
+    if (!w) {
+        // Fallback if browser popup blocker prevented opening a new tab
+        window.location.href = url;
+    }
+}
+
 function handleStartExamClick(e) {
     if (!devicesReady) {
         e.preventDefault();
@@ -260,7 +288,9 @@ function handleStartExamClick(e) {
         {% endif %}
         return false;
     }
-    return true;
+    e.preventDefault();
+    openExamInNewTab("/student/exam/{{ exam.id }}/start");
+    return false;
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -319,7 +349,6 @@ async function requestMediaDevicesAccess() {
 
         devicesReady = true;
         startBtn.classList.remove('is-disabled');
-        startBtn.onclick = null;
 
         if (stream.getAudioTracks().length > 0) {
             startAudioMeter(stream);
@@ -365,14 +394,12 @@ function startAudioMeter(stream) {
 
 function proceedWithoutDevices() {
     if (confirm("Diqqat: Veb-kamera va mikrofon yoqilmasdan imtihon topshirilsa, ustoz ushbu sessiyani alohida shubhali deb baholashi mumkin. Davom ettirishni tasdiqlaysizmi?")) {
-        window.location.href = "/student/exam/{{ exam.id }}/start";
+        openExamInNewTab("/student/exam/{{ exam.id }}/start");
     }
 }
 
 window.addEventListener('beforeunload', () => {
-    if (animationFrameId) cancelAnimationFrame(animationFrameId);
-    if (localStream) localStream.getTracks().forEach(t => t.stop());
-    if (audioContext && audioContext.state !== 'closed') audioContext.close();
+    releasePreviewDevices();
 });
 </script>
 {% endblock %}

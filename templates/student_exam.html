@@ -3,6 +3,10 @@
 
 {% block title %}{{ exam.title }} — Imtihon Topshirish{% endblock %}
 
+{% block topbar_container_class %}w-full max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8{% endblock %}
+{% block main_container_class %}w-full max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex-1 flex flex-col{% endblock %}
+{% block footer %}{% endblock %}
+
 {% block head %}
 <style>
     .no-select {
@@ -11,11 +15,21 @@
         -moz-user-select: none;
         user-select: none;
     }
+    #questionText {
+        font-size: 1.2rem;
+        line-height: 1.6;
+    }
+    @media (min-width: 1024px) {
+        #questionText {
+            font-size: 1.325rem;
+            line-height: 1.6;
+        }
+    }
     .exam-option-card {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0.9375rem 1.125rem;
+        padding: 1rem 1.25rem;
         border-radius: var(--radius-md);
         border: 1px solid var(--border-subtle);
         background-color: var(--bg-surface);
@@ -36,34 +50,24 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-5 no-select" id="examContainer">
+<div class="flex-1 flex flex-col gap-4 no-select" id="examContainer">
 
-    <!-- Distraction-Free Fixed Exam Header -->
-    <div class="sticky top-[64px] z-30 ui-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <!-- Left: Compact Camera Preview + Exam Title -->
-        <div class="flex items-center gap-3 min-w-0">
-            <div id="cameraPreviewBox" class="relative w-16 h-12 rounded-[6px] overflow-hidden bg-slate-900 flex-shrink-0" style="border: 1px solid var(--border-strong);">
-                <video id="liveProctorVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-                <div class="absolute top-1 left-1 flex items-center gap-1 bg-slate-950/75 px-1 py-0.5 rounded-[4px] text-[9px] text-white font-medium">
-                    <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                    <span>REC</span>
-                </div>
-            </div>
-
-            <div class="min-w-0">
-                <h1 class="text-[15px] font-semibold truncate" style="color: var(--text-primary);" data-no-i18n>{{ exam.title }}</h1>
-                <div class="flex flex-wrap items-center gap-x-2 text-[12.5px]" style="color: var(--text-muted);">
-                    <span class="truncate" data-no-i18n>{{ exam.subject }}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span id="mediaStatusBadge" class="inline-flex items-center gap-1.5 whitespace-nowrap" style="color: var(--success-text);">
-                        <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
-                        <span id="mediaStatusText">Nazorat faol</span>
-                    </span>
-                </div>
+    <!-- Distraction-Free Full-Width Exam Header -->
+    <div class="sticky top-[64px] z-30 ui-card px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Left: Exam Title & Subject -->
+        <div class="min-w-0">
+            <h1 class="text-[16px] font-semibold truncate" style="color: var(--text-primary);" data-no-i18n>{{ exam.title }}</h1>
+            <div class="flex flex-wrap items-center gap-x-2 text-[12.5px]" style="color: var(--text-muted);">
+                <span class="truncate" data-no-i18n>{{ exam.subject }}</span>
+                <span aria-hidden="true">&middot;</span>
+                <span id="mediaStatusBadge" class="inline-flex items-center gap-1.5 whitespace-nowrap" style="color: var(--success-text);">
+                    <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                    <span id="mediaStatusText">Nazorat faol</span>
+                </span>
             </div>
         </div>
 
-        <!-- Right: Calm Indicators, Timer & Finish -->
+        <!-- Right: Calm Indicators, Mandatory Fullscreen Status, Timer & Finish -->
         <div class="flex flex-wrap items-center gap-2 justify-end">
             <div class="ui-badge ui-badge-neutral" title="Imtihon shaffoflik va ishonchlilik ko‘rsatkichi">
                 <span>Ishonchlilik:</span>
@@ -75,17 +79,17 @@
                 <span id="warningBadge" class="ui-mono font-semibold" style="color: var(--text-primary);">{{ session_row.warning_count }}/{{ max_warnings|default(3) }}</span>
             </div>
 
-            <button type="button" id="btnFullscreen" onclick="toggleFullscreen()"
+            <button type="button" id="btnFullscreen" onclick="enterMandatoryFullscreen()"
                     class="ui-btn ui-btn-secondary ui-btn-sm"
-                    title="To‘liq ekran rejimini yoqish">
+                    title="Majburiy to‘liq ekran rejimi">
                 {{ icon('maximize', 'w-3.5 h-3.5') }}
                 <span id="fullscreenBtnText" class="hidden sm:inline">To‘liq ekran</span>
             </button>
 
-            <div class="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-[6px] ui-mono font-semibold text-[13px]"
+            <div class="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-[6px] ui-mono font-semibold text-[14px]"
                  style="background-color: var(--bg-subtle); border: 1px solid var(--border-strong); color: var(--text-primary);"
                  role="timer" aria-live="off">
-                <span style="color: var(--text-muted);">{{ icon('clock', 'w-3.5 h-3.5') }}</span>
+                <span style="color: var(--text-muted);">{{ icon('clock', 'w-4 h-4') }}</span>
                 <span id="countdownTimer">00:00:00</span>
             </div>
 
@@ -98,66 +102,131 @@
         </div>
     </div>
 
-    <!-- Distraction-Free 2-Column Workspace (Question Panel + Navigator) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- Main Question Panel -->
-        <div class="lg:col-span-9 ui-card p-6 sm:p-8 space-y-6">
-            <div class="flex items-center justify-between gap-3 pb-4" style="border-bottom: 1px solid var(--border-subtle);">
-                <span class="ui-badge ui-badge-accent ui-mono" id="qNumberBadge">
-                    Savol <span id="currentQIndexDisplay">1</span> / {{ questions|length }}
-                </span>
+    <!-- Full-Viewport 2-Column Exam Workspace (Fills Screen Cleanly Without Dead Space) -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Left: Spacious Full-Height Question Card -->
+        <div class="lg:col-span-9 ui-card p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-8 min-h-[calc(100vh-168px)]">
+            <div class="space-y-7">
+                <div class="flex items-center justify-between gap-3 pb-4" style="border-bottom: 1px solid var(--border-subtle);">
+                    <span class="ui-badge ui-badge-accent ui-mono text-[13px] !px-3 !py-1" id="qNumberBadge">
+                        Savol <span id="currentQIndexDisplay">1</span> / {{ questions|length }}
+                    </span>
 
-                <div id="saveStatus" class="ui-badge ui-badge-success">
-                    <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
-                    <span>Saqlangan</span>
+                    <div id="saveStatus" class="ui-badge ui-badge-success">
+                        <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                        <span>Saqlangan</span>
+                    </div>
+                </div>
+
+                <div id="questionContainer" class="space-y-6" data-no-i18n>
+                    <div id="questionText" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed" data-no-i18n>
+                        Savol yuklanmoqda...
+                    </div>
+
+                    <div id="optionsContainer" class="space-y-3" data-no-i18n></div>
                 </div>
             </div>
 
-            <div id="questionContainer" class="space-y-5" data-no-i18n>
-                <div id="questionText" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed" data-no-i18n>
-                    Savol yuklanmoqda...
-                </div>
-
-                <div id="optionsContainer" class="space-y-2.5" data-no-i18n></div>
-            </div>
-
+            <!-- Bottom Navigation Bar -->
             <div class="flex items-center justify-between gap-3 pt-5" style="border-top: 1px solid var(--border-subtle);">
-                <button type="button" id="btnPrev" onclick="prevQuestion()" class="ui-btn ui-btn-secondary">
+                <button type="button" id="btnPrev" onclick="prevQuestion()" class="ui-btn ui-btn-secondary ui-btn-lg">
                     {{ icon('arrow-left', 'w-4 h-4') }}
                     <span>Oldingi savol</span>
                 </button>
 
-                <button type="button" id="btnNext" onclick="nextQuestion()" class="ui-btn ui-btn-primary">
+                <span class="hidden sm:inline text-[13px] ui-mono" style="color: var(--text-muted);" id="footerProgressText">
+                    0 / {{ questions|length }}
+                </span>
+
+                <button type="button" id="btnNext" onclick="nextQuestion()" class="ui-btn ui-btn-primary ui-btn-lg">
                     <span>Keyingi savol</span>
                     {{ icon('arrow-right', 'w-4 h-4') }}
                 </button>
             </div>
         </div>
 
-        <!-- Question Navigator Card -->
-        <aside class="lg:col-span-3 ui-card p-5 space-y-4 lg:sticky lg:top-[140px]" aria-label="Savollar navigatori">
-            <div class="flex items-center justify-between">
-                <h2 class="ui-section-title text-[14px]">Savollar navigatori</h2>
-                <span class="ui-mono text-[12px]" style="color: var(--text-muted);">{{ questions|length }} ta</span>
+        <!-- Right: Proctoring Camera + Progress + Question Navigator Sidebar -->
+        <aside class="lg:col-span-3 ui-card p-5 flex flex-col justify-between gap-5" aria-label="Savollar navigatori va nazorat">
+            <div class="space-y-5">
+                <!-- Clear Live Proctoring Camera Preview -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-[12.5px]">
+                        <span class="font-medium" style="color: var(--text-secondary);">Jonli proktoring</span>
+                        <span class="inline-flex items-center gap-1 ui-mono text-[11px] font-medium" style="color: var(--danger-text);">
+                            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                            <span>REC</span>
+                        </span>
+                    </div>
+                    <div id="cameraPreviewBox" class="relative w-full aspect-video rounded-[6px] overflow-hidden bg-slate-900" style="border: 1px solid var(--border-subtle);">
+                        <video id="liveProctorVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    </div>
+                </div>
+
+                <!-- Answered Progress Bar -->
+                <div class="space-y-1.5 pt-4" style="border-top: 1px solid var(--border-subtle);">
+                    <div class="flex items-center justify-between text-[12.5px]">
+                        <span style="color: var(--text-secondary);">Javob berilgan</span>
+                        <span class="ui-mono font-semibold" style="color: var(--text-primary);" id="sidebarProgressCount">0 / {{ questions|length }}</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                        <div id="sidebarProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 0%; background-color: var(--accent);"></div>
+                    </div>
+                </div>
+
+                <!-- Question Navigator Grid -->
+                <div class="space-y-3 pt-4" style="border-top: 1px solid var(--border-subtle);">
+                    <div class="flex items-center justify-between">
+                        <h2 class="ui-section-title text-[14px]">Savollar navigatori</h2>
+                        <span class="ui-mono text-[12px]" style="color: var(--text-muted);">{{ questions|length }} ta</span>
+                    </div>
+
+                    <div id="questionPills" class="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2"></div>
+
+                    <div class="pt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px]" style="color: var(--text-muted);">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--accent);"></span>
+                            <span>Joriy</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--success-bg); border: 1px solid var(--success-border);"></span>
+                            <span>Javob berilgan</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--bg-subtle); border: 1px solid var(--border-subtle);"></span>
+                            <span>Qolgan</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div id="questionPills" class="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-1.5"></div>
-
-            <div class="pt-3 space-y-1.5 text-[12px]" style="border-top: 1px solid var(--border-subtle); color: var(--text-muted);">
-                <div class="flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--accent);"></span>
-                    <span>Joriy</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--success-bg); border: 1px solid var(--success-border);"></span>
-                    <span>Javob berilgan</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="w-3 h-3 rounded-[3px] inline-block" style="background-color: var(--bg-subtle); border: 1px solid var(--border-subtle);"></span>
-                    <span>Qolgan</span>
-                </div>
+            <!-- Sidebar Finish CTA -->
+            <div class="pt-4" style="border-top: 1px solid var(--border-subtle);">
+                <button type="button" onclick="handleFinishExamClick()" class="ui-btn ui-btn-secondary w-full">
+                    {{ icon('check-circle', 'w-4 h-4') }}
+                    <span>Imtihonni yakunlash</span>
+                </button>
             </div>
         </aside>
+    </div>
+</div>
+
+<!-- Mandatory Fullscreen Gate Overlay (Enforces Fullscreen & Re-locks on Exit) -->
+<div id="fullscreenGateOverlay" class="ui-modal-backdrop" style="z-index: 45; background-color: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);" role="dialog" aria-modal="true" aria-labelledby="fsGateTitle">
+    <div class="ui-modal max-w-md p-6 sm:p-7 space-y-5 text-center">
+        <div class="w-12 h-12 rounded-[8px] mx-auto flex items-center justify-center"
+             style="background-color: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border);">
+            {{ icon('maximize', 'w-6 h-6') }}
+        </div>
+        <div class="space-y-1.5">
+            <h2 id="fsGateTitle" class="ui-section-title text-[17px]">To‘liq ekran rejimi talab qilinadi</h2>
+            <p id="fsGateDesc" class="ui-helper">
+                Imtihonni boshlash uchun to‘liq ekran (Fullscreen) rejimiga o‘ting. Imtihon davomida to‘liq ekrandan chiqish qoidabuzarlik sifatida qayd etiladi.
+            </p>
+        </div>
+        <button type="button" id="btnEnterFullscreenGate" onclick="enterMandatoryFullscreen()" class="ui-btn ui-btn-primary ui-btn-lg w-full">
+            {{ icon('maximize', 'w-4 h-4') }}
+            <span id="fsGateBtnLabel">To‘liq ekranga o‘tish va boshlash</span>
+        </button>
     </div>
 </div>
 
@@ -284,8 +353,58 @@ const letters = ['A', 'B', 'C', 'D'];
 
 let baselineWidthDiff = 0;
 let baselineHeightDiff = 0;
-let isIntentionalFullscreenToggle = false;
+let hasEnteredFullscreen = false;
 let snapshotTimer = null;
+
+function updateFullscreenGateUI(isInsideFs) {
+    const gate = document.getElementById('fullscreenGateOverlay');
+    const btnText = document.getElementById('fullscreenBtnText');
+    if (isInsideFs) {
+        if (gate) gate.classList.add('hidden');
+        if (btnText) btnText.innerText = "To‘liq ekran faol";
+        // Re-calibrate window chrome baseline after entering fullscreen
+        setTimeout(() => {
+            baselineWidthDiff = Math.max(0, window.outerWidth - window.innerWidth);
+            baselineHeightDiff = Math.max(0, window.outerHeight - window.innerHeight);
+        }, 300);
+    } else {
+        if (btnText) btnText.innerText = "To‘liq ekran";
+        if (gate && !isExamFinishing) {
+            if (hasEnteredFullscreen) {
+                const titleEl = document.getElementById('fsGateTitle');
+                const descEl = document.getElementById('fsGateDesc');
+                const btnEl = document.getElementById('fsGateBtnLabel');
+                if (titleEl) titleEl.textContent = "To‘liq ekran rejimidan chiqildi!";
+                if (descEl) descEl.textContent = "To‘liq ekran rejimidan chiqish qoidabuzarlik sifatida qayd etildi. Imtihonni davom ettirish uchun to‘liq ekranga qayting.";
+                if (btnEl) btnEl.textContent = "To‘liq ekranga qaytish";
+            }
+            gate.classList.remove('hidden');
+        }
+    }
+}
+
+function enterMandatoryFullscreen() {
+    if (document.fullscreenElement) {
+        hasEnteredFullscreen = true;
+        updateFullscreenGateUI(true);
+        return;
+    }
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (req) {
+        Promise.resolve(req.call(el)).then(() => {
+            hasEnteredFullscreen = true;
+            updateFullscreenGateUI(true);
+        }).catch(() => {
+            // Browser blocked auto-fullscreen before gesture; keep gate visible for 1-click entry
+            updateFullscreenGateUI(false);
+        });
+    } else {
+        // Fallback for browsers without Fullscreen API
+        hasEnteredFullscreen = true;
+        updateFullscreenGateUI(true);
+    }
+}
 
 function initExam() {
     baselineWidthDiff = Math.max(0, window.outerWidth - window.innerWidth);
@@ -298,6 +417,8 @@ function initExam() {
     initAudioProctoring();
     startHeartbeatMonitor();
     startSnapshotCapture();
+    // Try entering fullscreen automatically; if blocked by browser policy, gate overlay awaits 1 click
+    enterMandatoryFullscreen();
 }
 
 let heartbeatSeq = 0;
@@ -443,14 +564,16 @@ function nextQuestion() {
 function renderPills() {
     const pillsContainer = document.getElementById('questionPills');
     pillsContainer.innerHTML = '';
+    let answeredTotal = 0;
     questionsData.forEach((q, idx) => {
         const isAnswered = (savedAnswers[q.id] !== undefined && savedAnswers[q.id] !== null);
+        if (isAnswered) answeredTotal++;
         const isCurrent = (idx === currentIndex);
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.onclick = () => renderQuestion(idx);
         pill.textContent = idx + 1;
-        pill.className = 'h-8 text-[12px] font-medium ui-mono rounded-[6px] flex items-center justify-center transition cursor-pointer';
+        pill.className = 'h-9 text-[13px] font-medium ui-mono rounded-[6px] flex items-center justify-center transition cursor-pointer';
         if (isCurrent) {
             pill.style.backgroundColor = 'var(--accent)';
             pill.style.color = '#FFFFFF';
@@ -466,6 +589,14 @@ function renderPills() {
         }
         pillsContainer.appendChild(pill);
     });
+    const total = questionsData.length || 0;
+    const pct = total > 0 ? Math.round((answeredTotal / total) * 100) : 0;
+    const spCount = document.getElementById('sidebarProgressCount');
+    const spBar = document.getElementById('sidebarProgressBar');
+    const fpText = document.getElementById('footerProgressText');
+    if (spCount) spCount.textContent = `${answeredTotal} / ${total}`;
+    if (spBar) spBar.style.width = `${pct}%`;
+    if (fpText) fpText.textContent = `${answeredTotal} / ${total}`;
 }
 
 async function selectOption(questionId, optionIndex) {
@@ -677,18 +808,21 @@ function setupAntiCheatingListeners() {
     // 8. Active Browser Extensions Scanner & MutationObserver
     startExtensionProtection();
 
-    // 9. Fullscreen Mode Listener (never penalizes clicking the exam's own Fullscreen toggle button!)
-    document.addEventListener('fullscreenchange', () => {
-        const btnText = document.getElementById('fullscreenBtnText');
-        if (document.fullscreenElement) {
-            if (btnText) btnText.innerText = "Kichraytirish";
+    // 9. Strict Mandatory Fullscreen Enforcement: exiting fullscreen counts as a cheating strike & locks exam until restored
+    function handleFullscreenChange() {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        if (isFs) {
+            hasEnteredFullscreen = true;
+            updateFullscreenGateUI(true);
         } else {
-            if (btnText) btnText.innerText = "To‘liq ekran";
-            if (!isGracePeriod && !isAudioInitializing && !isExamFinishing && !isIntentionalFullscreenToggle) {
-                reportSuspicious('fullscreen_exit', 'Talaba to‘liq ekran (Fullscreen) rejimidan chiqdi');
+            updateFullscreenGateUI(false);
+            if (hasEnteredFullscreen && !isExamFinishing) {
+                reportSuspicious('fullscreen_exit', 'Talaba to‘liq ekran (Fullscreen) rejimidan chiqdi — qoidabuzarlik qayd etildi', true);
             }
         }
-    });
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 }
 
 function startExtensionProtection() {
@@ -1103,17 +1237,7 @@ function startSnapshotCapture() {
 }
 
 function toggleFullscreen() {
-    isIntentionalFullscreenToggle = true;
-    setTimeout(() => { isIntentionalFullscreenToggle = false; }, 700);
-    if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(err => {
-            console.warn("Fullscreen request error:", err);
-        });
-    } else {
-        if (document.exitFullscreen) {
-            document.exitFullscreen();
-        }
-    }
+    enterMandatoryFullscreen();
 }
 
 let isExamFinishing = false;
@@ -1266,6 +1390,8 @@ function showDisqualifiedModal(msg, redirectUrl) {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (audioSyncTimer) clearInterval(audioSyncTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    const gate = document.getElementById('fullscreenGateOverlay');
+    if (gate) gate.classList.add('hidden');
     hideSuspiciousToast();
     const cm = document.getElementById('cheatingModal');
     if (cm) cm.classList.add('hidden');
@@ -1336,6 +1462,9 @@ function dismissCheatingModal() {
     const modal = document.getElementById('cheatingModal');
     if (modal) modal.classList.add('hidden');
     hideSuspiciousToast();
+    if (!document.fullscreenElement && !isExamFinishing) {
+        enterMandatoryFullscreen();
+    }
 }
 
 window.onload = initExam;

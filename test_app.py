@@ -1564,25 +1564,34 @@ Javob: B"""
 
             prep_html = s_client.get('/student/exam/1/prepare').get_data(as_text=True)
             self.assertIn('majburiy', prep_html)
+            self.assertIn('target="_blank"', prep_html)
             self.assertNotIn('Kamerasiz davom etish', prep_html)
 
-            # 7. Student starts Exam 1 (verify option_items shuffled payload is rendered)
+            # 7. Student starts Exam 1 (verify option_items shuffled payload + mandatory fullscreen gate)
             exam_html = s_client.get('/student/exam/1/start', follow_redirects=True).get_data(as_text=True)
             self.assertIn('option_items', exam_html)
+            self.assertIn('id="fullscreenGateOverlay"', exam_html)
 
-            # 8. Two-Tier Anti-Cheating: 4 soft flags do NOT increment warning_count or disqualify!
-            for ev_type in ('brief_blur', 'fullscreen_exit', 'split_screen_detected', 'select_all_attempt'):
+            # 8. Two-Tier Anti-Cheating: soft flags do NOT increment warning_count; fullscreen_exit & F12 DO count as hard strikes
+            for ev_type in ('brief_blur', 'split_screen_detected', 'select_all_attempt'):
                 r_flag = s_client.post('/api/exam/1/log-cheating', json={'event_type': ev_type, 'details': 'Soft flag test'})
                 self.assertEqual(r_flag.status_code, 200)
                 self.assertEqual(r_flag.json['severity'], 'flag')
                 self.assertEqual(r_flag.json['warning_count'], 0)
                 self.assertFalse(r_flag.json['disqualified'])
 
-            # Hard strike (F12 devtools_attempt) DOES increment warning_count to 1
+            # Hard strike 1: exiting mandatory fullscreen counts as cheating (increments warning_count to 1)
+            r_fs_strike = s_client.post('/api/exam/1/log-cheating', json={'event_type': 'fullscreen_exit', 'details': 'Fullscreen rejimidan chiqdi'})
+            self.assertEqual(r_fs_strike.status_code, 200)
+            self.assertEqual(r_fs_strike.json['severity'], 'strike')
+            self.assertEqual(r_fs_strike.json['warning_count'], 1)
+            self.assertFalse(r_fs_strike.json['disqualified'])
+
+            # Hard strike 2 (F12 devtools_attempt) DOES increment warning_count to 2
             r_strike = s_client.post('/api/exam/1/log-cheating', json={'event_type': 'devtools_attempt', 'details': 'F12 bosildi'})
             self.assertEqual(r_strike.status_code, 200)
             self.assertEqual(r_strike.json['severity'], 'strike')
-            self.assertEqual(r_strike.json['warning_count'], 1)
+            self.assertEqual(r_strike.json['warning_count'], 2)
             self.assertFalse(r_strike.json['disqualified'])
 
             # 9. Periodic Webcam Snapshot upload + RBAC check

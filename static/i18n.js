@@ -3410,6 +3410,56 @@
             kaa: "Imtixannan shetletildi",
             ru: "Отстранён от экзамена",
             en: "Disqualified"
+        },
+        "Jonli proktoring": {
+            kaa: "Janlı proktoring",
+            ru: "Онлайн-прокторинг",
+            en: "Live Proctoring"
+        },
+        "Imtihonni yakunlash": {
+            kaa: "Imtixandı juwmaqlaw",
+            ru: "Завершить экзамен",
+            en: "Submit Exam"
+        },
+        "To‘liq ekran faol": {
+            kaa: "Tolıq ekran belsendi",
+            ru: "Полный экран активен",
+            en: "Fullscreen Active"
+        },
+        "To‘liq ekran rejimi talab qilinadi": {
+            kaa: "Tolıq ekran rejimi talap etiledi",
+            ru: "Требуется полноэкранный режим",
+            en: "Fullscreen Mode Required"
+        },
+        "Imtihonni boshlash uchun to‘liq ekran (Fullscreen) rejimiga o‘ting. Imtihon davomida to‘liq ekrandan chiqish qoidabuzarlik sifatida qayd etiladi.": {
+            kaa: "Imtixandı baslaw ushın tolıq ekran (Fullscreen) rejimine ótiń. Imtixan dawamında tolıq ekrannan shıǵıw qaǵıydabuzarlıq sıpatında dizimge alınadı.",
+            ru: "Перейдите в полноэкранный режим, чтобы начать экзамен. Выход из полноэкранного режима во время экзамена фиксируется как нарушение.",
+            en: "Enter fullscreen mode to begin your exam. Exiting fullscreen during the exam will be recorded as a cheating violation."
+        },
+        "To‘liq ekranga o‘tish va boshlash": {
+            kaa: "Tolıq ekranǵa ótiw hám baslaw",
+            ru: "Перейти в полный экран и начать",
+            en: "Enter Fullscreen & Start"
+        },
+        "To‘liq ekran rejimidan chiqildi!": {
+            kaa: "Tolıq ekran rejiminen shıǵıldı!",
+            ru: "Вы вышли из полноэкранного режима!",
+            en: "Exited Fullscreen Mode"
+        },
+        "To‘liq ekran rejimidan chiqish qoidabuzarlik sifatida qayd etildi. Imtihonni davom ettirish uchun to‘liq ekranga qayting.": {
+            kaa: "Tolıq ekran rejiminen shıǵıw qaǵıydabuzarlıq sıpatında dizimge alındı. Imtixandı dawam ettiriw ushın tolıq ekranǵa qaytıń.",
+            ru: "Выход из полноэкранного режима зафиксирован как нарушение. Вернитесь в полноэкранный режим, чтобы продолжить экзамен.",
+            en: "Exiting fullscreen was recorded as a violation. Return to fullscreen mode to continue your exam."
+        },
+        "To‘liq ekranga qaytish": {
+            kaa: "Tolıq ekranǵa qaytıw",
+            ru: "Вернуться в полный экран",
+            en: "Return to Fullscreen"
+        },
+        "Imtihon yangi oynada majburiy to‘liq ekran (Fullscreen) rejimida ochiladi. To‘liq ekrandan chiqish qoidabuzarlik sifatida qayd etiladi.": {
+            kaa: "Imtixan jańa aynada májbúriy tolıq ekran (Fullscreen) rejiminde ashıladı. Tolıq ekrannan shıǵıw qaǵıydabuzarlıq sıpatında dizimge alınadı.",
+            ru: "Экзамен откроется в новой вкладке в обязательном полноэкранном режиме. Выход из полноэкранного режима фиксируется как нарушение.",
+            en: "The exam opens in a new tab in mandatory fullscreen mode. Exiting fullscreen will be recorded as a cheating violation."
         }
     };
 
