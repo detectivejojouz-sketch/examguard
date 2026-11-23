@@ -249,6 +249,7 @@
 <script>
 const REQUIRE_CAMERA = {{ 1 if exam.require_camera else 0 }};
 let devicesReady = false;
+let isLaunchingExam = false;
 let localStream = null;
 let audioContext = null;
 let analyser = null;
@@ -269,11 +270,24 @@ function releasePreviewDevices() {
     }
 }
 
+function lockPrepareAfterLaunch() {
+    isLaunchingExam = true;
+    const startBtn = document.getElementById('btnStartExam');
+    if (startBtn) startBtn.classList.add('is-disabled');
+    // Redirect this background prepare tab cleanly to the dashboard so it cannot launch a second session
+    setTimeout(() => {
+        window.location.href = '/student/dashboard';
+    }, 600);
+}
+
 function openExamInNewTab(url) {
+    if (isLaunchingExam) return;
     releasePreviewDevices();
     const w = window.open(url, '_blank', 'noopener');
-    if (!w) {
-        // Fallback if browser popup blocker prevented opening a new tab
+    if (w) {
+        lockPrepareAfterLaunch();
+    } else {
+        isLaunchingExam = true;
         window.location.href = url;
     }
 }
@@ -288,9 +302,14 @@ function handleStartExamClick(e) {
         {% endif %}
         return false;
     }
-    e.preventDefault();
-    openExamInNewTab("/student/exam/{{ exam.id }}/start");
-    return false;
+    if (isLaunchingExam) {
+        e.preventDefault();
+        return false;
+    }
+    // Release preview devices and let the native <a target="_blank"> open strictly one tab
+    releasePreviewDevices();
+    lockPrepareAfterLaunch();
+    return true;
 }
 
 window.addEventListener('DOMContentLoaded', async () => {

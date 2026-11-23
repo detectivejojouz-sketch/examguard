@@ -801,18 +801,24 @@ def start_exam(exam_id):
         flash("Ushbu imtihonga hali savollar qo‘shilmagan. O‘qituvchi savollarni yuklagach qayta urinib ko‘ring.", "warning")
         return redirect(url_for("student_dashboard"))
 
-    # Initialize new session with server timer (FSR-08)
+    # Initialize new session atomically with server timer (FSR-08); UNIQUE(exam_id, student_id) prevents race duplicates
     now = datetime.now()
     expires_at = now + timedelta(minutes=exam["duration_minutes"])
 
     now_str = now.strftime("%Y-%m-%d %H:%M:%S")
     cursor.execute("""
-    INSERT INTO student_exams (exam_id, student_id, started_at, expires_at, status, last_heartbeat_at, heartbeat_seq)
+    INSERT OR IGNORE INTO student_exams (exam_id, student_id, started_at, expires_at, status, last_heartbeat_at, heartbeat_seq)
     VALUES (?, ?, ?, ?, 'in_progress', ?, 0);
     """, (exam_id, student_id, now_str, expires_at.strftime("%Y-%m-%d %H:%M:%S"), now_str))
-    
+    inserted_new = cursor.rowcount > 0
     conn.commit()
-    # conn closed by teardown
+
+    if not inserted_new:
+        cursor.execute("SELECT status FROM student_exams WHERE exam_id = ? AND student_id = ?;", (exam_id, student_id))
+        race_row = cursor.fetchone()
+        if race_row and race_row["status"] in ("completed", "submitted", "disqualified"):
+            return redirect(url_for("exam_result", exam_id=exam_id))
+        return redirect(url_for("take_exam", exam_id=exam_id))
 
     log_audit("EXAM_STARTED", f"Talaba imtihonni boshladi: '{exam['title']}'", session.get("username", "Talaba"), student_id, request.remote_addr)
     return redirect(url_for("take_exam", exam_id=exam_id))

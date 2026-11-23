@@ -134,7 +134,8 @@ def init_db():
         heartbeat_seq INTEGER DEFAULT 0,
         FOREIGN KEY (exam_id) REFERENCES exams(id),
         FOREIGN KEY (student_id) REFERENCES users(id),
-        FOREIGN KEY (score_edited_by) REFERENCES users(id)
+        FOREIGN KEY (score_edited_by) REFERENCES users(id),
+        UNIQUE(exam_id, student_id)
     );
     """)
 
@@ -259,6 +260,39 @@ def init_db():
     cursor.execute(
         "UPDATE exams SET scheduled_start = '2026-01-01 08:00', scheduled_end = '2027-12-31 22:00' WHERE id = 1 AND scheduled_start IS NULL;"
     )
+
+    # Deduplicate any accidental duplicate (exam_id, student_id) rows from concurrent starts,
+    # prioritizing finalized/disqualified sessions, then enforce a strict UNIQUE index.
+    cursor.execute("""
+    SELECT exam_id, student_id
+    FROM student_exams
+    GROUP BY exam_id, student_id
+    HAVING COUNT(*) > 1;
+    """)
+    dup_pairs = cursor.fetchall()
+    for pair in dup_pairs:
+        cursor.execute("""
+        SELECT id FROM student_exams
+        WHERE exam_id = ? AND student_id = ?
+        ORDER BY
+            CASE status
+                WHEN 'disqualified' THEN 0
+                WHEN 'completed' THEN 1
+                WHEN 'submitted' THEN 2
+                ELSE 3
+            END ASC,
+            warning_count DESC,
+            score DESC,
+            id ASC;
+        """, (pair["exam_id"], pair["student_id"]))
+        ids = [r["id"] for r in cursor.fetchall()]
+        for drop_id in ids[1:]:
+            cursor.execute("DELETE FROM exam_snapshots WHERE student_exam_id = ?;", (drop_id,))
+            cursor.execute("DELETE FROM student_answers WHERE student_exam_id = ?;", (drop_id,))
+            cursor.execute("DELETE FROM cheating_logs WHERE student_exam_id = ?;", (drop_id,))
+            cursor.execute("DELETE FROM student_exams WHERE id = ?;", (drop_id,))
+
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_student_exams_unique_pair ON student_exams (exam_id, student_id);")
 
     # Backfill SHA-256 hash chain for any legacy audit_logs rows before enabling immutable UPDATE trigger
     cursor.execute("SELECT COUNT(*) as cnt FROM audit_logs WHERE row_hash IS NULL;")

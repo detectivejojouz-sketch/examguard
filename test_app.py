@@ -1833,6 +1833,14 @@ Javob: B"""
             # Exam was preserved and reassigned to admin; score_edited_by was nulled safely
             ex_after = conn.execute("SELECT created_by FROM exams WHERE id = ?;", (zero_q_exam_id,)).fetchone()
             se_after = conn.execute("SELECT score_edited_by FROM student_exams WHERE id = ?;", (fin_sess['id'],)).fetchone()
+
+            # 9. UNIQUE(exam_id, student_id) enforces strictly 1 session per student+exam (no duplicate dashboard rows!)
+            import sqlite3 as _sqlite3
+            with self.assertRaises(_sqlite3.IntegrityError):
+                conn.execute(
+                    "INSERT INTO student_exams (exam_id, student_id, expires_at, status) VALUES (1, ?, '2027-12-31 23:59:59', 'in_progress');",
+                    (s_id,)
+                )
             conn.close()
             self.assertIsNotNone(ex_after)
             self.assertIsNone(se_after['score_edited_by'])
