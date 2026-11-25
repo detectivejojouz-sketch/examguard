@@ -392,6 +392,7 @@
                                 </td>
                                 <td class="text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5 justify-end">
+                                        {% if sub.status in ('completed', 'submitted') %}
                                         <button type="button"
                                                 data-session-id="{{ sub.id }}"
                                                 data-student-name="{{ sub.student_name|e }}"
@@ -401,6 +402,7 @@
                                             {{ icon('edit', 'w-3.5 h-3.5') }}
                                             <span>Baho</span>
                                         </button>
+                                        {% endif %}
                                         {% if sub.status != 'disqualified' %}
                                         <button type="button"
                                                 data-session-id="{{ sub.id }}"
@@ -830,8 +832,9 @@ async function verifyMediaIntegrityUI(mediaUrl) {
         const res = await fetch(`/api/session/${match[1]}/verify-media`);
         const data = await res.json();
         if (data.ok && data.verified) {
+            const safeHash = String(data.computed_hash || '').replace(/[^a-fA-F0-9]/g, '');
             badge.className = 'ui-alert ui-alert-success block space-y-1 text-[12.5px]';
-            badge.innerHTML = `<div class="font-semibold">SHA-256 Raqamli Dalil Tasdiqlandi</div><div class="ui-mono text-[11px] break-all opacity-85">SHA-256: ${data.computed_hash}</div>`;
+            badge.innerHTML = `<div class="font-semibold">SHA-256 Raqamli Dalil Tasdiqlandi</div><div class="ui-mono text-[11px] break-all opacity-85">SHA-256: ${safeHash}</div>`;
         } else {
             badge.className = 'ui-alert ui-alert-error text-[12.5px]';
             badge.textContent = data.message || 'Media fayl imzosi tasdiqlanmadi!';
@@ -906,12 +909,13 @@ async function viewSessionSnapshots(sessionId, studentName) {
         const res = await fetch(`/api/session/${sessionId}/snapshots`);
         const data = await res.json();
         if (data.ok && data.snapshots && data.snapshots.length > 0) {
+            const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             grid.innerHTML = data.snapshots.map((sn, i) => `
                 <div class="rounded-[6px] overflow-hidden" style="border: 1px solid var(--border-subtle); background-color: var(--bg-subtle);">
-                    <img src="${sn.url}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
+                    <img src="${escAttr(sn.url)}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
                     <div class="p-2 ui-mono text-[11px] flex justify-between items-center" style="color: var(--text-secondary);" data-no-i18n>
-                        <span>#${i+1} · ${sn.captured_at}</span>
-                        <span style="color: var(--success-text);" title="SHA-256: ${sn.sha256_hash}">SHA</span>
+                        <span>#${i+1} · ${escAttr(sn.captured_at)}</span>
+                        <span style="color: var(--success-text);" title="SHA-256: ${escAttr(sn.sha256_hash)}">SHA</span>
                     </div>
                 </div>
             `).join('');
@@ -958,6 +962,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const chartLabels = Object.keys(cheatingCounts).map(k => tr(labelsMap[k] || k));
         const chartValues = Object.values(cheatingCounts);
 
+        const rootStyle = getComputedStyle(document.documentElement);
+        const chartTextColor = (rootStyle.getPropertyValue('--text-secondary') || '#475569').trim();
+        const chartGridColor = (rootStyle.getPropertyValue('--border-subtle') || '#E2E8F0').trim();
+
         const ctx1 = document.getElementById('cheatingChart');
         const empty1 = document.getElementById('cheatingChartEmpty');
         if (ctx1) {
@@ -977,7 +985,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         responsive: true,
                         maintainAspectRatio: false,
                         cutout: '62%',
-                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+                        plugins: { legend: { position: 'bottom', labels: { color: chartTextColor, boxWidth: 10, font: { size: 11 } } } }
                     }
                 });
             } else {
@@ -1004,10 +1012,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         responsive: true,
                         maintainAspectRatio: false,
                         scales: {
-                            y: { beginAtZero: true, max: 100, ticks: { font: { size: 11 } } },
-                            x: { ticks: { font: { size: 11 } } }
+                            y: { beginAtZero: true, max: 100, grid: { color: chartGridColor }, ticks: { color: chartTextColor, font: { size: 11 } } },
+                            x: { grid: { display: false }, ticks: { color: chartTextColor, font: { size: 11 } } }
                         },
-                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+                        plugins: { legend: { position: 'bottom', labels: { color: chartTextColor, boxWidth: 10, font: { size: 11 } } } }
                     }
                 });
             } else {

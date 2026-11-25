@@ -1110,16 +1110,32 @@ async function verifyAuditChainLive() {
         const data = await res.json();
         if (data.valid) {
             banner.className = 'ui-alert ui-alert-success';
-            banner.innerHTML = `<span>${data.message}</span><span class="ui-mono text-[12px] opacity-85">Oxirgi blok imzosi: ${(data.latest_hash || '').substring(0, 20)}...</span>`;
+            banner.textContent = '';
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = data.message || '';
+            const hashSpan = document.createElement('span');
+            hashSpan.className = 'ui-mono text-[12px] opacity-85';
+            hashSpan.textContent = `Oxirgi blok imzosi: ${String(data.latest_hash || '').substring(0, 20)}...`;
+            banner.appendChild(msgSpan);
+            banner.appendChild(hashSpan);
         } else {
             banner.className = 'ui-alert ui-alert-error';
-            banner.textContent = data.message;
+            banner.textContent = data.message || '';
         }
     } catch (e) {
         banner.className = 'ui-alert ui-alert-error';
         banner.textContent = "Tekshiruv vaqtida server xatoligi yuz berdi.";
     }
 }
+
+window.addEventListener('pageshow', () => {
+    const btn = document.getElementById('btnSaveSettings');
+    const lbl = document.getElementById('btnSaveSettingsLabel');
+    if (btn && lbl) {
+        btn.disabled = false;
+        lbl.textContent = 'Sozlamalarni Saqlash';
+    }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     let savedTab = 'overview';

@@ -282,9 +282,11 @@ def login_required(role=None):
 
             conn = get_db()
             cursor = conn.cursor()
-            cursor.execute("SELECT id, username, role, current_session_token, must_change_password FROM users WHERE id = ?;", (session["user_id"],))
+            cursor.execute(
+                "SELECT id, username, role, current_session_token, session_expires_at, must_change_password FROM users WHERE id = ?;",
+                (session["user_id"],)
+            )
             user = cursor.fetchone()
-            # conn closed by teardown
 
             if not user:
                 session.clear()
@@ -293,9 +295,47 @@ def login_required(role=None):
 
             # Single Active Session verification (FSR-06)
             if user["current_session_token"] != session["session_token"]:
+                dev_tok = session.get("device_token")
                 session.clear()
+                if dev_tok:
+                    session["device_token"] = dev_tok
                 flash("Xavfsizlik ogohlantirishi: Hisobingizga boshqa qurilmadan kirildi va ushbu sessiya yakunlandi.", "error")
                 return redirect(url_for("login"))
+
+            # Server-side idle session timeout enforcement & sliding window refresh (NFSR-11)
+            now_dt = datetime.now()
+            now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+            db_sess_exp = user["session_expires_at"] if "session_expires_at" in user.keys() else None
+            if db_sess_exp and now_str > db_sess_exp:
+                cursor.execute("""
+                UPDATE users
+                SET current_session_token = NULL, session_device_fp = NULL, session_expires_at = NULL
+                WHERE id = ? AND current_session_token = ?;
+                """, (user["id"], session["session_token"]))
+                conn.commit()
+                dev_tok = session.get("device_token")
+                session.clear()
+                if dev_tok:
+                    session["device_token"] = dev_tok
+                flash("Faoliyatsizlik sababli sessiya vaqti tugadi. Iltimos, qaytadan tizimga kiring.", "warning")
+                return redirect(url_for("login"))
+
+            timeout_mins = get_system_setting_int("session_timeout_minutes", 15)
+            new_exp_dt = now_dt + timedelta(minutes=timeout_mins)
+            should_refresh_exp = not db_sess_exp
+            if db_sess_exp and not should_refresh_exp:
+                try:
+                    cur_exp_dt = datetime.strptime(db_sess_exp, "%Y-%m-%d %H:%M:%S")
+                    if (new_exp_dt - cur_exp_dt).total_seconds() >= 15:
+                        should_refresh_exp = True
+                except ValueError:
+                    should_refresh_exp = True
+            if should_refresh_exp:
+                cursor.execute(
+                    "UPDATE users SET session_expires_at = ? WHERE id = ?;",
+                    (new_exp_dt.strftime("%Y-%m-%d %H:%M:%S"), user["id"])
+                )
+                conn.commit()
 
             # Force password change on first login if required by administrator
             if "must_change_password" in user.keys() and user["must_change_password"]:
@@ -351,12 +391,12 @@ def login():
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
-        password = request.form.get("password", "").strip()
+        password = request.form.get("password", "")
         ip_addr = request.remote_addr
 
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM users WHERE username = ?;", (username,))
+        cursor.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?);", (username,))
         user = cursor.fetchone()
         # conn closed by teardown
 
@@ -372,7 +412,7 @@ def login():
 
         # 2. Check password with bcrypt (NFSR-01)
         if not verify_password(password, user["password_hash"]):
-            register_failed_attempt(user["id"], ip_addr, username)
+            register_failed_attempt(user["id"], ip_addr, user["username"])
             flash("Foydalanuvchi nomi yoki parol noto‘g‘ri.", "error")
             return render_template("login.html")
 
@@ -595,19 +635,38 @@ def change_password():
 @app.route("/logout")
 def logout():
     uid = session.get("user_id") or session.get("pending_2fa_user_id")
+    sess_tok = session.get("session_token")
+    pending_tok = session.get("pending_2fa_token")
     device_token = session.get("device_token")
-    if "user_id" in session:
-        log_audit("USER_LOGOUT", "Foydalanuvchi sessiyani yakunladi", session.get("username", "Foydalanuvchi"), session.get("user_id"), request.remote_addr)
     if uid:
         conn = get_db()
-        conn.execute("""
-        UPDATE users
-        SET current_session_token = NULL, pending_2fa_token = NULL,
-            session_device_fp = NULL, session_expires_at = NULL,
-            otp_code = NULL, otp_expires_at = NULL
-        WHERE id = ?;
-        """, (uid,))
-        conn.commit()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, username, current_session_token, pending_2fa_token FROM users WHERE id = ?;",
+            (uid,)
+        )
+        u_row = cursor.fetchone()
+        if u_row:
+            changed = False
+            # Only invalidate the DB active session if THIS cookie actually owns the active session token
+            if sess_tok and u_row["current_session_token"] == sess_tok:
+                cursor.execute("""
+                UPDATE users
+                SET current_session_token = NULL, session_device_fp = NULL, session_expires_at = NULL
+                WHERE id = ? AND current_session_token = ?;
+                """, (uid, sess_tok))
+                changed = True
+                log_audit("USER_LOGOUT", "Foydalanuvchi sessiyani yakunladi", u_row["username"], uid, request.remote_addr)
+            # Only clear pending 2FA state if THIS cookie initiated that pending 2FA flow
+            if pending_tok and u_row["pending_2fa_token"] == pending_tok:
+                cursor.execute("""
+                UPDATE users
+                SET pending_2fa_token = NULL, otp_code = NULL, otp_expires_at = NULL
+                WHERE id = ? AND pending_2fa_token = ?;
+                """, (uid, pending_tok))
+                changed = True
+            if changed:
+                conn.commit()
     session.clear()
     if device_token:
         session["device_token"] = device_token
@@ -1432,7 +1491,8 @@ def stream_video(session_id):
     """, (session_id,))
     sess = cursor.fetchone()
 
-    video_file = (sess["video_file"] or sess["audio_file"]) if sess else None
+    raw_video_file = (sess["video_file"] or sess["audio_file"]) if sess else None
+    video_file = os.path.basename(raw_video_file) if raw_video_file else None
     if not sess or not video_file:
         abort(404)
 
@@ -1487,7 +1547,8 @@ def stream_audio(session_id):
     """, (session_id,))
     sess = cursor.fetchone()
 
-    target_file = (sess["audio_file"] or sess["video_file"]) if sess else None
+    raw_target_file = (sess["audio_file"] or sess["video_file"]) if sess else None
+    target_file = os.path.basename(raw_target_file) if raw_target_file else None
     if not sess or not target_file:
         abort(404)
 
@@ -1537,7 +1598,7 @@ def finish_exam(exam_id):
     conn = get_db()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id, status, audio_file, warning_count FROM student_exams WHERE exam_id = ? AND student_id = ?;", (exam_id, student_id))
+    cursor.execute("SELECT id, status, expires_at, audio_file, warning_count FROM student_exams WHERE exam_id = ? AND student_id = ?;", (exam_id, student_id))
     sess = cursor.fetchone()
 
     if not sess:
@@ -1546,6 +1607,15 @@ def finish_exam(exam_id):
 
     if sess["status"] in ("completed", "submitted", "disqualified"):
         return redirect(url_for("exam_result", exam_id=exam_id))
+
+    # Guard GET /finish-auto against premature cross-site GET auto-submission while timer still has >10s left
+    if request.method == "GET" and sess["expires_at"]:
+        try:
+            exp_dt = datetime.strptime(sess["expires_at"], "%Y-%m-%d %H:%M:%S")
+            if (exp_dt - datetime.now()).total_seconds() > 10:
+                return redirect(url_for("take_exam", exam_id=exam_id))
+        except ValueError:
+            pass
 
     # Check if video or audio recording was uploaded with finish form
     media_file = (
@@ -1886,6 +1956,15 @@ def export_exam_results_csv(exam_id):
     """, (exam_id,))
     rows = cursor.fetchall()
 
+    def _sanitize_csv_cell(val):
+        """Neutralize CSV/Excel formula injection (DDE) on untrusted string cells."""
+        if val is None:
+            return ""
+        s = str(val)
+        if s and s != "-" and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + s
+        return s
+
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow([
@@ -1904,9 +1983,9 @@ def export_exam_results_csv(exam_id):
         reason = r["disqualification_reason"] or r["score_edit_reason"] or ""
         writer.writerow([
             idx,
-            r["student_name"],
-            r["student_username"],
-            r["student_group"] or "-",
+            _sanitize_csv_cell(r["student_name"]),
+            _sanitize_csv_cell(r["student_username"]),
+            _sanitize_csv_cell(r["student_group"] or "-"),
             status_map.get(r["status"], r["status"]),
             r["score"] if r["score"] is not None else 0.0,
             r["original_score"] if r["original_score"] is not None else (r["score"] or 0.0),
@@ -1914,7 +1993,7 @@ def export_exam_results_csv(exam_id):
             r["warning_count"] or 0,
             r["flag_count"] or 0,
             r["started_at"] or "",
-            reason
+            _sanitize_csv_cell(reason)
         ])
 
     log_audit("EXAM_RESULTS_EXPORTED", f"'{exam['title']}' imtihoni natijalari CSV/Excel formatida yuklab olindi ({len(rows)} ta yozuv)", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
@@ -2126,6 +2205,15 @@ def edit_score():
     if not _can_teacher_manage_exam(teacher_row, sess):
         log_audit("ACCESS_DENIED_SCORE_EDIT", f"O‘qituvchi boshqa fan imtihon bahosini o‘zgartirishga urindi (Sessiya ID: {session_id})", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
         flash("Ruxsat rad etildi: Siz faqat o‘zingizga biriktirilgan fan imtihonlari va baholarini boshqara olasiz!", "error")
+        return redirect(url_for("teacher_dashboard"))
+
+    if sess["status"] == "disqualified":
+        log_audit("SCORE_EDIT_BLOCKED_DISQUALIFIED", f"Chetlashtirilgan talaba '{sess['student_name']}' bahosini o‘zgartirish rad etildi (Sessiya ID: {session_id})", session.get("username", "O‘qituvchi"), teacher_id, request.remote_addr)
+        flash("Xatolik: Chetlashtirilgan talabaning bahosini o‘zgartirish taqiqlangan!", "error")
+        return redirect(url_for("teacher_dashboard"))
+
+    if sess["status"] == "in_progress":
+        flash("Xatolik: Talaba hali imtihonni yakunlamagan.", "error")
         return redirect(url_for("teacher_dashboard"))
 
     old_score = sess["score"]
@@ -2415,7 +2503,8 @@ def verify_session_media_integrity(session_id):
         if not _can_teacher_manage_exam(t_row, sess):
             abort(403)
 
-    target_file = sess["video_file"] or sess["audio_file"]
+    raw_target_file = sess["video_file"] or sess["audio_file"]
+    target_file = os.path.basename(raw_target_file) if raw_target_file else None
     stored_hash = sess["video_hash"] or sess["audio_hash"]
 
     if not target_file:
@@ -2961,7 +3050,7 @@ def delete_user(user_id):
         for fname, directory in ((mr["video_file"], VIDEO_RECORDINGS_DIR), (mr["audio_file"], AUDIO_RECORDINGS_DIR)):
             if fname:
                 try:
-                    p = os.path.join(directory, fname)
+                    p = os.path.join(directory, os.path.basename(fname))
                     if os.path.isfile(p):
                         os.remove(p)
                 except OSError:
@@ -3020,7 +3109,7 @@ def update_teacher_subject():
     flash(f"{role_label} '{u_row['full_name']}' uchun biriktirilgan fan '{assigned_subject}' etib belgilandi.", "success")
     return redirect(url_for("admin_dashboard"))
 
-@app.route("/admin/user/<int:user_id>/unblock", methods=["POST", "GET"])
+@app.route("/admin/user/<int:user_id>/unblock", methods=["POST"])
 @login_required(role="admin")
 def unblock_user(user_id):
     conn = get_db()
@@ -3073,15 +3162,23 @@ def update_settings():
     flash("Xavfsizlik sozlamalari yangilandi.", "success")
     return redirect(url_for("admin_dashboard"))
 
-@app.route("/admin/backup", methods=["POST", "GET"])
+@app.route("/admin/backup", methods=["POST"])
 @login_required(role="admin")
 def backup_database():
-    """Database Backup generator (NFSR-10)"""
+    """Consistent WAL-safe SQLite Online Database Backup generator (NFSR-10)"""
+    import sqlite3
     backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
     os.makedirs(backup_dir, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     backup_file = os.path.join(backup_dir, f"exam_backup_{timestamp}.db")
-    shutil.copy2(DB_PATH, backup_file)
+
+    src_conn = get_db()
+    dst_conn = sqlite3.connect(backup_file)
+    try:
+        with dst_conn:
+            src_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
 
     log_audit("DATABASE_BACKUP_CREATED", f"Ma'lumotlar bazasining zaxira nusxasi olindi: {os.path.basename(backup_file)}", session.get("username", "Admin"), session.get("user_id"), request.remote_addr)
     flash(f"Zaxira nusxa muvaffaqiyatli yaratildi: backups/{os.path.basename(backup_file)}", "success")

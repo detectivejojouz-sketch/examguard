@@ -3460,6 +3460,26 @@
             kaa: "Imtixan jańa aynada májbúriy tolıq ekran (Fullscreen) rejiminde ashıladı. Tolıq ekrannan shıǵıw qaǵıydabuzarlıq sıpatında dizimge alınadı.",
             ru: "Экзамен откроется в новой вкладке в обязательном полноэкранном режиме. Выход из полноэкранного режима фиксируется как нарушение.",
             en: "The exam opens in a new tab in mandatory fullscreen mode. Exiting fullscreen will be recorded as a cheating violation."
+        },
+        "Faoliyatsizlik sababli sessiya vaqti tugadi. Iltimos, qaytadan tizimga kiring.": {
+            kaa: "Háreketsizlik sebepli sessiya waqtı tawsıldı. Ótinish, qaytadan sistemaǵa kiriń.",
+            ru: "Время сессии истекло из-за неактивности. Пожалуйста, войдите в систему заново.",
+            en: "Your session expired due to inactivity. Please sign in again."
+        },
+        "Xatolik: Chetlashtirilgan talabaning bahosini o‘zgartirish taqiqlangan!": {
+            kaa: "Qátelik: Shetletilgen studenttiń bahasın ózgertiw qadaǵan etilgen!",
+            ru: "Ошибка: Изменение оценки отстранённого студента запрещено!",
+            en: "Error: Modifying the score of a disqualified student is prohibited!"
+        },
+        "Xatolik: Talaba hali imtihonni yakunlamagan.": {
+            kaa: "Qátelik: Student ele imtixandı juwmaqlamaǵan.",
+            ru: "Ошибка: Студент ещё не завершил экзамен.",
+            en: "Error: The student has not finished the exam yet."
+        },
+        "Saqlandi": {
+            kaa: "Saqlandı",
+            ru: "Сохранено",
+            en: "Saved"
         }
     };
 

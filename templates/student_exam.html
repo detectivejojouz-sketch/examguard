@@ -444,6 +444,8 @@ async function sendHeartbeat() {
         if (!res.ok) return;
         const data = await res.json();
         if (data.status === 'expired' && data.redirect_url) {
+            isExamFinishing = true;
+            if (countdownInterval) clearInterval(countdownInterval);
             if (heartbeatTimer) clearInterval(heartbeatTimer);
             if (audioSyncTimer) clearInterval(audioSyncTimer);
             if (snapshotTimer) clearInterval(snapshotTimer);
@@ -451,6 +453,7 @@ async function sendHeartbeat() {
             return;
         }
         if (data.disqualified) {
+            if (countdownInterval) clearInterval(countdownInterval);
             if (heartbeatTimer) clearInterval(heartbeatTimer);
             if (audioSyncTimer) clearInterval(audioSyncTimer);
             if (snapshotTimer) clearInterval(snapshotTimer);
@@ -608,7 +611,8 @@ async function selectOption(questionId, optionIndex) {
     renderPills();
 
     const statusEl = document.getElementById('saveStatus');
-    statusEl.innerHTML = '<span class="text-amber-600 flex items-center"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block mr-2 animate-pulse"></span>Saqlanmoqda...</span>';
+    statusEl.className = 'ui-badge ui-badge-warning';
+    statusEl.innerHTML = '<span class="ui-status-dot animate-pulse" style="background-color: var(--warning-dot);"></span><span>Saqlanmoqda...</span>';
 
     try {
         const res = await fetch(`/api/exam/${examId}/save-answer`, {
@@ -618,15 +622,19 @@ async function selectOption(questionId, optionIndex) {
         });
         const data = await res.json();
         if (data.status === 'ok') {
+            statusEl.className = 'ui-badge ui-badge-success';
             statusEl.innerHTML = '<span class="ui-status-dot" style="background-color: var(--success-dot);"></span><span>Saqlandi</span>';
         } else if (data.disqualified) {
-            statusEl.innerHTML = '<span class="text-red-600 font-extrabold">Chetlatildi</span>';
+            statusEl.className = 'ui-badge ui-badge-danger';
+            statusEl.innerHTML = '<span class="ui-status-dot" style="background-color: var(--danger-dot);"></span><span>Chetlatildi</span>';
             showDisqualifiedModal(data.message || "3 ta ogohlantirish sababli imtihondan chetlashtirildingiz.", data.redirect_url || `/student/exam/${examId}/result`);
         } else {
-            statusEl.innerHTML = '<span class="text-red-500">Xatolik</span>';
+            statusEl.className = 'ui-badge ui-badge-danger';
+            statusEl.innerHTML = '<span class="ui-status-dot" style="background-color: var(--danger-dot);"></span><span>Xatolik</span>';
         }
     } catch (e) {
-        statusEl.innerHTML = '<span class="text-red-500">Tarmoq xatosi</span>';
+        statusEl.className = 'ui-badge ui-badge-danger';
+        statusEl.innerHTML = '<span class="ui-status-dot" style="background-color: var(--danger-dot);"></span><span>Tarmoq xatosi</span>';
     }
 }
 
@@ -634,6 +642,7 @@ async function selectOption(questionId, optionIndex) {
 let isGracePeriod = true;
 let isAudioInitializing = true;
 let audioSyncTimer = null;
+let countdownInterval = null;
 let lastSuspiciousTime = 0;
 let isReportingSuspicious = false;
 let toastTimeout = null;
@@ -646,11 +655,21 @@ setTimeout(() => {
 
 function startServerCountdown() {
     const timerEl = document.getElementById('countdownTimer');
+    let isAutoSubmitting = false;
     async function update() {
+        if (isExamFinishing || isAutoSubmitting) return;
         if (remainingSeconds <= 0) {
+            isAutoSubmitting = true;
+            isExamFinishing = true;
+            if (countdownInterval) clearInterval(countdownInterval);
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            if (snapshotTimer) clearInterval(snapshotTimer);
+            if (audioSyncTimer) clearInterval(audioSyncTimer);
             timerEl.innerText = "00:00:00";
             showSavingOverlay("Imtihon vaqti tugadi", "Audio nazorat yozuvi va natijalar serverga saqlanmoqda...");
-            if (audioSyncTimer) clearInterval(audioSyncTimer);
+            if (document.fullscreenElement) {
+                try { await document.exitFullscreen(); } catch (e) {}
+            }
             try {
                 await Promise.race([
                     syncAudioBuffer(true),
@@ -669,25 +688,25 @@ function startServerCountdown() {
         remainingSeconds--;
     }
     update();
-    setInterval(update, 1000);
+    countdownInterval = setInterval(update, 1000);
 }
 
 function setupAntiCheatingListeners() {
     // 1. Tab switching / Window minimize
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-            if (isGracePeriod || isAudioInitializing) return;
+            if (!hasEnteredFullscreen || isGracePeriod || isAudioInitializing || isExamFinishing) return;
             reportSuspicious('window_hidden', 'Imtihon sahifasidan boshqa vkladkaga o‘tildi yoki oyna yashirildi');
         }
     });
 
     // 2. Fair Window blur: brief focus loss (< 1.5s, e.g. OS notification) -> Soft Flag; sustained blur -> Hard Strike
     window.addEventListener('blur', () => {
-        if (isGracePeriod || isAudioInitializing || isExamFinishing) return;
+        if (!hasEnteredFullscreen || isGracePeriod || isAudioInitializing || isExamFinishing) return;
         if (document.hidden) return;
         const blurStart = Date.now();
         setTimeout(() => {
-            if (isExamFinishing || document.hidden) return;
+            if (!hasEnteredFullscreen || isExamFinishing || document.hidden) return;
             if (!document.hasFocus()) {
                 reportSuspicious('window_blur', 'Imtihon oynasidan boshqa dasturga o‘tildi (Alt+Tab / Oyna almashinuvi)');
             } else if (Date.now() - blurStart >= 350) {
@@ -772,7 +791,7 @@ function setupAntiCheatingListeners() {
 
     // 7. Window resize / Split-Screen / DevTools dock detection (baseline-calibrated to avoid sidebar/zoom false positives)
     function checkWindowSplitOrResize() {
-        if (isGracePeriod || isAudioInitializing || isExamFinishing) return;
+        if (!hasEnteredFullscreen || isGracePeriod || isAudioInitializing || isExamFinishing) return;
         
         const screenW = screen.availWidth || screen.width;
         const screenH = screen.availHeight || screen.height;
@@ -1280,6 +1299,8 @@ async function executeExamFinish() {
         }
     }
 
+    if (countdownInterval) clearInterval(countdownInterval);
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (audioSyncTimer) clearInterval(audioSyncTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
 
@@ -1327,17 +1348,33 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
     }
 
     const now = Date.now();
-    // Micro-debounce: 3.5s for continuous state events (camera/voice/split-screen), 600ms for action events
-    const minCooldown = (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit', 'brief_blur'].includes(eventType)) ? 3500 : 600;
+    // Cross-event deduplication: a single Alt+Tab / Win / Esc exit from Fullscreen must count as strictly 1 strike
+    if (['window_hidden', 'window_blur', 'brief_blur', 'split_screen_detected'].includes(eventType) &&
+        lastEventTimes['fullscreen_exit'] && (now - lastEventTimes['fullscreen_exit'] < 2500)) {
+        return;
+    }
+    if (eventType === 'fullscreen_exit' && (
+        (lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 2000)) ||
+        (lastEventTimes['window_blur'] && (now - lastEventTimes['window_blur'] < 2000))
+    )) {
+        return;
+    }
+    // If tab just switched (window_hidden), ignore redundant blur within 2 seconds
+    if ((eventType === 'window_blur' || eventType === 'brief_blur') && lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 2000)) {
+        return;
+    }
+
+    // Per-event cooldown: 3.5s for continuous state events, 2.5s for PrintScreen keydown+keyup pair, 600ms for discrete actions
+    let minCooldown = 600;
+    if (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit', 'brief_blur'].includes(eventType)) {
+        minCooldown = 3500;
+    } else if (eventType === 'screenshot_attempt') {
+        minCooldown = 2500;
+    }
     if (lastEventTimes[eventType] && (now - lastEventTimes[eventType] < minCooldown)) {
         return;
     }
     lastEventTimes[eventType] = now;
-
-    // If tab just switched (window_hidden), ignore redundant blur within 1.5 seconds
-    if ((eventType === 'window_blur' || eventType === 'brief_blur') && lastEventTimes['window_hidden'] && (now - lastEventTimes['window_hidden'] < 1500)) {
-        return;
-    }
 
     try {
         const csrfToken = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -1387,6 +1424,8 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
 }
 
 function showDisqualifiedModal(msg, redirectUrl) {
+    isExamFinishing = true;
+    if (countdownInterval) clearInterval(countdownInterval);
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (audioSyncTimer) clearInterval(audioSyncTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);

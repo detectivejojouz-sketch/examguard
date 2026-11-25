@@ -1856,5 +1856,181 @@ Javob: B"""
             conn.commit()
             conn.close()
 
+    def test_26_deep_audit_fixes(self):
+        """Regression suite for deep audit fixes: stale logout isolation, case-insensitive login, idle timeout, finish-auto guard, disqualified score lock, CSV injection, and WAL online backup"""
+        import glob
+        import sqlite3 as _sqlite3
+
+        backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
+        before_backups = set(glob.glob(os.path.join(backup_dir, "exam_backup_*.db")))
+        csv_student_id = None
+
+        try:
+            # 1. Stale/kicked-out browser cookie calling /logout MUST NOT kill the new active device's session!
+            dev_a = app.test_client()
+            dev_b = app.test_client()
+
+            dev_a.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+            conn = get_db()
+            otp_a = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+            conn.close()
+            dev_a.post('/verify-otp', data={'otp': otp_a})
+            self.assertEqual(dev_a.get('/teacher/dashboard').status_code, 200)
+
+            # Device B logs in as oqituvchi -> replaces current_session_token in DB
+            dev_b.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+            conn = get_db()
+            otp_b = conn.execute("SELECT otp_code FROM users WHERE username = 'oqituvchi';").fetchone()['otp_code']
+            conn.close()
+            dev_b.post('/verify-otp', data={'otp': otp_b})
+            self.assertEqual(dev_b.get('/teacher/dashboard').status_code, 200)
+
+            # Stale Device A visits /logout -> clears only its own cookie, leaving Device B alive!
+            dev_a.get('/logout', follow_redirects=True)
+            res_b_alive = dev_b.get('/teacher/dashboard')
+            self.assertEqual(res_b_alive.status_code, 200)
+
+            # 2. Case-insensitive username login ('TALABA1') succeeds
+            s_client = app.test_client()
+            r_login_upper = s_client.post('/login', data={'username': 'TALABA1', 'password': 'Talaba2026!'})
+            self.assertEqual(r_login_upper.status_code, 302)
+            self.assertIn('/verify-otp', r_login_upper.headers.get('Location', ''))
+            conn = get_db()
+            s_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+            conn.close()
+            s_client.post('/verify-otp', data={'otp': s_otp})
+            self.assertEqual(s_client.get('/student/dashboard').status_code, 200)
+
+            # 3. Server-side idle session timeout enforcement in login_required()
+            conn = get_db()
+            expired_ts = (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+            conn.execute("UPDATE users SET session_expires_at = ? WHERE username = 'talaba1';", (expired_ts,))
+            conn.commit()
+            conn.close()
+
+            r_idle = s_client.get('/student/dashboard', follow_redirects=True)
+            self.assertIn("Faoliyatsizlik sababli sessiya vaqti tugadi", r_idle.get_data(as_text=True))
+
+            # Re-login talaba1 for exam tests
+            s_client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+            conn = get_db()
+            s_otp2 = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
+            conn.close()
+            s_client.post('/verify-otp', data={'otp': s_otp2})
+
+            # 4. GET /student/exam/1/finish-auto guard: does NOT prematurely finish an active exam with >10s remaining!
+            s_client.get('/student/exam/1/start', follow_redirects=True)
+            r_premature = s_client.get('/student/exam/1/finish-auto', follow_redirects=False)
+            self.assertEqual(r_premature.status_code, 302)
+            self.assertIn('/student/exam/1', r_premature.headers.get('Location', ''))
+
+            conn = get_db()
+            sess_row = conn.execute("SELECT id, status FROM student_exams WHERE exam_id = 1 AND student_id = 4;").fetchone()
+            conn.close()
+            self.assertEqual(sess_row['status'], 'in_progress')
+
+            # 5. Teacher score edit blocked while session is 'in_progress' AND when 'disqualified'
+            r_edit_inprog = dev_b.post('/teacher/score/edit', data={
+                'session_id': sess_row['id'],
+                'new_score': 95,
+                'reason': 'Hali tugamagan imtihonga baho qoyishga urinish'
+            }, follow_redirects=True)
+            self.assertIn("hali imtihonni yakunlamagan", r_edit_inprog.get_data(as_text=True))
+
+            # When timer expires (<=10s left), GET /finish-auto grades and completes properly
+            conn = get_db()
+            almost_done = (datetime.now() - timedelta(seconds=1)).strftime("%Y-%m-%d %H:%M:%S")
+            conn.execute("UPDATE student_exams SET expires_at = ? WHERE id = ?;", (almost_done, sess_row['id']))
+            conn.commit()
+            conn.close()
+
+            r_auto_ok = s_client.get('/student/exam/1/finish-auto', follow_redirects=True)
+            self.assertEqual(r_auto_ok.status_code, 200)
+            conn = get_db()
+            self.assertEqual(conn.execute("SELECT status FROM student_exams WHERE id = ?;", (sess_row['id'],)).fetchone()['status'], 'completed')
+            conn.close()
+
+            # Disqualify the session as teacher, then verify score edit is strictly blocked!
+            dev_b.post('/teacher/student/disqualify', data={
+                'session_id': sess_row['id'],
+                'reason': '=1+1 Shubhali video dalil asosida chetlatildi'
+            }, follow_redirects=True)
+
+            r_edit_disq = dev_b.post('/teacher/score/edit', data={
+                'session_id': sess_row['id'],
+                'new_score': 88,
+                'reason': 'Chetlatilgan talabaga ball berishga urinish'
+            }, follow_redirects=True)
+            self.assertIn("Chetlashtirilgan talabaning bahosini o‘zgartirish taqiqlangan", r_edit_disq.get_data(as_text=True))
+
+            conn = get_db()
+            disq_row = conn.execute("SELECT status, score FROM student_exams WHERE id = ?;", (sess_row['id'],)).fetchone()
+            conn.close()
+            self.assertEqual(disq_row['status'], 'disqualified')
+            self.assertEqual(disq_row['score'], 0.0)
+
+            # 6. CSV export neutralizes Excel formula injection (=, +, -, @)
+            a_client = app.test_client()
+            a_client.post('/login', data={'username': 'admin', 'password': 'Admin2026!'})
+            conn = get_db()
+            a_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'admin';").fetchone()['otp_code']
+            conn.close()
+            a_client.post('/verify-otp', data={'otp': a_otp})
+
+            a_client.post('/admin/user/new', data={
+                'username': 'csv_inj_student',
+                'full_name': '=CMD|"/C calc"!A0',
+                'password': 'CsvStudent2026!',
+                'role': 'student',
+                'assigned_subject': 'Dasturiy vositalar xavfsizligi'
+            }, follow_redirects=True)
+            conn = get_db()
+            csv_u = conn.execute("SELECT id FROM users WHERE username = 'csv_inj_student';").fetchone()
+            csv_student_id = csv_u['id']
+            conn.execute("""
+            INSERT INTO student_exams (exam_id, student_id, expires_at, status, score, original_score, score_edit_reason)
+            VALUES (1, ?, '2027-12-31 23:59:59', 'completed', 70.0, 70.0, '+SUM(10,20) sabab');
+            """, (csv_student_id,))
+            conn.commit()
+            conn.close()
+
+            r_csv = dev_b.get('/teacher/exam/1/export-results')
+            self.assertEqual(r_csv.status_code, 200)
+            csv_text = r_csv.get_data(as_text=True)
+            self.assertIn("'=CMD|", csv_text)
+            self.assertIn("'+SUM(10,20)", csv_text)
+
+            # 7. Admin state-mutating routes reject GET (405) & WAL online backup passes SQLite integrity_check
+            self.assertEqual(a_client.get('/admin/backup').status_code, 405)
+            self.assertEqual(a_client.get('/admin/user/4/unblock').status_code, 405)
+
+            r_bkp = a_client.post('/admin/backup', follow_redirects=True)
+            self.assertEqual(r_bkp.status_code, 200)
+            self.assertIn("Zaxira nusxa muvaffaqiyatli yaratildi", r_bkp.get_data(as_text=True))
+
+            after_backups = set(glob.glob(os.path.join(backup_dir, "exam_backup_*.db")))
+            created_backups = after_backups - before_backups
+            self.assertEqual(len(created_backups), 1)
+            bkp_path = next(iter(created_backups))
+            bkp_conn = _sqlite3.connect(bkp_path)
+            try:
+                chk = bkp_conn.execute("PRAGMA integrity_check;").fetchone()[0]
+                self.assertEqual(chk, "ok")
+            finally:
+                bkp_conn.close()
+        finally:
+            after_backups_cleanup = set(glob.glob(os.path.join(backup_dir, "exam_backup_*.db")))
+            for f_bkp in (after_backups_cleanup - before_backups):
+                try:
+                    os.remove(f_bkp)
+                except OSError:
+                    pass
+            if csv_student_id:
+                conn = get_db()
+                conn.execute("DELETE FROM student_exams WHERE student_id = ?;", (csv_student_id,))
+                conn.execute("DELETE FROM users WHERE id = ?;", (csv_student_id,))
+                conn.commit()
+                conn.close()
+
 if __name__ == '__main__':
     unittest.main()
