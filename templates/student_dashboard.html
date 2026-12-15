@@ -5,9 +5,19 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Clean Page Header (No stacked welcome card, compact single-line group & subjects) -->
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
+    <!-- Elevated Workspace Header Banner -->
+    <div class="ui-hero-banner flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="ui-badge ui-badge-accent">
+                    {{ icon('award', 'w-3.5 h-3.5') }}
+                    <span>Talaba shaxsiy kabineti</span>
+                </span>
+                <span class="ui-badge ui-badge-success">
+                    <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                    <span>Faol sessiya</span>
+                </span>
+            </div>
             <h1 class="ui-page-title">Imtihonlar ro‘yxati</h1>
             <p class="ui-helper">Sizga biriktirilgan onlayn nazorat imtihonlari ro‘yxati</p>
 
@@ -49,11 +59,11 @@
             {% endif %}
         </div>
 
-        <div class="flex items-center gap-2 flex-shrink-0">
-            <span class="ui-badge ui-badge-success">
-                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
-                <span>Faol sessiya</span>
-            </span>
+        <div class="flex items-center gap-3 flex-shrink-0">
+            <div class="ui-well px-4 py-2.5 text-center" style="background-color: var(--bg-surface);">
+                <span class="text-[11px] uppercase tracking-wide block font-semibold" style="color: var(--text-muted);">Biriktirilgan</span>
+                <span class="ui-mono font-semibold text-[18px]" style="color: var(--text-primary);">{{ exams|length }} ta</span>
+            </div>
         </div>
     </div>
 

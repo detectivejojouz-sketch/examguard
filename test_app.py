@@ -85,23 +85,20 @@ class SecuritySystemTestCase(unittest.TestCase):
         conn.close()
 
     def test_03_login_and_2fa_otp(self):
-        """FSR-01 & FSR-03: Login -> 6-digit OTP verification"""
-        # 1. Login step 1
+        """FSR-01: Direct single-step login without 2FA OTP screen across users"""
         res = self.client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
         self.assertEqual(res.status_code, 302)
-        self.assertIn('/verify-otp', res.headers['Location'])
+        self.assertNotIn('/verify-otp', res.headers['Location'])
 
-        # Get generated OTP from DB
         conn = get_db()
-        user = conn.execute("SELECT otp_code, otp_expires_at FROM users WHERE username = 'talaba1';").fetchone()
-        otp = user['otp_code']
-        self.assertEqual(len(otp), 6)
+        user = conn.execute("SELECT otp_code, current_session_token FROM users WHERE username = 'talaba1';").fetchone()
         conn.close()
+        self.assertIsNone(user['otp_code'])
+        self.assertIsNotNone(user['current_session_token'])
 
-        # 2. Verify OTP step 2
-        res2 = self.client.post('/verify-otp', data={'otp': otp}, follow_redirects=True)
+        res2 = self.client.get(res.headers['Location'], follow_redirects=True)
         self.assertEqual(res2.status_code, 200)
-        self.assertIn('Xush kelibsiz', res2.get_data(as_text=True))
+        self.assertIn('Imtihonlar ro‘yxati', res2.get_data(as_text=True))
 
     def test_04_single_active_session_enforcement(self):
         """FSR-06: Second device login invalidates previous session"""
@@ -953,57 +950,36 @@ Javob: B"""
         self.assertEqual(after_regrade['original_score'], 0.0)
 
     def test_20_concurrent_student_login_and_2fa_lock(self):
-        """Verify Pending 2FA Lock and Active Student Session Lock block second-device login attempts"""
+        """Verify Active Student Session Lock blocks second-device parallel login attempts (with direct single-step login)"""
         c1 = app.test_client()
         c2 = app.test_client()
 
-        # 1. Device 1 (c1) logs in as talaba1 -> redirected to /verify-otp
-        res_c1_login = c1.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
-        self.assertEqual(res_c1_login.status_code, 302)
-        self.assertIn('/verify-otp', res_c1_login.headers['Location'])
+        # 1. Device 1 (c1) logs in directly as talaba1 (no 2FA screen)
+        res_c1_login = c1.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=True)
+        self.assertEqual(res_c1_login.status_code, 200)
+        self.assertIn('Xush kelibsiz', res_c1_login.get_data(as_text=True))
 
-        conn = get_db()
-        otp_c1 = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
-        conn.close()
-        self.assertIsNotNone(otp_c1)
-
-        # 2. While c1 is on /verify-otp, Device 2 (c2) attempts to log in with talaba1's credentials -> BLOCKED!
-        res_c2_during_2fa = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=True)
-        c2_html = res_c2_during_2fa.get_data(as_text=True)
-        self.assertIn(
-            "Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!",
-            c2_html
-        )
-
-        # Verify c1's OTP was NOT overwritten by c2 and CONCURRENT_LOGIN_BLOCKED was logged
-        conn = get_db()
-        otp_after_c2 = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
-        audit_2fa_block = conn.execute("SELECT * FROM audit_logs WHERE action = 'CONCURRENT_LOGIN_BLOCKED' ORDER BY id DESC LIMIT 1;").fetchone()
-        conn.close()
-        self.assertEqual(otp_c1, otp_after_c2)
-        self.assertIsNotNone(audit_2fa_block)
-
-        # 3. Device 1 (c1) completes /verify-otp with its original 6-digit code -> succeeds!
-        res_c1_verify = c1.post('/verify-otp', data={'otp': otp_c1}, follow_redirects=True)
-        self.assertEqual(res_c1_verify.status_code, 200)
-        self.assertIn('Xush kelibsiz', res_c1_verify.get_data(as_text=True))
-
-        # 4. While c1 has an active student session, Device 2 (c2) attempts to log in -> BLOCKED!
+        # 2. While c1 has an active student session, Device 2 (c2) attempts to log in -> BLOCKED!
         res_c2_during_session = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=True)
         self.assertIn(
             "Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!",
             res_c2_during_session.get_data(as_text=True)
         )
 
+        conn = get_db()
+        audit_sess_block = conn.execute("SELECT * FROM audit_logs WHERE action = 'CONCURRENT_SESSION_BLOCKED' ORDER BY id DESC LIMIT 1;").fetchone()
+        conn.close()
+        self.assertIsNotNone(audit_sess_block)
+
         # Verify c1 is NOT kicked out and can still access /student/dashboard
         res_c1_dash = c1.get('/student/dashboard')
         self.assertEqual(res_c1_dash.status_code, 200)
 
-        # 5. Once c1 logs out, c2 can log in normally
+        # 3. Once c1 logs out, c2 can log in directly
         c1.get('/logout', follow_redirects=True)
         res_c2_after_logout = c2.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'}, follow_redirects=False)
         self.assertEqual(res_c2_after_logout.status_code, 302)
-        self.assertIn('/verify-otp', res_c2_after_logout.headers['Location'])
+        self.assertNotIn('/verify-otp', res_c2_after_logout.headers['Location'])
 
     def test_21_question_language_isolation_schedule_and_subject_teachers(self):
         """Verify: (1) exam questions never translate on language switch, (2) exam date/time scheduling & enforcement, (3) subject teacher classification & strict isolation"""
@@ -1501,17 +1477,16 @@ Javob: B"""
             self.assertEqual(res_imp.status_code, 200)
             self.assertIn('1 nafar talaba', res_imp.get_data(as_text=True))
 
-            # 4. Login as csv_stud1 -> must be redirected to /account/change-password
+            # 4. Login as csv_stud1 -> must be redirected directly to /account/change-password
             s_client = app.test_client()
-            s_client.post('/login', data={'username': 'csv_stud1', 'password': 'InitPass1!'})
+            res_login_cp = s_client.post('/login', data={'username': 'csv_stud1', 'password': 'InitPass1!'}, follow_redirects=False)
             conn = get_db()
-            s_row = conn.execute("SELECT id, otp_code FROM users WHERE username = 'csv_stud1';").fetchone()
+            s_row = conn.execute("SELECT id FROM users WHERE username = 'csv_stud1';").fetchone()
             conn.close()
             s_id = s_row['id']
 
-            res_otp = s_client.post('/verify-otp', data={'otp': s_row['otp_code']}, follow_redirects=False)
-            self.assertEqual(res_otp.status_code, 302)
-            self.assertIn('/account/change-password', res_otp.headers['Location'])
+            self.assertEqual(res_login_cp.status_code, 302)
+            self.assertIn('/account/change-password', res_login_cp.headers['Location'])
 
             # Trying to bypass to /student/dashboard redirects back to /account/change-password
             res_bypass = s_client.get('/student/dashboard', follow_redirects=False)
@@ -1890,15 +1865,11 @@ Javob: B"""
             res_b_alive = dev_b.get('/teacher/dashboard')
             self.assertEqual(res_b_alive.status_code, 200)
 
-            # 2. Case-insensitive username login ('TALABA1') succeeds
+            # 2. Case-insensitive username login ('TALABA1') succeeds directly without 2FA
             s_client = app.test_client()
             r_login_upper = s_client.post('/login', data={'username': 'TALABA1', 'password': 'Talaba2026!'})
             self.assertEqual(r_login_upper.status_code, 302)
-            self.assertIn('/verify-otp', r_login_upper.headers.get('Location', ''))
-            conn = get_db()
-            s_otp = conn.execute("SELECT otp_code FROM users WHERE username = 'talaba1';").fetchone()['otp_code']
-            conn.close()
-            s_client.post('/verify-otp', data={'otp': s_otp})
+            self.assertNotIn('/verify-otp', r_login_upper.headers.get('Location', ''))
             self.assertEqual(s_client.get('/student/dashboard').status_code, 200)
 
             # 3. Server-side idle session timeout enforcement in login_required()
@@ -2031,6 +2002,82 @@ Javob: B"""
                 conn.execute("DELETE FROM users WHERE id = ?;", (csv_student_id,))
                 conn.commit()
                 conn.close()
+
+    def test_27_no_2fa_extension_shield_and_redesigned_ui(self):
+        """Verify: (1) 2FA removed across all 4 roles, (2) Active Extension Shield served & wired on prepare/exam, (3) Teacher & Proctor redesigned UI shells"""
+        # 1. Direct single-step login works across all 4 roles without /verify-otp
+        role_accounts = [
+            ('admin', 'Admin2026!', '/admin/dashboard'),
+            ('oqituvchi', 'Oqituvchi2026!', '/teacher/dashboard'),
+            ('proktor', 'Proktor2026!', '/proctor/dashboard'),
+            ('talaba1', 'Talaba2026!', '/student/dashboard'),
+        ]
+        for uname, pwd, expected_dash in role_accounts:
+            c = app.test_client()
+            r = c.post('/login', data={'username': uname, 'password': pwd}, follow_redirects=False)
+            self.assertEqual(r.status_code, 302)
+            self.assertNotIn('/verify-otp', r.headers.get('Location', ''))
+            r_dash = c.get(expected_dash)
+            self.assertEqual(r_dash.status_code, 200)
+            c.get('/logout')
+
+        # Legacy /verify-otp route redirects cleanly without rendering OTP form
+        r_legacy_otp = self.client.get('/verify-otp', follow_redirects=False)
+        self.assertEqual(r_legacy_otp.status_code, 302)
+
+        # 2. Active Extension Shield script & pre-exam / live-exam integration
+        r_shield = self.client.get('/static/extension-shield.js')
+        self.assertEqual(r_shield.status_code, 200)
+        shield_js = r_shield.get_data(as_text=True)
+        r_shield.close()
+        for token in (
+            'ExamGuardExtensionShield',
+            'attachShadow',
+            'quarantineElement',
+            'chrome-extension://',
+            'selectionchange',
+            'recheckClean',
+        ):
+            self.assertIn(token, shield_js)
+
+        s_client = app.test_client()
+        s_client.post('/login', data={'username': 'talaba1', 'password': 'Talaba2026!'})
+        r_prep = s_client.get('/student/exam/1/prepare')
+        self.assertEqual(r_prep.status_code, 200)
+        prep_html = r_prep.get_data(as_text=True)
+        self.assertIn('/static/extension-shield.js', prep_html)
+        self.assertIn('id="extensionAlertBox"', prep_html)
+        self.assertIn('Brauzer va Kengaytmalar Xavfsizligi', prep_html)
+
+        r_exam = s_client.get('/student/exam/1/start', follow_redirects=True)
+        self.assertEqual(r_exam.status_code, 200)
+        exam_html = r_exam.get_data(as_text=True)
+        self.assertIn('/static/extension-shield.js', exam_html)
+        self.assertIn('id="extensionLockOverlay"', exam_html)
+        self.assertIn('exam-blurred-by-shield', exam_html)
+
+        # 3. Redesigned Proctor App Shell & Teacher Question Bank Inspector
+        p_client = app.test_client()
+        p_client.post('/login', data={'username': 'proktor', 'password': 'Proktor2026!'})
+        r_proctor = p_client.get('/proctor/dashboard')
+        self.assertEqual(r_proctor.status_code, 200)
+        proctor_html = r_proctor.get_data(as_text=True)
+        self.assertIn('data-proctor-tab="overview"', proctor_html)
+        self.assertIn('data-proctor-tab="active"', proctor_html)
+        self.assertIn('data-proctor-tab="disqualified"', proctor_html)
+        self.assertIn('data-proctor-tab="events"', proctor_html)
+        self.assertIn('ui-hero-banner', proctor_html)
+        self.assertIn('ui-kpi-card', proctor_html)
+
+        t_client = app.test_client()
+        t_client.post('/login', data={'username': 'oqituvchi', 'password': 'Oqituvchi2026!'})
+        r_teacher = t_client.get('/teacher/dashboard')
+        self.assertEqual(r_teacher.status_code, 200)
+        teacher_html = r_teacher.get_data(as_text=True)
+        self.assertIn('id="questionsBankModal"', teacher_html)
+        self.assertIn('EXAMS_QUESTIONS_MAP', teacher_html)
+        self.assertIn('ui-hero-banner', teacher_html)
+        self.assertIn('ui-kpi-card', teacher_html)
 
 if __name__ == '__main__':
     unittest.main()

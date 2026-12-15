@@ -54,10 +54,16 @@
 <div class="space-y-6">
     <!-- SECTION 1: OVERVIEW -->
     <section id="adminSection-overview" data-admin-section="overview" class="space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
-            <div>
+        <div class="ui-hero-banner flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="ui-badge ui-badge-accent">
+                        {{ icon('shield-check', 'w-3.5 h-3.5') }}
+                        <span>Markaziy boshqaruv va xavfsizlik</span>
+                    </span>
+                </div>
                 <h1 class="ui-page-title">Tizim Ma'muriyati Paneli</h1>
-                <p class="ui-helper mt-1">Foydalanuvchilar hisoblari, xavfsizlik konfiguratsiyasi va tizim audit jurnali</p>
+                <p class="ui-helper">Foydalanuvchilar hisoblari, xavfsizlik konfiguratsiyasi va tizim audit jurnali</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="openBulkStudentsModal()" class="ui-btn ui-btn-secondary">
@@ -71,74 +77,94 @@
             </div>
         </div>
 
-        <!-- Neutral Institutional KPI Grid -->
+        <!-- Elevated Semantic KPI Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="ui-card p-5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Jami foydalanuvchilar</span>
-                    <span style="color: var(--text-muted);">{{ icon('users', 'w-4 h-4') }}</span>
+            <button type="button" onclick="switchAdminTab('users')" class="ui-kpi-card is-accent text-left cursor-pointer">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Jami foydalanuvchilar</span>
+                        <div class="ui-mono text-[28px] leading-tight font-semibold mt-1.5" style="color: var(--text-primary);">{{ users|length }}</div>
+                    </div>
+                    <span class="ui-icon-box is-accent">{{ icon('users', 'w-4 h-4') }}</span>
                 </div>
-                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ users|length }}</div>
-                <div class="ui-helper mt-1">Ro‘yxatga olingan hisoblar</div>
+                <div class="ui-helper mt-2.5 flex items-center justify-between">
+                    <span>Ro‘yxatga olingan hisoblar</span>
+                    <span style="color: var(--accent-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
+                </div>
+            </button>
+
+            <button type="button" onclick="switchAdminTab('groups')" class="ui-kpi-card is-info text-left cursor-pointer">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Talaba guruhlari</span>
+                        <div class="ui-mono text-[28px] leading-tight font-semibold mt-1.5" style="color: var(--text-primary);">{{ groups|length }}</div>
+                    </div>
+                    <span class="ui-icon-box is-info">{{ icon('layers', 'w-4 h-4') }}</span>
+                </div>
+                <div class="ui-helper mt-2.5 flex items-center justify-between">
+                    <span>Fanlar biriktirilgan guruhlar</span>
+                    <span style="color: var(--info-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
+                </div>
+            </button>
+
+            <div class="ui-kpi-card is-warning">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Fanlar soni</span>
+                        <div class="ui-mono text-[28px] leading-tight font-semibold mt-1.5" style="color: var(--text-primary);">{{ known_subjects|length }}</div>
+                    </div>
+                    <span class="ui-icon-box is-warning">{{ icon('book-open', 'w-4 h-4') }}</span>
+                </div>
+                <div class="ui-helper mt-2.5">Tizimdagi faol fanlar</div>
             </div>
 
-            <div class="ui-card p-5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Talaba guruhlari</span>
-                    <span style="color: var(--text-muted);">{{ icon('layers', 'w-4 h-4') }}</span>
+            <button type="button" onclick="switchAdminTab('audit')" class="ui-kpi-card is-success text-left cursor-pointer">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Audit zanjiri</span>
+                        <div class="mt-2">
+                            {% if audit_chain and audit_chain.valid %}
+                            <span class="ui-badge ui-badge-success">Tasdiqlangan</span>
+                            {% else %}
+                            <span class="ui-badge ui-badge-danger">Tekshirish zarur</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <span class="ui-icon-box {% if audit_chain and audit_chain.valid %}is-success{% else %}is-danger{% endif %}">{{ icon('shield-check', 'w-4 h-4') }}</span>
                 </div>
-                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ groups|length }}</div>
-                <div class="ui-helper mt-1">Fanlar biriktirilgan guruhlar</div>
-            </div>
-
-            <div class="ui-card p-5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Fanlar soni</span>
-                    <span style="color: var(--text-muted);">{{ icon('book-open', 'w-4 h-4') }}</span>
+                <div class="ui-helper mt-2.5 flex items-center justify-between">
+                    <span>{{ audit_logs|length }} ta oxirgi yozuv</span>
+                    <span style="color: var(--success-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
                 </div>
-                <div class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ known_subjects|length }}</div>
-                <div class="ui-helper mt-1">Tizimdagi faol fanlar</div>
-            </div>
-
-            <div class="ui-card p-5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Audit zanjiri</span>
-                    <span style="color: {% if audit_chain and audit_chain.valid %}var(--success-dot){% else %}var(--danger-solid){% endif %};">{{ icon('shield-check', 'w-4 h-4') }}</span>
-                </div>
-                <div class="mt-2">
-                    {% if audit_chain and audit_chain.valid %}
-                    <span class="ui-badge ui-badge-success">Tasdiqlangan</span>
-                    {% else %}
-                    <span class="ui-badge ui-badge-danger">Tekshirish zarur</span>
-                    {% endif %}
-                </div>
-                <div class="ui-helper mt-1.5">{{ audit_logs|length }} ta oxirgi yozuv</div>
-            </div>
+            </button>
         </div>
 
         <!-- Quick Navigation Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <button type="button" onclick="switchAdminTab('users')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="ui-section-title">Foydalanuvchilar</span>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="ui-icon-box is-accent">{{ icon('users', 'w-4 h-4') }}</span>
                     <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
                 </div>
+                <div class="ui-section-title mb-1">Foydalanuvchilar</div>
                 <p class="ui-helper">Hisoblarni qidirish, tahrirlash, blokdan chiqarish va CSV orqali ommaviy qo‘shish.</p>
             </button>
 
             <button type="button" onclick="switchAdminTab('groups')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="ui-section-title">Guruhlar va Fanlar</span>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="ui-icon-box is-info">{{ icon('layers', 'w-4 h-4') }}</span>
                     <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
                 </div>
+                <div class="ui-section-title mb-1">Guruhlar va Fanlar</div>
                 <p class="ui-helper">Talaba guruhlariga fan biriktirish orqali imtihonlarga kirishni boshqarish.</p>
             </button>
 
             <button type="button" onclick="switchAdminTab('audit')" class="ui-card p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="ui-section-title">Audit jurnali</span>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="ui-icon-box is-success">{{ icon('scroll-text', 'w-4 h-4') }}</span>
                     <span style="color: var(--text-muted);">{{ icon('arrow-right', 'w-4 h-4') }}</span>
                 </div>
+                <div class="ui-section-title mb-1">Audit jurnali</div>
                 <p class="ui-helper">SHA-256 xesh zanjiri bilan himoyalangan xavfsizlik hodisalarini tekshirish.</p>
             </button>
         </div>

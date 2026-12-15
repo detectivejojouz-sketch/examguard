@@ -3480,6 +3480,206 @@
             kaa: "Saqlandı",
             ru: "Сохранено",
             en: "Saved"
+        },
+        "Brauzer va Kengaytmalar Xavfsizligi": {
+            kaa: "Brauzer hám Keńeytpeler Qáwipsizligi",
+            ru: "Безопасность браузера и расширений",
+            en: "Browser & Extension Security"
+        },
+        "Oldindan yoqilgan AI yordamchilar, tarjimonlar va begona brauzer plaginlari tekshiruvi": {
+            kaa: "Aldınnan qosılǵan AI járdemshiler, awdarmashılar hám bóten brauzer plaginleri tekseriwi",
+            ru: "Проверка предварительно включённых ИИ-помощников, переводчиков и сторонних плагинов",
+            en: "Inspection for pre-activated AI solvers, translators, and third-party browser extensions"
+        },
+        "Toza muhit": {
+            kaa: "Taza ortalıq",
+            ru: "Чистая среда",
+            en: "Clean Environment"
+        },
+        "Kengaytma bloklandi": {
+            kaa: "Keńeytpe bloklandı",
+            ru: "Расширение заблокировано",
+            en: "Extension Blocked"
+        },
+        "Shubhali brauzer kengaytmalari aniqlanmadi. Imtihon davomida faol kengaytma himoyasi ishlaydi.": {
+            kaa: "Gúmanlı brauzer keńeytpeleri anıqlanbadı. Imtixan dawamında belsendi keńeytpe qorǵawı isleydi.",
+            ru: "Подозрительные расширения не обнаружены. Во время экзамена работает активная защита от расширений.",
+            en: "No suspicious browser extensions detected. Active extension quarantine remains enforced during the exam."
+        },
+        "Shubhali brauzer kengaytmasi aniqlandi va bloklandi!": {
+            kaa: "Gúmanlı brauzer keńeytpesi anıqlandı hám bloklandı!",
+            ru: "Обнаружено и заблокировано подозрительное расширение браузера!",
+            en: "Suspicious browser extension detected and blocked!"
+        },
+        "Imtihon boshlashdan oldin barcha yordamchi brauzer kengaytmalarini (AI, tarjimon, skript plaginlarini) o‘chiring yoki toza brauzer profilidan kiring.": {
+            kaa: "Imtixandı baslawdan aldın barlıq járdemshi brauzer keńeytpelerin (AI, awdarmashı, skript plaginlerin) óshiriń yamasa taza brauzer profilinen kiriń.",
+            ru: "Перед началом экзамена отключите все сторонние расширения браузера (ИИ, переводчики, пользовательские скрипты) или войдите через чистый профиль.",
+            en: "Disable all helper browser extensions (AI tools, translators, userscripts) or switch to a clean browser profile before starting."
+        },
+        "Qayta tekshirish": {
+            kaa: "Qayta tekseriw",
+            ru: "Проверить снова",
+            en: "Re-check"
+        },
+        "Shubhali kengaytma faoliyati bloklandi!": {
+            kaa: "Gúmanlı keńeytpe jumısı bloklandı!",
+            ru: "Активность подозрительного расширения заблокирована!",
+            en: "Suspicious Extension Activity Blocked!"
+        },
+        "ExamGuard xavfsizlik tizimi brauzerda yordamchi kengaytma (extension) faoliyatini aniqladi, uning elementlarini zararsizlantirdi va savollar oynasini vaqtincha qulfladi.": {
+            kaa: "ExamGuard qáwipsizlik sisteması brauzerde járdemshi keńeytpe (extension) jumısın anıqladı, onıń elementlerin zıyansızlandırdı hám sorawlar aynasın waqtınsha qulıpladı.",
+            ru: "Система безопасности ExamGuard обнаружила активность стороннего расширения, нейтрализовала его элементы и временно заблокировала область вопросов.",
+            en: "ExamGuard detected active browser extension interference, neutralized its injected elements, and temporarily locked the question view."
+        },
+        "Bloklangan obyekt:": {
+            kaa: "Bloklanǵan obyekt:",
+            ru: "Заблокированный объект:",
+            en: "Blocked artifact:"
+        },
+        "Kengaytmani o‘chirdim — Qayta tekshirish": {
+            kaa: "Keńeytpeni óshirdim — Qayta tekseriw",
+            ru: "Расширение отключено — Проверить снова",
+            en: "Extension Disabled — Re-verify"
+        },
+        "Monitoring paneli": {
+            kaa: "Monitoring paneli",
+            ru: "Панель мониторинга",
+            en: "Monitoring Console"
+        },
+        "Monitoring markazi": {
+            kaa: "Monitoring orayı",
+            ru: "Центр мониторинга",
+            en: "Command Center"
+        },
+        "Faol sessiyalar": {
+            kaa: "Belsendi sessiyalar",
+            ru: "Активные сессии",
+            en: "Active Sessions"
+        },
+        "Sensorlar oqimi": {
+            kaa: "Sensorlar aǵımı",
+            ru: "Поток сенсоров",
+            en: "Sensor Telemetry"
+        },
+        "Xavfsizlik oqimi": {
+            kaa: "Qáwipsizlik aǵımı",
+            ru: "Поток безопасности",
+            en: "Security Stream"
+        },
+        "Ma'lumotlar har 8 soniyada avtomatik yangilanadi.": {
+            kaa: "Maǵlıwmatlar hár 8 sekundta avtomat jańalanadı.",
+            ru: "Данные автоматически обновляются каждые 8 секунд.",
+            en: "Telemetry refreshes automatically every 8 seconds."
+        },
+        "Hozir yangilash": {
+            kaa: "Házir jańalaw",
+            ru: "Обновить сейчас",
+            en: "Refresh Now"
+        },
+        "Proktor kuzatuv markazi": {
+            kaa: "Proktor baqlaw orayı",
+            ru: "Центр наблюдения проктора",
+            en: "Proctor Command Center"
+        },
+        "Real-vaqt telemetriyasi": {
+            kaa: "Real-waqıt telemetriyası",
+            ru: "Телеметрия в реальном времени",
+            en: "Real-time Telemetry"
+        },
+        "Signallar oqimi": {
+            kaa: "Signallar aǵımı",
+            ru: "Поток сигналов",
+            en: "Signal Feed"
+        },
+        "Kengaytirilgan jadval": {
+            kaa: "Keńeytilgen keste",
+            ru: "Полная таблица",
+            en: "Expanded Table"
+        },
+        "So‘nggi Sensor Signallari": {
+            kaa: "Sońǵı Sensor Signalları",
+            ru: "Последние сигналы сенсоров",
+            en: "Recent Sensor Signals"
+        },
+        "Real vaqtdagi ogohlantirish va izohlar": {
+            kaa: "Real waqıttaǵı eskertiw hám túsindirmeler",
+            ru: "Предупреждения и заметки в реальном времени",
+            en: "Real-time warnings and soft flags"
+        },
+        "Barchasi": {
+            kaa: "hámmesi",
+            ru: "Все",
+            en: "All"
+        },
+        "Xavfli guruh": {
+            kaa: "Qáwipli topar",
+            ru: "Группа риска",
+            en: "High Risk"
+        },
+        "So‘nggi Chetlashtirilgan Talabalar": {
+            kaa: "Sońǵı Shetletilgen Studentler",
+            ru: "Недавно отстранённые студенты",
+            en: "Recent Disqualifications"
+        },
+        "Hozirda faol imtihon sessiyalari yo‘q": {
+            kaa: "Házirde belsendi imtixan sessiyaları joq",
+            ru: "Сейчас нет активных экзаменационных сессий",
+            en: "No active exam sessions right now"
+        },
+        "Shubhali signallar yo‘q": {
+            kaa: "Gúmanlı signallar joq",
+            ru: "Подозрительных сигналов нет",
+            en: "No suspicious signals"
+        },
+        "Imtihonlar va Savollar": {
+            kaa: "Imtixanlar hám Sorawlar",
+            ru: "Экзамены и вопросы",
+            en: "Exams & Questions"
+        },
+        "Talaba Natijalari": {
+            kaa: "Student Nátiyjeleri",
+            ru: "Результаты студентов",
+            en: "Student Results"
+        },
+        "Akademik baholash markazi": {
+            kaa: "Akademiyalıq bahalaw orayı",
+            ru: "Центр академического оценивания",
+            en: "Academic Assessment Workspace"
+        },
+        "Fan Imtihonlari va Savollar Banki": {
+            kaa: "Pán Imtixanları hám Sorawlar Banki",
+            ru: "Экзамены предмета и банк вопросов",
+            en: "Subject Exams & Question Bank"
+        },
+        "Tezkor Amallar": {
+            kaa: "Tezkor Ámeller",
+            ru: "Быстрые действия",
+            en: "Quick Actions"
+        },
+        "Savollar Banki": {
+            kaa: "Sorawlar Banki",
+            ru: "Банк вопросов",
+            en: "Question Bank"
+        },
+        "Savollar banki": {
+            kaa: "Sorawlar banki",
+            ru: "Банк вопросов",
+            en: "Question Bank"
+        },
+        "Ommaviy": {
+            kaa: "Ǵalabalıq",
+            ru: "Массово",
+            en: "Bulk"
+        },
+        "Markaziy boshqaruv va xavfsizlik": {
+            kaa: "Oraylıq basqarıw hám qáwipsizlik",
+            ru: "Центральное управление и безопасность",
+            en: "Central Administration & Security"
+        },
+        "Talaba shaxsiy kabineti": {
+            kaa: "Student jeke kabineti",
+            ru: "Личный кабинет студента",
+            en: "Student Portal"
         }
     };
 

@@ -8,12 +8,19 @@
 {% block footer %}{% endblock %}
 
 {% block head %}
+<meta name="google" content="notranslate">
+<script src="/static/extension-shield.js"></script>
 <style>
     .no-select {
         -webkit-touch-callout: none;
         -webkit-user-select: none;
         -moz-user-select: none;
         user-select: none;
+    }
+    .exam-blurred-by-shield {
+        filter: blur(12px);
+        pointer-events: none !important;
+        user-select: none !important;
     }
     #questionText {
         font-size: 1.2rem;
@@ -226,6 +233,31 @@
         <button type="button" id="btnEnterFullscreenGate" onclick="enterMandatoryFullscreen()" class="ui-btn ui-btn-primary ui-btn-lg w-full">
             {{ icon('maximize', 'w-4 h-4') }}
             <span id="fsGateBtnLabel">To‘liq ekranga o‘tish va boshlash</span>
+        </button>
+    </div>
+</div>
+
+<!-- Active Extension Quarantine & Screen Lock Overlay -->
+<div id="extensionLockOverlay" data-eg-trusted="1" class="ui-modal-backdrop hidden" style="z-index: 48; background-color: rgba(15, 23, 42, 0.80); backdrop-filter: blur(10px);" role="alertdialog" aria-modal="true" aria-labelledby="extLockTitle">
+    <div class="ui-modal max-w-md p-6 sm:p-7 space-y-5 text-center">
+        <div class="w-12 h-12 rounded-[8px] mx-auto flex items-center justify-center"
+             style="background-color: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);">
+            {{ icon('ban', 'w-6 h-6') }}
+        </div>
+        <div class="space-y-1.5">
+            <h2 id="extLockTitle" class="ui-section-title text-[17px]" style="color: var(--danger-text);">Shubhali kengaytma faoliyati bloklandi!</h2>
+            <p class="ui-helper">
+                ExamGuard xavfsizlik tizimi brauzerda yordamchi kengaytma (extension) faoliyatini aniqladi, uning elementlarini zararsizlantirdi va savollar oynasini vaqtincha qulfladi.
+            </p>
+        </div>
+        <div class="p-3 rounded-[6px] text-left text-[12.5px] space-y-1"
+             style="background-color: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text);">
+            <div class="font-semibold">Bloklangan obyekt:</div>
+            <div id="extensionLockReason" class="ui-mono text-[12px] break-words" data-no-i18n>Shubhali kengaytma</div>
+        </div>
+        <button type="button" onclick="verifyExtensionClearedAndUnlock()" class="ui-btn ui-btn-primary ui-btn-lg w-full">
+            {{ icon('shield-check', 'w-4 h-4') }}
+            <span>Kengaytmani o‘chirdim — Qayta tekshirish</span>
         </button>
     </div>
 </div>
@@ -844,68 +876,52 @@ function setupAntiCheatingListeners() {
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 }
 
-function startExtensionProtection() {
-    const extensionSignatures = [
-        '[id*="chatgpt"]', '[class*="chatgpt"]',
-        '[id*="monica"]', '[class*="monica"]',
-        '[id*="sider"]', '[class*="sider"]',
-        '[class*="grammarly"]', '[id*="grammarly"]',
-        'grammarly-extension', 'grammarly-mirror',
-        '[data-extension-id]',
-        '.skiptranslate', '#immersive-translate-popup',
-        '#goog-gt-tt', '.goog-te-banner-frame',
-        'tampermonkey', 'violentmonkey',
-        '#quillbot-extension-root',
-        'div[id*="ai-assistant"]'
-    ];
+function lockExamDueToExtension(reasonLabel) {
+    if (isExamFinishing) return;
+    const overlay = document.getElementById('extensionLockOverlay');
+    const reasonEl = document.getElementById('extensionLockReason');
+    const qContainer = document.getElementById('questionContainer');
+    if (reasonEl && reasonLabel) reasonEl.textContent = reasonLabel;
+    if (qContainer) qContainer.classList.add('exam-blurred-by-shield');
+    if (overlay) overlay.classList.remove('hidden');
+}
 
-    function scanDOMForExtensions() {
-        if (isGracePeriod) return;
-        for (const selector of extensionSignatures) {
-            try {
-                const el = document.querySelector(selector);
-                if (el && !el.closest('#liveProctorVideoContainer')) {
-                    reportSuspicious('extension_detected', `Brauzerda yordamchi kengaytma (extension) aniqlandi: ${selector}`);
-                    return;
-                }
-            } catch (e) {}
-        }
-        // Inspect window globals injected by extensions
-        const globals = ['__grammarly', 'ChatGPT', 'tampermonkey', 'GM_info', '_monica', 'quillbot', 'Sider', 'webGpt'];
-        for (const g of globals) {
-            if (window[g] !== undefined) {
-                reportSuspicious('extension_detected', `Brauzerda begona kengaytma obyektlari aniqlandi (${g})`);
-                return;
-            }
+function verifyExtensionClearedAndUnlock() {
+    if (window.ExamGuardExtensionShield) {
+        const isClean = window.ExamGuardExtensionShield.recheckClean();
+        if (!isClean) {
+            const st = window.ExamGuardExtensionShield.getState();
+            const latest = (st && st.activeThreats && st.activeThreats.length)
+                ? st.activeThreats[st.activeThreats.length - 1].label
+                : 'Kengaytma hali ham faol!';
+            lockExamDueToExtension(latest);
+            return;
         }
     }
+    const overlay = document.getElementById('extensionLockOverlay');
+    const qContainer = document.getElementById('questionContainer');
+    if (overlay) overlay.classList.add('hidden');
+    if (qContainer) qContainer.classList.remove('exam-blurred-by-shield');
+    if (!document.fullscreenElement) {
+        enterMandatoryFullscreen();
+    }
+}
 
-    // Run scan every 4 seconds
-    setInterval(scanDOMForExtensions, 4000);
-
-    // Watch for dynamically injected elements
-    try {
-        const observer = new MutationObserver((mutations) => {
-            if (isGracePeriod) return;
-            for (const m of mutations) {
-                for (const node of m.addedNodes) {
-                    if (node.nodeType === 1) { // ELEMENT_NODE
-                        const tag = (node.tagName || '').toLowerCase();
-                        const id = (node.id || '').toLowerCase();
-                        const cls = (typeof node.className === 'string' ? node.className : '').toLowerCase();
-                        if (tag.includes('extension') || tag.includes('chatgpt') || tag.includes('monica') ||
-                            id.includes('goog-gt') || id.includes('skiptranslate') || id.includes('extension') || id.includes('gpt') ||
-                            cls.includes('extension') || cls.includes('skiptranslate') || cls.includes('goog-te') || cls.includes('monica')) {
-                            reportSuspicious('extension_detected', `Sahifaga yordamchi kengaytma elementi kiritildi: <${tag}>`);
-                            return;
-                        }
-                    }
-                }
-            }
-        });
-        observer.observe(document.documentElement, { childList: true, subtree: true });
-    } catch (e) {
-        console.warn("MutationObserver not available:", e);
+function startExtensionProtection() {
+    if (!window.ExamGuardExtensionShield) return;
+    const handleThreat = (entry) => {
+        if (isExamFinishing) return;
+        const msg = (entry && entry.label) ? entry.label : 'Brauzerda shubhali kengaytma faoliyati aniqlandi va bloklandi';
+        lockExamDueToExtension(msg);
+        // forceRecord = true ensures pre-activated extensions are logged immediately at t=0ms with zero grace-period blind spot
+        reportSuspicious('extension_detected', msg, true);
+    };
+    const st = window.ExamGuardExtensionShield.init({
+        mode: 'exam',
+        onThreat: handleThreat
+    });
+    if (st && st.activeThreats && st.activeThreats.length > 0) {
+        handleThreat(st.activeThreats[st.activeThreats.length - 1]);
     }
 }
 
@@ -1364,9 +1380,11 @@ async function reportSuspicious(eventType, details, forceRecord = false) {
         return;
     }
 
-    // Per-event cooldown: 3.5s for continuous state events, 2.5s for PrintScreen keydown+keyup pair, 600ms for discrete actions
+    // Per-event cooldown: 5s for extension bursts, 3.5s for continuous state events, 2.5s for PrintScreen pair, 600ms for discrete actions
     let minCooldown = 600;
-    if (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit', 'brief_blur'].includes(eventType)) {
+    if (eventType === 'extension_detected') {
+        minCooldown = 5000;
+    } else if (['split_screen_detected', 'camera_blocked', 'voice_detected', 'face_missing', 'fullscreen_exit', 'brief_blur'].includes(eventType)) {
         minCooldown = 3500;
     } else if (eventType === 'screenshot_attempt') {
         minCooldown = 2500;
@@ -1431,6 +1449,8 @@ function showDisqualifiedModal(msg, redirectUrl) {
     if (snapshotTimer) clearInterval(snapshotTimer);
     const gate = document.getElementById('fullscreenGateOverlay');
     if (gate) gate.classList.add('hidden');
+    const extGate = document.getElementById('extensionLockOverlay');
+    if (extGate) extGate.classList.add('hidden');
     hideSuspiciousToast();
     const cm = document.getElementById('cheatingModal');
     if (cm) cm.classList.add('hidden');

@@ -3,81 +3,391 @@
 
 {% block title %}Proktor Paneli — Jonli Kuzatuv — ExamGuard{% endblock %}
 
+{% block sidebar %}
+<nav class="flex flex-col h-full justify-between" aria-label="Proktor monitoring bo‘limlari">
+    <div class="space-y-1">
+        <div class="ui-sidebar-section-label">Monitoring paneli</div>
+
+        <button type="button" data-proctor-tab="overview" onclick="switchProctorTab('overview')" class="ui-sidebar-link is-active">
+            {{ icon('layout-dashboard', 'w-4 h-4') }}
+            <span>Monitoring markazi</span>
+        </button>
+
+        <button type="button" data-proctor-tab="active" onclick="switchProctorTab('active')" class="ui-sidebar-link">
+            {{ icon('activity', 'w-4 h-4') }}
+            <span class="flex-1">Faol sessiyalar</span>
+            <span id="navActiveBadge" class="ui-mono text-[11px] px-1.5 py-0.5 rounded-[4px]"
+                  style="background-color: var(--accent-soft); color: var(--accent-text);">{{ active_sessions|length }}</span>
+        </button>
+
+        <button type="button" data-proctor-tab="disqualified" onclick="switchProctorTab('disqualified')" class="ui-sidebar-link">
+            {{ icon('ban', 'w-4 h-4') }}
+            <span class="flex-1">Chetlatilganlar</span>
+            <span id="navDisqBadge" class="ui-mono text-[11px] px-1.5 py-0.5 rounded-[4px]"
+                  style="background-color: var(--danger-bg); color: var(--danger-text);">{{ disqualified_sessions|length }}</span>
+        </button>
+
+        <div class="ui-sidebar-section-label pt-4">Sensorlar oqimi</div>
+
+        <button type="button" data-proctor-tab="events" onclick="switchProctorTab('events')" class="ui-sidebar-link">
+            {{ icon('shield', 'w-4 h-4') }}
+            <span class="flex-1">Xavfsizlik oqimi</span>
+            <span id="navEventsBadge" class="ui-mono text-[11px] px-1.5 py-0.5 rounded-[4px]"
+                  style="background-color: var(--bg-subtle); color: var(--text-muted);">{{ cheating_events|length }}</span>
+        </button>
+    </div>
+
+    <div class="pt-4 mt-4 space-y-2.5" style="border-top: 1px solid var(--border-subtle);">
+        <div class="ui-well p-3 space-y-2">
+            <div class="flex items-center justify-between text-[12px]">
+                <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--success-text);">
+                    <span class="ui-status-dot ui-live-pulse" style="background-color: var(--success-dot);"></span>
+                    <span>Jonli nazorat</span>
+                </span>
+                <span id="proctorSyncClock" class="ui-mono text-[11.5px]" style="color: var(--text-muted);">8s</span>
+            </div>
+            <p class="ui-helper !text-[11.5px]">Ma'lumotlar har 8 soniyada avtomatik yangilanadi.</p>
+        </div>
+        <button type="button" onclick="pollProctorLiveData()" class="ui-btn ui-btn-secondary ui-btn-sm w-full">
+            {{ icon('refresh-cw', 'w-3.5 h-3.5') }}
+            <span>Hozir yangilash</span>
+        </button>
+    </div>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-6">
-    <!-- Clean Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5" style="border-bottom: 1px solid var(--border-subtle);">
-        <div>
+    <!-- Elevated Workspace Header Banner -->
+    <div class="ui-hero-banner flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="ui-badge ui-badge-accent">
+                    {{ icon('shield-check', 'w-3.5 h-3.5') }}
+                    <span>Proktor kuzatuv markazi</span>
+                </span>
+                <span class="ui-badge ui-badge-success">
+                    <span class="ui-status-dot ui-live-pulse" style="background-color: var(--success-dot);"></span>
+                    <span>Real-vaqt telemetriyasi</span>
+                </span>
+            </div>
             <h1 class="ui-page-title">Jonli Monitoring Markazi</h1>
-            <p class="ui-helper mt-1">Imtihon jarayonini real vaqtda kuzatish, media nazorati va qoidabuzarliklarni qayd etish</p>
+            <p class="ui-helper">Imtihon jarayonini real vaqtda kuzatish, media dalillar nazorati va qoidabuzarliklarni qayd etish</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <span class="ui-badge ui-badge-success">
-                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
-                <span>Jonli yangilanish: <strong id="proctorSyncClock" class="ui-mono font-semibold">8s</strong></span>
-            </span>
-            <button type="button" onclick="pollProctorLiveData()" class="ui-btn ui-btn-secondary ui-btn-sm">
+        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+            <button type="button" onclick="switchProctorTab('events')" class="ui-btn ui-btn-secondary ui-btn-sm">
+                {{ icon('activity', 'w-3.5 h-3.5') }}
+                <span>Signallar oqimi</span>
+            </button>
+            <button type="button" onclick="pollProctorLiveData()" class="ui-btn ui-btn-primary ui-btn-sm">
                 {{ icon('refresh-cw', 'w-3.5 h-3.5') }}
                 <span>Yangilash</span>
             </button>
         </div>
     </div>
 
-    <!-- Neutral Institutional KPI Grid -->
+    <!-- Elevated Semantic KPI Stat Grid (Visible across Proctor workspace) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="ui-card p-5">
-            <div class="flex items-center justify-between">
-                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Ayni paytda faol</span>
-                <span style="color: var(--text-muted);">{{ icon('activity', 'w-4 h-4') }}</span>
+        <button type="button" onclick="switchProctorTab('active')" class="ui-kpi-card is-accent text-left cursor-pointer">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Ayni paytda faol</span>
+                    <div id="metricActiveCount" class="ui-mono text-[28px] leading-tight font-semibold mt-1.5" style="color: var(--text-primary);">{{ active_sessions|length }}</div>
+                </div>
+                <span class="ui-icon-box is-accent">{{ icon('activity', 'w-4 h-4') }}</span>
             </div>
-            <div id="metricActiveCount" class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ active_sessions|length }}</div>
-            <div class="ui-helper mt-1">Hozirda test topshirayotganlar</div>
-        </div>
+            <div class="ui-helper mt-2.5 flex items-center justify-between">
+                <span>Hozirda test topshirayotganlar</span>
+                <span style="color: var(--accent-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
+            </div>
+        </button>
 
-        <div class="ui-card p-5">
-            <div class="flex items-center justify-between">
-                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Xavfli talabalar</span>
-                <span style="color: var(--text-muted);">{{ icon('alert-triangle', 'w-4 h-4') }}</span>
+        <button type="button" onclick="switchProctorTab('active'); setActiveRiskFilter('risk');" class="ui-kpi-card is-warning text-left cursor-pointer">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Xavfli talabalar</span>
+                    <div id="metricHighRiskCount" class="ui-mono text-[28px] leading-tight font-semibold mt-1.5"
+                         style="color: {% if high_risk_count > 0 %}var(--warning-text){% else %}var(--text-primary){% endif %};">
+                        {{ high_risk_count }}
+                    </div>
+                </div>
+                <span class="ui-icon-box is-warning">{{ icon('alert-triangle', 'w-4 h-4') }}</span>
             </div>
-            <div id="metricHighRiskCount" class="ui-mono text-2xl font-semibold mt-2"
-                 style="color: {% if high_risk_count > 0 %}var(--warning-text){% else %}var(--text-primary){% endif %};">
-                {{ high_risk_count }}
-            </div>
-            <div class="ui-helper mt-1">1–2 ta ogohlantirish olganlar</div>
-        </div>
+            <div class="ui-helper mt-2.5">1–2 ta ogohlantirish yoki aloqa uzilishi</div>
+        </button>
 
-        <div class="ui-card p-5">
-            <div class="flex items-center justify-between">
-                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Chetlatilgan talabalar</span>
-                <span style="color: var(--text-muted);">{{ icon('ban', 'w-4 h-4') }}</span>
+        <button type="button" onclick="switchProctorTab('disqualified')" class="ui-kpi-card is-danger text-left cursor-pointer">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Chetlatilgan talabalar</span>
+                    <div id="metricDisqCount" class="ui-mono text-[28px] leading-tight font-semibold mt-1.5"
+                         style="color: {% if disqualified_sessions|length > 0 %}var(--danger-text){% else %}var(--text-primary){% endif %};">
+                        {{ disqualified_sessions|length }}
+                    </div>
+                </div>
+                <span class="ui-icon-box is-danger">{{ icon('ban', 'w-4 h-4') }}</span>
             </div>
-            <div id="metricDisqCount" class="ui-mono text-2xl font-semibold mt-2"
-                 style="color: {% if disqualified_sessions|length > 0 %}var(--danger-text){% else %}var(--text-primary){% endif %};">
-                {{ disqualified_sessions|length }}
+            <div class="ui-helper mt-2.5 flex items-center justify-between">
+                <span>Qoidabuzarlik bilan chetlatilgan</span>
+                <span style="color: var(--danger-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
             </div>
-            <div class="ui-helper mt-1">Qoidabuzarlik bilan chetlatilgan</div>
-        </div>
+        </button>
 
-        <div class="ui-card p-5">
-            <div class="flex items-center justify-between">
-                <span class="text-[12.5px] font-medium" style="color: var(--text-muted);">Shubhali harakatlar</span>
-                <span style="color: var(--text-muted);">{{ icon('shield', 'w-4 h-4') }}</span>
+        <button type="button" onclick="switchProctorTab('events')" class="ui-kpi-card is-info text-left cursor-pointer">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[12.5px] font-medium block" style="color: var(--text-secondary);">Shubhali harakatlar</span>
+                    <div id="metricEventsCount" class="ui-mono text-[28px] leading-tight font-semibold mt-1.5" style="color: var(--text-primary);">{{ cheating_events|length }}</div>
+                </div>
+                <span class="ui-icon-box is-info">{{ icon('shield', 'w-4 h-4') }}</span>
             </div>
-            <div id="metricEventsCount" class="ui-mono text-2xl font-semibold mt-2" style="color: var(--text-primary);">{{ cheating_events|length }}</div>
-            <div class="ui-helper mt-1">Oxirgi 50 ta qayd</div>
-        </div>
+            <div class="ui-helper mt-2.5 flex items-center justify-between">
+                <span>Oxirgi 50 ta sensor qaydi</span>
+                <span style="color: var(--info-text);">{{ icon('arrow-right', 'w-3.5 h-3.5') }}</span>
+            </div>
+        </button>
     </div>
 
-    <!-- Active Exam Sessions Table -->
-    <section class="ui-card overflow-hidden">
+    <!-- TAB 1: COMMAND CENTER OVERVIEW (Split Live Monitor + Live Event Stream) -->
+    <div id="proctorSection-overview" data-proctor-section="overview" class="space-y-6">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <!-- Left 7 cols: Compact Live Active Sessions Monitor -->
+            <section class="xl:col-span-7 ui-card overflow-hidden">
+                <div class="ui-card-header">
+                    <div class="flex items-center gap-2.5">
+                        <span class="ui-icon-box is-accent !w-8 !h-8">{{ icon('monitor', 'w-4 h-4') }}</span>
+                        <div>
+                            <h2 class="ui-section-title">Faol Imtihon Sessiyalari</h2>
+                            <p class="ui-helper">Ayni vaqtda test yechayotgan talabalar telemetriyasi</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="switchProctorTab('active')" class="ui-btn ui-btn-ghost ui-btn-sm">
+                        <span>Kengaytirilgan jadval</span>
+                        {{ icon('arrow-right', 'w-3.5 h-3.5') }}
+                    </button>
+                </div>
+
+                <div id="overviewActiveCards" class="divide-y" style="--tw-divide-opacity: 1;">
+                    {% for s in active_sessions %}
+                    {% set pct = ((s.answered_count / s.total_questions * 100)|round|int) if s.total_questions else 0 %}
+                    <div class="p-4 hover:bg-[var(--bg-hover)] transition flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="border-color: var(--border-subtle);">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="ui-avatar-chip mt-0.5" data-no-i18n>{{ s.student_name[:2].upper() }}</span>
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-semibold text-[14px] truncate" style="color: var(--text-primary);" data-no-i18n>{{ s.student_name }}</span>
+                                    {% if s.student_group %}
+                                    <span class="ui-badge ui-badge-neutral !py-0" data-no-i18n>{{ s.student_group }}</span>
+                                    {% endif %}
+                                    {% if s.heartbeat_online %}
+                                    <span class="ui-badge ui-badge-success !py-0">
+                                        <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                                        <span>Aloqada</span>
+                                    </span>
+                                    {% else %}
+                                    <span class="ui-badge ui-badge-danger !py-0">Signal uzilgan ({{ s.heartbeat_age_seconds }}s)</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-[12.5px] truncate" style="color: var(--text-secondary);" data-no-i18n>{{ s.exam_title }}</div>
+                                <div class="flex flex-wrap items-center gap-3 pt-1 text-[12px]" style="color: var(--text-muted);">
+                                    <span class="ui-mono">{{ s.remaining_minutes }} daqiqa</span>
+                                    <span>&middot;</span>
+                                    <span class="ui-mono">Javoblar: {{ s.answered_count }}/{{ s.total_questions }} ({{ pct }}%)</span>
+                                    <span>&middot;</span>
+                                    <span class="ui-mono" style="color: {% if s.trust_score|default(100) >= 80 %}var(--success-text){% elif s.trust_score|default(100) >= 50 %}var(--warning-text){% else %}var(--danger-text){% endif %};">
+                                        Ishonch: {{ s.trust_score|default(100.0) }}%
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-center">
+                            <button type="button"
+                                    data-session-id="{{ s.id }}"
+                                    data-student-name="{{ s.student_name|e }}"
+                                    onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                    class="ui-btn ui-btn-secondary ui-btn-sm">
+                                {{ icon('clipboard-list', 'w-3.5 h-3.5') }}
+                                <span class="ui-mono">{{ s.warning_count }}/3</span>
+                            </button>
+                            {% if s.snapshot_count %}
+                            <button type="button"
+                                    data-session-id="{{ s.id }}"
+                                    data-student-name="{{ s.student_name|e }}"
+                                    onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                    class="ui-btn ui-btn-secondary ui-btn-sm">
+                                {{ icon('camera', 'w-3.5 h-3.5') }}
+                                <span class="ui-mono">{{ s.snapshot_count }}</span>
+                            </button>
+                            {% endif %}
+                            <button type="button"
+                                    data-session-id="{{ s.id }}"
+                                    data-student-name="{{ s.student_name|e }}"
+                                    onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                    class="ui-btn ui-btn-destructive ui-btn-sm">
+                                {{ icon('ban', 'w-3.5 h-3.5') }}
+                                <span>Chetlatish</span>
+                            </button>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="ui-empty !py-12">
+                        <div class="ui-empty-icon">{{ icon('monitor', 'w-5 h-5') }}</div>
+                        <div class="text-[14px] font-semibold" style="color: var(--text-primary);">Hozirda faol imtihon sessiyalari yo‘q</div>
+                        <p class="ui-helper max-w-sm">Talabalar imtihonni boshlagan zahoti ularning jonli aloqa signali, kadrlar va ishonchlilik ko‘rsatkichi shu yerda aks etadi.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Right 5 cols: Live Sensor Signal Timeline -->
+            <section class="xl:col-span-5 ui-card overflow-hidden">
+                <div class="ui-card-header">
+                    <div class="flex items-center gap-2.5">
+                        <span class="ui-icon-box is-warning !w-8 !h-8">{{ icon('shield', 'w-4 h-4') }}</span>
+                        <div>
+                            <h2 class="ui-section-title">So‘nggi Sensor Signallari</h2>
+                            <p class="ui-helper">Real vaqtdagi ogohlantirish va izohlar</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="switchProctorTab('events')" class="ui-btn ui-btn-ghost ui-btn-sm">
+                        <span>Barchasi</span>
+                        {{ icon('arrow-right', 'w-3.5 h-3.5') }}
+                    </button>
+                </div>
+
+                <div id="overviewEventsFeed" class="divide-y max-h-[380px] overflow-y-auto" style="--tw-divide-opacity: 1;">
+                    {% for ev in cheating_events[:10] %}
+                    <div class="px-4 py-3 text-[13px] flex items-start gap-3 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                        <span class="ui-icon-box !w-8 !h-8 mt-0.5 {% if ev.severity == 'flag' %}is-warning{% else %}is-danger{% endif %}">
+                            {% if ev.event_type in ('window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected', 'fullscreen_exit') %}{{ icon('monitor', 'w-4 h-4') }}
+                            {% elif ev.event_type in ('camera_blocked', 'face_missing', 'screenshot_attempt') %}{{ icon('camera', 'w-4 h-4') }}
+                            {% elif ev.event_type == 'voice_detected' %}{{ icon('mic', 'w-4 h-4') }}
+                            {% elif ev.event_type in ('devtools_opened', 'devtools_attempt') %}{{ icon('terminal', 'w-4 h-4') }}
+                            {% elif ev.event_type in ('copy_attempt', 'paste_attempt', 'cut_attempt', 'select_all_attempt') %}{{ icon('copy', 'w-4 h-4') }}
+                            {% else %}{{ icon('alert-triangle', 'w-4 h-4') }}{% endif %}
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold truncate" style="color: var(--text-primary);" data-no-i18n>{{ ev.student_name }}</span>
+                                <span class="ui-mono text-[11px] flex-shrink-0" style="color: var(--text-muted);">{{ ev.timestamp }}</span>
+                            </div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                {% if ev.severity == 'flag' %}
+                                <span class="ui-badge ui-badge-warning !py-0">Izoh</span>
+                                {% else %}
+                                <span class="ui-badge ui-badge-danger !py-0">Qoidabuzarlik</span>
+                                {% endif %}
+                                <span class="text-[12.5px] line-clamp-2" style="color: var(--text-secondary);">{{ ev.details }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="ui-empty !py-12">
+                        <div class="ui-empty-icon">{{ icon('shield-check', 'w-5 h-5') }}</div>
+                        <div class="text-[14px] font-semibold" style="color: var(--text-primary);">Shubhali signallar yo‘q</div>
+                        <p class="ui-helper">Tizim tinch va barcha sensorlar me'yorda ishlamoqda.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <!-- Overview Bottom Strip: Recent Disqualifications Preview -->
+        <section class="ui-card overflow-hidden">
+            <div class="ui-card-header">
+                <div class="flex items-center gap-2.5">
+                    <span class="ui-icon-box is-danger !w-8 !h-8">{{ icon('ban', 'w-4 h-4') }}</span>
+                    <div>
+                        <h2 class="ui-section-title">So‘nggi Chetlashtirilgan Talabalar</h2>
+                        <p class="ui-helper">Avtomatik (3/3 ogohlantirish) yoki proktor/o‘qituvchi qarori bilan bekor qilingan sessiyalar</p>
+                    </div>
+                </div>
+                <button type="button" onclick="switchProctorTab('disqualified')" class="ui-btn ui-btn-secondary ui-btn-sm">
+                    <span>To‘liq arxiv ({{ disqualified_sessions|length }})</span>
+                    {{ icon('arrow-right', 'w-3.5 h-3.5') }}
+                </button>
+            </div>
+
+            <div id="overviewDisqPreview" class="divide-y" style="--tw-divide-opacity: 1;">
+                {% for d in disqualified_sessions[:4] %}
+                <div class="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <span class="ui-avatar-chip is-danger mt-0.5" data-no-i18n>{{ d.student_name[:2].upper() }}</span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-semibold text-[14px]" style="color: var(--text-primary);" data-no-i18n>{{ d.student_name }}</span>
+                                <span class="ui-badge ui-badge-danger !py-0">CHETLATILDI &middot; 0.0</span>
+                                <span class="text-[12.5px] truncate" style="color: var(--text-muted);" data-no-i18n>{{ d.exam_title }}</span>
+                            </div>
+                            <p class="text-[12.5px] mt-0.5 truncate" style="color: var(--danger-text);">
+                                {{ d.disqualification_reason or '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi' }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-shrink-0 self-end md:self-center">
+                        {% if d.video_file %}
+                        <button type="button"
+                                data-media-url="/video/{{ d.id }}"
+                                data-student-name="{{ d.student_name|e }}"
+                                onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')"
+                                class="ui-btn ui-btn-secondary ui-btn-sm">
+                            {{ icon('video', 'w-3.5 h-3.5') }}
+                            <span>Video ko‘rish</span>
+                        </button>
+                        {% elif d.audio_file %}
+                        <button type="button"
+                                data-media-url="/audio/{{ d.id }}"
+                                data-student-name="{{ d.student_name|e }}"
+                                onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')"
+                                class="ui-btn ui-btn-secondary ui-btn-sm">
+                            {{ icon('mic', 'w-3.5 h-3.5') }}
+                            <span>Eshitish</span>
+                        </button>
+                        {% endif %}
+                        {% if d.snapshot_count %}
+                        <button type="button"
+                                data-session-id="{{ d.id }}"
+                                data-student-name="{{ d.student_name|e }}"
+                                onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))"
+                                class="ui-btn ui-btn-secondary ui-btn-sm">
+                            {{ icon('camera', 'w-3.5 h-3.5') }}
+                            <span class="ui-mono">{{ d.snapshot_count }}</span>
+                        </button>
+                        {% endif %}
+                        <span class="ui-mono text-[12px] pl-1" style="color: var(--text-muted);">{{ d.started_at }}</span>
+                    </div>
+                </div>
+                {% else %}
+                <div class="ui-empty !py-8">
+                    <div class="text-[13.5px] font-medium" style="color: var(--text-secondary);">Chetlatilgan talabalar mavjud emas.</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <!-- TAB 2: FULL ACTIVE EXAM SESSIONS TABLE -->
+    <section id="proctorSection-active" data-proctor-section="active" class="hidden ui-card overflow-hidden">
         <div class="ui-card-header">
-            <div>
-                <h2 class="ui-section-title">Faol Imtihon Sessiyalari</h2>
-                <p class="ui-helper">Hozirda tizimda topshirilayotgan barcha jarayonlar</p>
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <div class="relative flex-1 min-w-[200px] max-w-xs">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                        {{ icon('search', 'w-4 h-4') }}
+                    </span>
+                    <input type="search" id="proctorActiveSearch" oninput="applyActiveSessionsFilter()"
+                           placeholder="Talaba yoki imtihon qidirish..."
+                           class="ui-input !h-9 !pl-8 text-[13px]">
+                </div>
+                <div class="ui-seg-bar" role="tablist" aria-label="Xavf darajasi filtri">
+                    <button type="button" data-risk-btn="all" onclick="setActiveRiskFilter('all')" class="ui-seg-btn is-active">Barchasi</button>
+                    <button type="button" data-risk-btn="risk" onclick="setActiveRiskFilter('risk')" class="ui-seg-btn">Xavfli guruh</button>
+                </div>
             </div>
             <span class="ui-badge ui-badge-success">
-                <span class="ui-status-dot" style="background-color: var(--success-dot);"></span>
+                <span class="ui-status-dot ui-live-pulse" style="background-color: var(--success-dot);"></span>
                 <span>Jonli nazorat</span>
             </span>
         </div>
@@ -90,7 +400,7 @@
                         <th>Imtihon nomi</th>
                         <th>Aloqa signali</th>
                         <th class="is-num">Qolgan vaqt</th>
-                        <th class="is-num">Javob berilgan</th>
+                        <th>Jarayon</th>
                         <th>Ogohlantirish</th>
                         <th class="is-num">Ishonchlilik</th>
                         <th class="text-right">Amal</th>
@@ -98,14 +408,23 @@
                 </thead>
                 <tbody id="activeSessionsTbody">
                     {% for s in active_sessions %}
-                    <tr>
+                    {% set pct = ((s.answered_count / s.total_questions * 100)|round|int) if s.total_questions else 0 %}
+                    {% set is_risky = (s.warning_count >= 1 or not s.heartbeat_online) %}
+                    <tr data-active-row
+                        data-risk="{{ '1' if is_risky else '0' }}"
+                        data-search="{{ (s.student_name ~ ' ' ~ (s.student_group or '') ~ ' ' ~ s.exam_title)|lower }}">
                         <td>
-                            <div class="font-medium" data-no-i18n>{{ s.student_name }}</div>
-                            <div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>
-                                ID: {{ s.student_id }}{% if s.student_group %} &middot; {{ s.student_group }}{% endif %}
+                            <div class="flex items-center gap-2.5">
+                                <span class="ui-avatar-chip" data-no-i18n>{{ s.student_name[:2].upper() }}</span>
+                                <div>
+                                    <div class="font-medium" data-no-i18n>{{ s.student_name }}</div>
+                                    <div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>
+                                        ID: {{ s.student_id }}{% if s.student_group %} &middot; {{ s.student_group }}{% endif %}
+                                    </div>
+                                </div>
                             </div>
                         </td>
-                        <td style="color: var(--text-secondary);" data-no-i18n>{{ s.exam_title }}</td>
+                        <td class="max-w-[220px] truncate" style="color: var(--text-secondary);" title="{{ s.exam_title }}" data-no-i18n>{{ s.exam_title }}</td>
                         <td class="whitespace-nowrap">
                             {% if s.heartbeat_online %}
                             <span class="ui-badge ui-badge-success" title="Oxirgi signal: {{ s.heartbeat_age_seconds }}s oldin">
@@ -119,8 +438,16 @@
                             </span>
                             {% endif %}
                         </td>
-                        <td class="is-num ui-mono font-medium">{{ s.remaining_minutes }} daqiqa</td>
-                        <td class="is-num ui-mono" style="color: var(--text-secondary);">{{ s.answered_count }} / {{ s.total_questions }}</td>
+                        <td class="is-num ui-mono font-medium whitespace-nowrap">{{ s.remaining_minutes }} daqiqa</td>
+                        <td class="min-w-[130px]">
+                            <div class="flex items-center justify-between text-[12px] ui-mono mb-1" style="color: var(--text-secondary);">
+                                <span>{{ s.answered_count }} / {{ s.total_questions }}</span>
+                                <span>{{ pct }}%</span>
+                            </div>
+                            <div class="ui-progress-track">
+                                <div class="ui-progress-fill" style="width: {{ pct }}%;"></div>
+                            </div>
+                        </td>
                         <td class="whitespace-nowrap">
                             <button type="button"
                                     data-session-id="{{ s.id }}"
@@ -162,8 +489,11 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="8" class="text-center py-8" style="color: var(--text-muted);">
-                            Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.
+                        <td colspan="8">
+                            <div class="ui-empty !py-10">
+                                <div class="ui-empty-icon">{{ icon('monitor', 'w-5 h-5') }}</div>
+                                <div class="text-[14px] font-medium" style="color: var(--text-primary);">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -172,14 +502,20 @@
         </div>
     </section>
 
-    <!-- Disqualified Students Table -->
-    <section class="ui-card overflow-hidden">
+    <!-- TAB 3: DISQUALIFIED STUDENTS FORENSIC ARCHIVE -->
+    <section id="proctorSection-disqualified" data-proctor-section="disqualified" class="hidden ui-card overflow-hidden">
         <div class="ui-card-header">
-            <div>
-                <h2 class="ui-section-title">Chetlashtirilgan Talabalar Ro'yxati</h2>
-                <p class="ui-helper">Qoidabuzarlik sababli chetlatilgan imtihon topshiruvchilar</p>
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <div class="relative flex-1 min-w-[200px] max-w-xs">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                        {{ icon('search', 'w-4 h-4') }}
+                    </span>
+                    <input type="search" id="proctorDisqSearch" oninput="applyDisqFilter()"
+                           placeholder="Chetlatilgan talabani qidirish..."
+                           class="ui-input !h-9 !pl-8 text-[13px]">
+                </div>
             </div>
-            <span class="ui-badge ui-badge-danger">Avtomatik diskvalifikatsiya</span>
+            <span class="ui-badge ui-badge-danger">Avtomatik va proktor diskvalifikatsiyasi</span>
         </div>
 
         <div class="ui-table-wrap">
@@ -197,12 +533,17 @@
                 </thead>
                 <tbody id="disqualifiedSessionsTbody">
                     {% for d in disqualified_sessions %}
-                    <tr>
-                        <td class="font-medium whitespace-nowrap" data-no-i18n>{{ d.student_name }}</td>
-                        <td style="color: var(--text-secondary);" data-no-i18n>{{ d.exam_title }}</td>
+                    <tr data-disq-row data-search="{{ (d.student_name ~ ' ' ~ d.exam_title ~ ' ' ~ (d.disqualification_reason or ''))|lower }}">
+                        <td class="whitespace-nowrap">
+                            <div class="flex items-center gap-2.5">
+                                <span class="ui-avatar-chip is-danger" data-no-i18n>{{ d.student_name[:2].upper() }}</span>
+                                <span class="font-medium" data-no-i18n>{{ d.student_name }}</span>
+                            </div>
+                        </td>
+                        <td class="max-w-[220px] truncate" style="color: var(--text-secondary);" title="{{ d.exam_title }}" data-no-i18n>{{ d.exam_title }}</td>
                         <td><span class="ui-badge ui-badge-danger">CHETLATILDI</span></td>
                         <td class="is-num ui-mono font-semibold" style="color: var(--danger-text);">0.0</td>
-                        <td class="text-[13px]" style="color: var(--danger-text);">
+                        <td class="text-[13px] max-w-md" style="color: var(--danger-text);">
                             {{ d.disqualification_reason or '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi' }}
                         </td>
                         <td class="whitespace-nowrap">
@@ -245,8 +586,11 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="7" class="text-center py-8" style="color: var(--text-muted);">
-                            Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.
+                        <td colspan="7">
+                            <div class="ui-empty !py-10">
+                                <div class="ui-empty-icon">{{ icon('shield-check', 'w-5 h-5') }}</div>
+                                <div class="text-[14px] font-medium" style="color: var(--text-primary);">Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.</div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -255,23 +599,36 @@
         </div>
     </section>
 
-    <!-- Live Cheating Events Timeline -->
-    <section class="ui-card overflow-hidden">
+    <!-- TAB 4: FULL SECURITY EVENTS STREAM -->
+    <section id="proctorSection-events" data-proctor-section="events" class="hidden ui-card overflow-hidden">
         <div class="ui-card-header">
-            <div>
-                <h2 class="ui-section-title">Shubhali Harakatlar Xronologiyasi</h2>
-                <p class="ui-helper">Jonli signallar oqimi</p>
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                <div class="relative flex-1 min-w-[200px] max-w-xs">
+                    <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none" style="color: var(--text-muted);">
+                        {{ icon('search', 'w-4 h-4') }}
+                    </span>
+                    <input type="search" id="proctorEventsSearch" oninput="applyEventsFilter()"
+                           placeholder="Talaba yoki hodisa qidirish..."
+                           class="ui-input !h-9 !pl-8 text-[13px]">
+                </div>
+                <div class="ui-seg-bar" role="tablist" aria-label="Hodisa turi filtri">
+                    <button type="button" data-ev-sev="all" onclick="setEventsSeverityFilter('all')" class="ui-seg-btn is-active">Barchasi</button>
+                    <button type="button" data-ev-sev="strike" onclick="setEventsSeverityFilter('strike')" class="ui-seg-btn">Qoidabuzarlik</button>
+                    <button type="button" data-ev-sev="flag" onclick="setEventsSeverityFilter('flag')" class="ui-seg-btn">Izoh</button>
+                </div>
             </div>
             <span class="ui-helper ui-mono">Oxirgi 50 ta qayd</span>
         </div>
 
-        <div id="cheatingEventsStream" class="divide-y max-h-96 overflow-y-auto" style="--tw-divide-opacity: 1;">
+        <div id="cheatingEventsStream" class="divide-y max-h-[540px] overflow-y-auto" style="--tw-divide-opacity: 1;">
             {% for ev in cheating_events %}
-            <div class="px-5 py-3 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+            <div data-event-item
+                 data-severity="{{ 'flag' if ev.severity == 'flag' else 'strike' }}"
+                 data-search="{{ (ev.student_name ~ ' ' ~ ev.event_type ~ ' ' ~ ev.details)|lower }}"
+                 class="px-5 py-3.5 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
                 <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-8 h-8 rounded-[6px] flex items-center justify-center flex-shrink-0"
-                          style="background-color: var(--bg-subtle); color: var(--text-secondary);">
-                        {% if ev.event_type in ('window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected') %}{{ icon('monitor', 'w-4 h-4') }}
+                    <span class="ui-icon-box !w-8 !h-8 {% if ev.severity == 'flag' %}is-warning{% else %}is-danger{% endif %}">
+                        {% if ev.event_type in ('window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected', 'fullscreen_exit') %}{{ icon('monitor', 'w-4 h-4') }}
                         {% elif ev.event_type in ('camera_blocked', 'face_missing', 'screenshot_attempt') %}{{ icon('camera', 'w-4 h-4') }}
                         {% elif ev.event_type == 'voice_detected' %}{{ icon('mic', 'w-4 h-4') }}
                         {% elif ev.event_type in ('devtools_opened', 'devtools_attempt') %}{{ icon('terminal', 'w-4 h-4') }}
@@ -279,13 +636,16 @@
                         {% else %}{{ icon('alert-triangle', 'w-4 h-4') }}{% endif %}
                     </span>
                     <div class="min-w-0">
-                        <span class="font-medium" style="color: var(--text-primary);" data-no-i18n>{{ ev.student_name }}</span>:
-                        {% if ev.severity == 'flag' %}
-                        <span class="ui-badge ui-badge-warning mx-1">Izoh</span>
-                        {% else %}
-                        <span class="ui-badge ui-badge-danger mx-1">Qoidabuzarlik</span>
-                        {% endif %}
-                        <span style="color: var(--text-secondary);">{{ ev.details }}</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-semibold" style="color: var(--text-primary);" data-no-i18n>{{ ev.student_name }}</span>
+                            {% if ev.severity == 'flag' %}
+                            <span class="ui-badge ui-badge-warning">Izoh</span>
+                            {% else %}
+                            <span class="ui-badge ui-badge-danger">Qoidabuzarlik</span>
+                            {% endif %}
+                            <span class="ui-mono text-[11.5px] px-1.5 py-0.5 rounded-[4px]" style="background-color: var(--bg-subtle); color: var(--text-muted);" data-no-i18n>{{ ev.event_type }}</span>
+                        </div>
+                        <div class="mt-0.5" style="color: var(--text-secondary);">{{ ev.details }}</div>
                     </div>
                 </div>
                 <span class="ui-mono text-[12px] whitespace-nowrap flex-shrink-0" style="color: var(--text-muted);">{{ ev.timestamp }}</span>
@@ -394,6 +754,65 @@ let isMediaModalOpen = false;
 let isDisqualifyModalOpen = false;
 let isCheatingLogsModalOpen = false;
 let isSnapshotsModalOpen = false;
+let currentRiskFilter = 'all';
+let currentEventsSevFilter = 'all';
+
+function switchProctorTab(tabName) {
+    const valid = ['overview', 'active', 'disqualified', 'events'];
+    const target = valid.includes(tabName) ? tabName : 'overview';
+    document.querySelectorAll('[data-proctor-section]').forEach(sec => {
+        sec.classList.toggle('hidden', sec.getAttribute('data-proctor-section') !== target);
+    });
+    document.querySelectorAll('[data-proctor-tab]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-proctor-tab') === target);
+    });
+    try { sessionStorage.setItem('eg_proctor_tab', target); } catch (e) {}
+    if (typeof closeMobileSidebar === 'function') closeMobileSidebar();
+}
+
+function setActiveRiskFilter(mode) {
+    currentRiskFilter = (mode === 'risk') ? 'risk' : 'all';
+    document.querySelectorAll('[data-risk-btn]').forEach(b => {
+        b.classList.toggle('is-active', b.getAttribute('data-risk-btn') === currentRiskFilter);
+    });
+    applyActiveSessionsFilter();
+}
+
+function applyActiveSessionsFilter() {
+    const q = (document.getElementById('proctorActiveSearch')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-active-row]').forEach(tr => {
+        const hay = tr.getAttribute('data-search') || '';
+        const isRisk = tr.getAttribute('data-risk') === '1';
+        const show = (!q || hay.includes(q)) && (currentRiskFilter === 'all' || isRisk);
+        tr.classList.toggle('hidden', !show);
+    });
+}
+
+function applyDisqFilter() {
+    const q = (document.getElementById('proctorDisqSearch')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-disq-row]').forEach(tr => {
+        const hay = tr.getAttribute('data-search') || '';
+        tr.classList.toggle('hidden', Boolean(q && !hay.includes(q)));
+    });
+}
+
+function setEventsSeverityFilter(sev) {
+    currentEventsSevFilter = ['all', 'strike', 'flag'].includes(sev) ? sev : 'all';
+    document.querySelectorAll('[data-ev-sev]').forEach(b => {
+        b.classList.toggle('is-active', b.getAttribute('data-ev-sev') === currentEventsSevFilter);
+    });
+    applyEventsFilter();
+}
+
+function applyEventsFilter() {
+    const q = (document.getElementById('proctorEventsSearch')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-event-item]').forEach(row => {
+        const hay = row.getAttribute('data-search') || '';
+        const sev = row.getAttribute('data-severity') || 'strike';
+        const show = (!q || hay.includes(q)) && (currentEventsSevFilter === 'all' || sev === currentEventsSevFilter);
+        row.classList.toggle('hidden', !show);
+    });
+}
 
 const _SVG_WRAP = (inner, cls = 'w-3.5 h-3.5') => `<svg class="${cls} flex-shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
 const _ICONS = {
@@ -411,7 +830,7 @@ const _ICONS = {
 };
 
 function _proctorEventSvg(eventType) {
-    if (['window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected'].includes(eventType)) return _ICONS.monitor;
+    if (['window_blur', 'window_hidden', 'brief_blur', 'split_screen_detected', 'fullscreen_exit'].includes(eventType)) return _ICONS.monitor;
     if (['camera_blocked', 'face_missing', 'screenshot_attempt'].includes(eventType)) return _ICONS.camera;
     if (eventType === 'voice_detected') return _ICONS.mic;
     if (['devtools_opened', 'devtools_attempt'].includes(eventType)) return _ICONS.terminal;
@@ -421,6 +840,11 @@ function _proctorEventSvg(eventType) {
 
 function _escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function _initials(name) {
+    const raw = String(name || '').trim();
+    return raw ? raw.slice(0, 2).toUpperCase() : 'ST';
 }
 
 async function verifyMediaIntegrityUI(mediaUrl) {
@@ -434,8 +858,9 @@ async function verifyMediaIntegrityUI(mediaUrl) {
         const res = await fetch(`/api/session/${match[1]}/verify-media`);
         const data = await res.json();
         if (data.ok && data.verified) {
+            const safeHash = String(data.computed_hash || '').replace(/[^a-fA-F0-9]/g, '');
             badge.className = 'ui-alert ui-alert-success block space-y-1 text-[12.5px]';
-            badge.innerHTML = `<div class="font-semibold">SHA-256 Raqamli Dalil Tasdiqlandi</div><div class="ui-mono text-[11px] break-all opacity-85">SHA-256: ${data.computed_hash}</div>`;
+            badge.innerHTML = `<div class="font-semibold">SHA-256 Raqamli Dalil Tasdiqlandi</div><div class="ui-mono text-[11px] break-all opacity-85">SHA-256: ${safeHash}</div>`;
         } else {
             badge.className = 'ui-alert ui-alert-error text-[12.5px]';
             badge.textContent = data.message || 'Media fayl imzosi tasdiqlanmadi!';
@@ -522,10 +947,10 @@ async function viewSessionSnapshots(sessionId, studentName) {
         if (data.ok && data.snapshots && data.snapshots.length > 0) {
             grid.innerHTML = data.snapshots.map((sn, i) => `
                 <div class="rounded-[6px] overflow-hidden" style="border: 1px solid var(--border-subtle); background-color: var(--bg-subtle);">
-                    <img src="${sn.url}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
+                    <img src="${_escHtml(sn.url)}" alt="Kadr #${i+1}" class="w-full h-36 object-cover bg-slate-900">
                     <div class="p-2 ui-mono text-[11px] flex justify-between items-center" style="color: var(--text-secondary);" data-no-i18n>
-                        <span>#${i+1} · ${sn.captured_at}</span>
-                        <span style="color: var(--success-text);" title="SHA-256: ${sn.sha256_hash}">SHA</span>
+                        <span>#${i+1} · ${_escHtml(sn.captured_at)}</span>
+                        <span style="color: var(--success-text);" title="SHA-256: ${_escHtml(sn.sha256_hash)}">SHA</span>
                     </div>
                 </div>
             `).join('');
@@ -553,31 +978,82 @@ async function pollProctorLiveData() {
         const mRisk = document.getElementById('metricHighRiskCount');
         const mDisq = document.getElementById('metricDisqCount');
         const mEv = document.getElementById('metricEventsCount');
+        const nActive = document.getElementById('navActiveBadge');
+        const nDisq = document.getElementById('navDisqBadge');
+        const nEv = document.getElementById('navEventsBadge');
         const clock = document.getElementById('proctorSyncClock');
         if (mActive) mActive.textContent = data.active_sessions.length;
         if (mRisk) mRisk.textContent = data.high_risk_count;
         if (mDisq) mDisq.textContent = data.disqualified_sessions.length;
         if (mEv) mEv.textContent = data.cheating_events.length;
+        if (nActive) nActive.textContent = data.active_sessions.length;
+        if (nDisq) nDisq.textContent = data.disqualified_sessions.length;
+        if (nEv) nEv.textContent = data.cheating_events.length;
         if (clock && data.server_time) clock.textContent = data.server_time;
 
+        // 1. Overview Active Cards
+        const ovActive = document.getElementById('overviewActiveCards');
+        if (ovActive) {
+            if (!data.active_sessions.length) {
+                ovActive.innerHTML = `<div class="ui-empty !py-12"><div class="ui-empty-icon">${_ICONS.monitor}</div><div class="text-[14px] font-semibold" style="color: var(--text-primary);">Hozirda faol imtihon sessiyalari yo‘q</div><p class="ui-helper max-w-sm">Talabalar imtihonni boshlagan zahoti ularning jonli aloqa signali, kadrlar va ishonchlilik ko‘rsatkichi shu yerda aks etadi.</p></div>`;
+            } else {
+                ovActive.innerHTML = data.active_sessions.map(s => {
+                    const sNameEsc = _escHtml(s.student_name);
+                    const pct = s.total_questions ? Math.round((s.answered_count / s.total_questions) * 100) : 0;
+                    const trust = s.trust_score != null ? s.trust_score : 100.0;
+                    const trustColor = trust >= 80 ? 'var(--success-text)' : trust >= 50 ? 'var(--warning-text)' : 'var(--danger-text)';
+                    const hbBadge = s.heartbeat_online
+                        ? `<span class="ui-badge ui-badge-success !py-0"><span class="ui-status-dot" style="background-color: var(--success-dot);"></span><span>Aloqada</span></span>`
+                        : `<span class="ui-badge ui-badge-danger !py-0">Signal uzilgan (${s.heartbeat_age_seconds}s)</span>`;
+                    return `<div class="p-4 hover:bg-[var(--bg-hover)] transition flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="border-color: var(--border-subtle);">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="ui-avatar-chip mt-0.5" data-no-i18n>${_escHtml(_initials(s.student_name))}</span>
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-semibold text-[14px] truncate" style="color: var(--text-primary);" data-no-i18n>${sNameEsc}</span>
+                                    ${s.student_group ? `<span class="ui-badge ui-badge-neutral !py-0" data-no-i18n>${_escHtml(s.student_group)}</span>` : ''}
+                                    ${hbBadge}
+                                </div>
+                                <div class="text-[12.5px] truncate" style="color: var(--text-secondary);" data-no-i18n>${_escHtml(s.exam_title)}</div>
+                                <div class="flex flex-wrap items-center gap-3 pt-1 text-[12px]" style="color: var(--text-muted);">
+                                    <span class="ui-mono">${s.remaining_minutes} daqiqa</span><span>&middot;</span>
+                                    <span class="ui-mono">Javoblar: ${s.answered_count}/${s.total_questions} (${pct}%)</span><span>&middot;</span>
+                                    <span class="ui-mono" style="color: ${trustColor};">Ishonch: ${trust}%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-center">
+                            <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.clip}<span class="ui-mono">${s.warning_count}/3</span></button>
+                            ${s.snapshot_count ? `<button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.camSm}<span class="ui-mono">${s.snapshot_count}</span></button>` : ''}
+                            <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="openDisqualifyModal(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-destructive ui-btn-sm">${_ICONS.ban}<span>Chetlatish</span></button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // 2. Full Active Sessions Table
         const tbody = document.getElementById('activeSessionsTbody');
         if (tbody) {
             if (!data.active_sessions.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8" style="color: var(--text-muted);">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8"><div class="ui-empty !py-10"><div class="ui-empty-icon">${_ICONS.monitor}</div><div class="text-[14px] font-medium" style="color: var(--text-primary);">Hozirda faol topshirilayotgan imtihon sessiyalari mavjud emas.</div></div></td></tr>`;
             } else {
                 tbody.innerHTML = data.active_sessions.map(s => {
                     const sNameEsc = _escHtml(s.student_name);
+                    const pct = s.total_questions ? Math.round((s.answered_count / s.total_questions) * 100) : 0;
+                    const isRisky = (s.warning_count >= 1 || !s.heartbeat_online) ? '1' : '0';
+                    const searchHay = _escHtml(`${s.student_name || ''} ${s.student_group || ''} ${s.exam_title || ''}`.toLowerCase());
                     const hbHtml = s.heartbeat_online
                         ? `<span class="ui-badge ui-badge-success"><span class="ui-status-dot" style="background-color: var(--success-dot);"></span><span>Aloqada (#${s.heartbeat_seq || 0})</span></span>`
                         : `<span class="ui-badge ui-badge-danger">${_ICONS.alert}<span>Signal uzilgan (${s.heartbeat_age_seconds}s)</span></span>`;
                     const trust = s.trust_score != null ? s.trust_score : 100.0;
                     const trustCls = trust >= 80 ? 'ui-badge-success' : trust >= 50 ? 'ui-badge-warning' : 'ui-badge-danger';
-                    return `<tr>
-                        <td><div class="font-medium" data-no-i18n>${sNameEsc}</div><div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>ID: ${s.student_id}${s.student_group ? ' · ' + _escHtml(s.student_group) : ''}</div></td>
-                        <td style="color: var(--text-secondary);" data-no-i18n>${_escHtml(s.exam_title)}</td>
+                    return `<tr data-active-row data-risk="${isRisky}" data-search="${searchHay}">
+                        <td><div class="flex items-center gap-2.5"><span class="ui-avatar-chip" data-no-i18n>${_escHtml(_initials(s.student_name))}</span><div><div class="font-medium" data-no-i18n>${sNameEsc}</div><div class="ui-mono text-[11.5px]" style="color: var(--text-muted);" data-no-i18n>ID: ${s.student_id}${s.student_group ? ' · ' + _escHtml(s.student_group) : ''}</div></div></div></td>
+                        <td class="max-w-[220px] truncate" style="color: var(--text-secondary);" data-no-i18n>${_escHtml(s.exam_title)}</td>
                         <td class="whitespace-nowrap">${hbHtml}</td>
-                        <td class="is-num ui-mono font-medium">${s.remaining_minutes} daqiqa</td>
-                        <td class="is-num ui-mono" style="color: var(--text-secondary);">${s.answered_count} / ${s.total_questions}</td>
+                        <td class="is-num ui-mono font-medium whitespace-nowrap">${s.remaining_minutes} daqiqa</td>
+                        <td class="min-w-[130px]"><div class="flex items-center justify-between text-[12px] ui-mono mb-1" style="color: var(--text-secondary);"><span>${s.answered_count} / ${s.total_questions}</span><span>${pct}%</span></div><div class="ui-progress-track"><div class="ui-progress-fill" style="width: ${pct}%;"></div></div></td>
                         <td class="whitespace-nowrap">
                             <button type="button" data-session-id="${s.id}" data-student-name="${sNameEsc}" onclick="viewCheatingLogs(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">
                                 ${_ICONS.clip}<span class="ui-mono">${s.warning_count} / 3</span>${s.flag_count ? `<span class="text-[11px]" style="color: var(--warning-text);">(+${s.flag_count})</span>` : ''}
@@ -592,16 +1068,19 @@ async function pollProctorLiveData() {
                         </td>
                     </tr>`;
                 }).join('');
+                applyActiveSessionsFilter();
             }
         }
 
+        // 3. Disqualified Table & Overview Preview
         const disqBody = document.getElementById('disqualifiedSessionsTbody');
         if (disqBody) {
             if (!data.disqualified_sessions.length) {
-                disqBody.innerHTML = `<tr><td colspan="7" class="text-center py-8" style="color: var(--text-muted);">Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.</td></tr>`;
+                disqBody.innerHTML = `<tr><td colspan="7"><div class="ui-empty !py-10"><div class="text-[14px] font-medium" style="color: var(--text-primary);">Chetlatilgan talabalar yo'q. Barcha talabalar qoidalarga rioya qilmoqda.</div></div></td></tr>`;
             } else {
                 disqBody.innerHTML = data.disqualified_sessions.map(d => {
                     const dNameEsc = _escHtml(d.student_name);
+                    const searchHay = _escHtml(`${d.student_name || ''} ${d.exam_title || ''} ${d.disqualification_reason || ''}`.toLowerCase());
                     let mediaBtns = '';
                     if (d.video_file) {
                         mediaBtns += `<button type="button" data-media-url="/video/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.video}<span>Video ko‘rish</span></button>`;
@@ -612,15 +1091,67 @@ async function pollProctorLiveData() {
                         mediaBtns += `<button type="button" data-session-id="${d.id}" data-student-name="${dNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.camSm}<span class="ui-mono">${d.snapshot_count}</span></button>`;
                     }
                     if (!mediaBtns) mediaBtns = `<span class="ui-helper">Yozuv yo‘q</span>`;
-                    return `<tr>
-                        <td class="font-medium whitespace-nowrap" data-no-i18n>${dNameEsc}</td>
-                        <td style="color: var(--text-secondary);" data-no-i18n>${_escHtml(d.exam_title)}</td>
+                    return `<tr data-disq-row data-search="${searchHay}">
+                        <td class="whitespace-nowrap"><div class="flex items-center gap-2.5"><span class="ui-avatar-chip is-danger" data-no-i18n>${_escHtml(_initials(d.student_name))}</span><span class="font-medium" data-no-i18n>${dNameEsc}</span></div></td>
+                        <td class="max-w-[220px] truncate" style="color: var(--text-secondary);" data-no-i18n>${_escHtml(d.exam_title)}</td>
                         <td><span class="ui-badge ui-badge-danger">CHETLATILDI</span></td>
                         <td class="is-num ui-mono font-semibold" style="color: var(--danger-text);">0.0</td>
-                        <td class="text-[13px]" style="color: var(--danger-text);">${_escHtml(d.disqualification_reason || '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi')}</td>
+                        <td class="text-[13px] max-w-md" style="color: var(--danger-text);">${_escHtml(d.disqualification_reason || '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi')}</td>
                         <td class="whitespace-nowrap"><div class="inline-flex items-center gap-1.5">${mediaBtns}</div></td>
                         <td class="ui-mono text-[12.5px] whitespace-nowrap" style="color: var(--text-muted);">${_escHtml(d.started_at)}</td>
                     </tr>`;
+                }).join('');
+                applyDisqFilter();
+            }
+        }
+
+        const ovDisq = document.getElementById('overviewDisqPreview');
+        if (ovDisq) {
+            if (!data.disqualified_sessions.length) {
+                ovDisq.innerHTML = `<div class="ui-empty !py-8"><div class="text-[13.5px] font-medium" style="color: var(--text-secondary);">Chetlatilgan talabalar mavjud emas.</div></div>`;
+            } else {
+                ovDisq.innerHTML = data.disqualified_sessions.slice(0, 4).map(d => {
+                    const dNameEsc = _escHtml(d.student_name);
+                    let mediaBtns = '';
+                    if (d.video_file) {
+                        mediaBtns += `<button type="button" data-media-url="/video/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'video')" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.video}<span>Video ko‘rish</span></button>`;
+                    } else if (d.audio_file) {
+                        mediaBtns += `<button type="button" data-media-url="/audio/${d.id}" data-student-name="${dNameEsc}" onclick="playMedia(this.getAttribute('data-media-url'), this.getAttribute('data-student-name'), 'audio')" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.micSm}<span>Eshitish</span></button>`;
+                    }
+                    if (d.snapshot_count) {
+                        mediaBtns += `<button type="button" data-session-id="${d.id}" data-student-name="${dNameEsc}" onclick="viewSessionSnapshots(this.getAttribute('data-session-id'), this.getAttribute('data-student-name'))" class="ui-btn ui-btn-secondary ui-btn-sm">${_ICONS.camSm}<span class="ui-mono">${d.snapshot_count}</span></button>`;
+                    }
+                    return `<div class="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="ui-avatar-chip is-danger mt-0.5" data-no-i18n>${_escHtml(_initials(d.student_name))}</span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-[14px]" style="color: var(--text-primary);" data-no-i18n>${dNameEsc}</span><span class="ui-badge ui-badge-danger !py-0">CHETLATILDI &middot; 0.0</span><span class="text-[12.5px] truncate" style="color: var(--text-muted);" data-no-i18n>${_escHtml(d.exam_title)}</span></div>
+                                <p class="text-[12.5px] mt-0.5 truncate" style="color: var(--danger-text);">${_escHtml(d.disqualification_reason || '3 ta ogohlantirish olgani uchun imtihondan chetlashtirildi')}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0 self-end md:self-center">${mediaBtns}<span class="ui-mono text-[12px] pl-1" style="color: var(--text-muted);">${_escHtml(d.started_at)}</span></div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        // 4. Events Feeds (Overview compact + Full tab)
+        const ovFeed = document.getElementById('overviewEventsFeed');
+        if (ovFeed) {
+            if (!data.cheating_events.length) {
+                ovFeed.innerHTML = `<div class="ui-empty !py-12"><div class="text-[14px] font-semibold" style="color: var(--text-primary);">Shubhali signallar yo‘q</div></div>`;
+            } else {
+                ovFeed.innerHTML = data.cheating_events.slice(0, 10).map(ev => {
+                    const isFlag = (ev.severity === 'flag');
+                    const boxCls = isFlag ? 'is-warning' : 'is-danger';
+                    const badge = isFlag ? '<span class="ui-badge ui-badge-warning !py-0">Izoh</span>' : '<span class="ui-badge ui-badge-danger !py-0">Qoidabuzarlik</span>';
+                    return `<div class="px-4 py-3 text-[13px] flex items-start gap-3 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                        <span class="ui-icon-box !w-8 !h-8 mt-0.5 ${boxCls}">${_proctorEventSvg(ev.event_type)}</span>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2"><span class="font-semibold truncate" style="color: var(--text-primary);" data-no-i18n>${_escHtml(ev.student_name)}</span><span class="ui-mono text-[11px] flex-shrink-0" style="color: var(--text-muted);">${_escHtml(ev.timestamp)}</span></div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5">${badge}<span class="text-[12.5px]" style="color: var(--text-secondary);">${_escHtml(ev.details)}</span></div>
+                        </div>
+                    </div>`;
                 }).join('');
             }
         }
@@ -632,19 +1163,29 @@ async function pollProctorLiveData() {
             } else {
                 stream.innerHTML = data.cheating_events.map(ev => {
                     const isFlag = (ev.severity === 'flag');
-                    const badge = isFlag ? '<span class="ui-badge ui-badge-warning mx-1">Izoh</span>' : '<span class="ui-badge ui-badge-danger mx-1">Qoidabuzarlik</span>';
-                    return `<div class="px-5 py-3 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
+                    const sevVal = isFlag ? 'flag' : 'strike';
+                    const boxCls = isFlag ? 'is-warning' : 'is-danger';
+                    const searchHay = _escHtml(`${ev.student_name || ''} ${ev.event_type || ''} ${ev.details || ''}`.toLowerCase());
+                    const badge = isFlag ? '<span class="ui-badge ui-badge-warning">Izoh</span>' : '<span class="ui-badge ui-badge-danger">Qoidabuzarlik</span>';
+                    return `<div data-event-item data-severity="${sevVal}" data-search="${searchHay}" class="px-5 py-3.5 text-[13px] flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition" style="border-color: var(--border-subtle);">
                         <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-8 h-8 rounded-[6px] flex items-center justify-center flex-shrink-0" style="background-color: var(--bg-subtle); color: var(--text-secondary);">${_proctorEventSvg(ev.event_type)}</span>
-                            <div class="min-w-0"><span class="font-medium" style="color: var(--text-primary);" data-no-i18n>${_escHtml(ev.student_name)}</span>: ${badge}<span style="color: var(--text-secondary);">${_escHtml(ev.details)}</span></div>
+                            <span class="ui-icon-box !w-8 !h-8 ${boxCls}">${_proctorEventSvg(ev.event_type)}</span>
+                            <div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-semibold" style="color: var(--text-primary);" data-no-i18n>${_escHtml(ev.student_name)}</span>${badge}<span class="ui-mono text-[11.5px] px-1.5 py-0.5 rounded-[4px]" style="background-color: var(--bg-subtle); color: var(--text-muted);" data-no-i18n>${_escHtml(ev.event_type)}</span></div><div class="mt-0.5" style="color: var(--text-secondary);">${_escHtml(ev.details)}</div></div>
                         </div>
                         <span class="ui-mono text-[12px] whitespace-nowrap flex-shrink-0" style="color: var(--text-muted);">${_escHtml(ev.timestamp)}</span>
                     </div>`;
                 }).join('');
+                applyEventsFilter();
             }
         }
     } catch (e) {}
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    let savedTab = 'overview';
+    try { savedTab = sessionStorage.getItem('eg_proctor_tab') || 'overview'; } catch (e) {}
+    switchProctorTab(savedTab);
+});
 
 setInterval(pollProctorLiveData, 8000);
 </script>

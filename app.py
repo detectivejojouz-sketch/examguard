@@ -372,21 +372,6 @@ def index():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
-        # If the same browser cancels 2FA by returning to /login, release its pending 2FA lock
-        pending_uid = session.get("pending_2fa_user_id")
-        pending_tok = session.get("pending_2fa_token")
-        if pending_uid and pending_tok:
-            conn = get_db()
-            conn.execute("""
-            UPDATE users
-            SET otp_code = NULL, otp_expires_at = NULL, pending_2fa_token = NULL
-            WHERE id = ? AND pending_2fa_token = ?;
-            """, (pending_uid, pending_tok))
-            conn.commit()
-            session.pop("pending_2fa_user_id", None)
-            session.pop("pending_otp_code", None)
-            session.pop("pending_2fa_token", None)
-            session.pop("otp_attempts", None)
         return render_template("login.html")
 
     if request.method == "POST":
@@ -428,22 +413,7 @@ def login():
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         user_keys = user.keys()
 
-        # 2a. Pending 2FA Lock: Block second device if this account is already in the middle of 2FA verification
-        active_otp = bool(user["otp_code"] and user["otp_expires_at"] and user["otp_expires_at"] > now_str)
-        db_pending_token = user["pending_2fa_token"] if "pending_2fa_token" in user_keys else None
-        is_same_pending_browser = bool(db_pending_token and session.get("pending_2fa_token") == db_pending_token)
-        if active_otp and not is_same_pending_browser:
-            log_audit(
-                "CONCURRENT_LOGIN_BLOCKED",
-                "Hisobda boshqa qurilmadan tizimga kirish jarayoni ketayotgan vaqtda ikkinchi qurilmadan kirishga urinish bloklandi",
-                user["username"],
-                user["id"],
-                ip_addr
-            )
-            flash("Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!", "error")
-            return render_template("login.html")
-
-        # 2b. Active Student Session Lock: If a student is already logged in on another device, block new session creation
+        # 3. Active Student Session Lock: If a student is already logged in on another device, block new session creation
         if user["role"] == "student":
             db_sess_token = user["current_session_token"]
             db_sess_exp = user["session_expires_at"] if "session_expires_at" in user_keys else None
@@ -464,91 +434,11 @@ def login():
                 flash("Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!", "error")
                 return render_template("login.html")
 
-        # 3. Generate 6-digit OTP for 2FA (FSR-03) and lock pending 2FA to this browser
-        otp = generate_otp()
-        otp_expiry = (datetime.now() + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
-        pending_token = secrets.token_hex(16)
-
-        conn = get_db()
-        conn.execute(
-            "UPDATE users SET otp_code = ?, otp_expires_at = ?, pending_2fa_token = ? WHERE id = ?;",
-            (otp, otp_expiry, pending_token, user["id"])
-        )
-        conn.commit()
-        # conn closed by teardown
-
-        session["pending_2fa_user_id"] = user["id"]
-        session["pending_otp_code"] = otp # For simulation banner in template
-        session["pending_2fa_token"] = pending_token
-        session["otp_attempts"] = 0
-
-        return redirect(url_for("verify_otp"))
-
-    return render_template("login.html")
-
-@app.route("/verify-otp", methods=["GET", "POST"])
-def verify_otp():
-    if "pending_2fa_user_id" not in session:
-        return redirect(url_for("login"))
-
-    user_id = session["pending_2fa_user_id"]
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE id = ?;", (user_id,))
-    user = cursor.fetchone()
-    # conn closed by teardown
-
-    if not user:
-        session.clear()
-        return redirect(url_for("login"))
-
-    user_keys = user.keys()
-    db_pending_token = user["pending_2fa_token"] if "pending_2fa_token" in user_keys else None
-    if db_pending_token and session.get("pending_2fa_token") != db_pending_token:
-        session.pop("pending_2fa_user_id", None)
-        session.pop("pending_otp_code", None)
-        session.pop("pending_2fa_token", None)
-        flash("Diqqat! Ushbu hisobda hozirda boshqa qurilmadan tizimga kirish jarayoni amalga oshirilmoqda. Ikkinchi qurilmadan kirishga urinish bloklandi va xavfsizlik jurnaliga yozildi!", "error")
-        return redirect(url_for("login"))
-
-    if request.method == "POST":
-        input_otp = request.form.get("otp", "").strip()
-        ip_addr = request.remote_addr
-
-        # Validate OTP expiry
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        if not user["otp_expires_at"] or user["otp_expires_at"] < now_str:
-            conn = get_db()
-            conn.execute("UPDATE users SET otp_code = NULL, otp_expires_at = NULL, pending_2fa_token = NULL WHERE id = ?;", (user["id"],))
-            conn.commit()
-            flash("Tasdiqlash kodi muddati (5 daqiqa) tugagan. Qaytadan kiring.", "error")
-            return redirect(url_for("login"))
-
-        if input_otp != user["otp_code"]:
-            attempts = int(session.get("otp_attempts", 0)) + 1
-            session["otp_attempts"] = attempts
-            if attempts >= 5:
-                conn = get_db()
-                conn.execute("UPDATE users SET otp_code = NULL, otp_expires_at = NULL, pending_2fa_token = NULL WHERE id = ?;", (user["id"],))
-                conn.commit()
-                session.pop("pending_2fa_user_id", None)
-                session.pop("pending_otp_code", None)
-                session.pop("pending_2fa_token", None)
-                session.pop("otp_attempts", None)
-                log_audit("OTP_BRUTEFORCE_BLOCKED", "2FA tasdiqlash kodini 5 marta xato kiritgani sababli sessiya bekor qilindi", user["username"], user["id"], ip_addr)
-                flash("Tasdiqlash kodi 5 marta xato kiritildi. Xavfsizlik uchun qaytadan tizimga kiring.", "error")
-                return redirect(url_for("login"))
-            flash("Noto‘g‘ri tasdiqlash kodi kiritildi.", "error")
-            return render_template("verify_otp.html", otp_code=user["otp_code"])
-
-        # Success: Enforce single active session (FSR-06)
+        # 4. Direct Single-Step Login: Issue single-active-session token immediately (2FA removed across all roles)
         session_token = create_single_session_token(user["id"], user["username"], ip_addr)
-        device_token = session.get("device_token") or secrets.token_hex(16)
-        session["device_token"] = device_token
         timeout_mins = get_system_setting_int("session_timeout_minutes", 15)
         sess_exp = (datetime.now() + timedelta(minutes=timeout_mins)).strftime("%Y-%m-%d %H:%M:%S")
 
-        # Clear OTP & pending 2FA lock, store active session device & expiry
         conn = get_db()
         conn.execute("""
         UPDATE users
@@ -557,9 +447,7 @@ def verify_otp():
         WHERE id = ?;
         """, (device_token, sess_exp, user["id"]))
         conn.commit()
-        # conn closed by teardown
 
-        # Set session
         session.permanent = True
         session.pop("pending_2fa_user_id", None)
         session.pop("pending_otp_code", None)
@@ -573,14 +461,19 @@ def verify_otp():
 
         log_audit("USER_LOGIN_SUCCESS", f"Foydalanuvchi tizimga muvaffaqiyatli kirdi (Rol: {user['role']})", user["username"], user["id"], ip_addr)
 
-        if "must_change_password" in user.keys() and user["must_change_password"]:
+        if "must_change_password" in user_keys and user["must_change_password"]:
             flash("Xavfsizlik talabi: Birinchi kirishda shaxsiy parolingizni o‘zgartiring.", "warning")
             return redirect(url_for("change_password"))
 
         flash(f"Xush kelibsiz, {user['full_name']}!", "success")
         return redirect(url_for("index"))
 
-    return render_template("verify_otp.html", otp_code=user["otp_code"])
+    return render_template("login.html")
+
+@app.route("/verify-otp", methods=["GET", "POST"])
+def verify_otp():
+    """Legacy 2FA route — redirects cleanly to dashboard/login since 2FA is disabled across all roles."""
+    return redirect(url_for("index"))
 
 
 @app.route("/account/change-password", methods=["GET", "POST"])
@@ -1719,8 +1612,16 @@ def teacher_dashboard():
         item = dict(e)
         item.update(evaluate_exam_schedule(item))
         exam_ids.append(item["id"])
-        cursor.execute("SELECT id, question_text, encrypted_text FROM questions WHERE exam_id = ?;", (item["id"],))
-        item["questions"] = [{"id": q["id"], "question_text": resolve_question_text(q)} for q in cursor.fetchall()]
+        cursor.execute("SELECT id, question_text, encrypted_text, options_json, correct_index FROM questions WHERE exam_id = ?;", (item["id"],))
+        item["questions"] = [
+            {
+                "id": q["id"],
+                "question_text": resolve_question_text(q),
+                "options": decrypt_options(q["options_json"]),
+                "correct_index": q["correct_index"]
+            }
+            for q in cursor.fetchall()
+        ]
 
         cursor.execute("""
         SELECT se.*, u.full_name as student_name, u.group_name as student_group,
@@ -1778,12 +1679,15 @@ def teacher_dashboard():
         "student_comparison": student_comparison
     }
 
+    exams_questions_map = {str(e["id"]): e["questions"] for e in exams}
+
     return render_template(
         "teacher_dashboard.html",
         exams=exams,
         teacher_subject=teacher_subject,
         analytics=analytics,
-        analytics_json=_safe_inline_json(analytics)
+        analytics_json=_safe_inline_json(analytics),
+        exams_questions_json=_safe_inline_json(exams_questions_map)
     )
 
 @app.route("/teacher/exam/new", methods=["POST"])
