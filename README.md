@@ -19,17 +19,6 @@ Server ishga tushgach, brauzerda quyidagi manzilni oching:
 
 ---
 
-## 🔑 Asosiy Hisob Yozuvlari:
-
-| Rol | Login | Parol | Roli va imkoniyatlari |
-| :--- | :--- | :--- | :--- |
-| **👨‍🎓 Talaba** | `ksardor` | `Komilov_2005` | Guruh (`KI-301`) va biriktirilgan fanlar imtihonlari, kamera/mikrofon tekshiruvi, ikki bosqichli anti-cheating |
-| **👨‍🏫 O‘qituvchi** | `abror_fan` | `Abror_fan1` | Faqat o‘z faniga oid imtihonlar, savollar banki, majburiy kamera sozlamasi, natijalarni Excel/CSV yuklash, asosli baho tuzatish |
-| **👁️ Proktor** | `abror_kuz` | `Abror_kuz1` | Jonli AJAX monitoring (sahifani qayta yuklamasdan har 8 soniyada), davriy veb-kamera kadrlari va video/audio nazorati |
-| **⚙️ Admin** | `abror_admin` | `Abror_admin1` | Foydalanuvchilarni yaratish/tahrirlash/o‘chirish, talaba guruhlari, CSV ommaviy import, xavfsizlik sozlamalari va SHA-256 audit zanjiri |
-
----
-
 ## 🛡️ Amalda joriy etilgan asosiy xavfsizlik va akademik funksiyalar:
 
 1. **FSR-01 (Majburiy Autentifikatsiya):** Himoyalangan sahifalarga kirish faqat login/parol va 2FA orqali ruxsat etiladi.
